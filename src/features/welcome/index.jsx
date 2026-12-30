@@ -1,7 +1,6 @@
 // Boas-vindas de conta nova: mostra, com exemplos, o que dá para fazer, e convida à primeira publicação.
-import { useState } from 'preact/hooks';
+import { useEffect, useState } from 'preact/hooks';
 import { sb, me, q } from '../../lib/sb.js';
-import { go } from '../../lib/router.js';
 import { Icon, Avatar, useAsync, run, toast } from '../../ui/index.jsx';
 import { fail } from '../../ui/validate.js';
 import { forget } from '../feed/data.js';
@@ -87,7 +86,8 @@ export function Welcome() {
   const [text, setText] = useState('');
   const [busy, setBusy] = useState(false);
   const last = step === STEPS.length;
-  const finish = (to = '/') => { markTour(); go(to); };
+  useEffect(() => { markTour(); }, []); // aparecer uma vez já basta, mesmo que a pessoa saia no meio
+  const finish = () => location.replace('#/'); // sem voltar para o tutorial
   async function publish() {
     if (!text.trim()) return fail('[data-f=primeira]', 'Escreva algo para publicar, ou toque em "Agora não".');
     setBusy(true);
