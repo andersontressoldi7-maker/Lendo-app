@@ -1,3 +1,4 @@
+import { OwnerTag } from '../../ui/owner.jsx';
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { sb, me, q } from '../../lib/sb.js';
 import { go } from '../../lib/router.js';
@@ -47,7 +48,7 @@ export function Messages() {
               <button key={c.other_id} class={'card row dm-item' + (c.unread ? ' unread' : '')} onClick={() => go('/dm/' + c.other_id)}>
                 <Avatar user={face(c)} size={46} />
                 <span class="grow">
-                  <span class="row"><b class="grow dm-clip">{c.display_name}</b><time class="muted">{shortWhen(c.created_at)}</time></span>
+                  <span class="row"><span class="grow dm-clip"><b>{c.display_name}</b><OwnerTag id={c.other_id} /></span><time class="muted">{shortWhen(c.created_at)}</time></span>
                   <span class="row">
                     <span class="grow dm-clip dm-preview">{c.mine ? 'Você: ' : ''}{c.content}</span>
                     {c.unread > 0 && <span class="dm-count" aria-label={c.unread + ' não lidas'}>{c.unread > 99 ? '99+' : c.unread}</span>}

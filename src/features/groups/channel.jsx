@@ -1,3 +1,4 @@
+import { OwnerTag } from '../../ui/owner.jsx';
 import { ReportSheet } from '../../ui/report.jsx';
 import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import { sb, me, q } from '../../lib/sb.js';
@@ -155,7 +156,7 @@ function Chat({ room, member, reload }) {
                   {!mine && <Avatar user={m.profiles} size={30} />}
                   <div class="g-bubble">
                     <div class="row">
-                      <b class="context grow g-clip">{mine ? 'Você' : m.profiles?.display_name}</b>
+                      <b class="context grow g-clip">{mine ? 'Você' : m.profiles?.display_name}<OwnerTag id={m.user_id} /></b>
                       <button class="g-dots" aria-label="Opções da mensagem" onClick={() => setSelected(m)}><Icon name="more" size={18} /></button>
                     </div>
                     {m.book ? <BookMsg book={m.book} /> : <p class="g-text">{m.content}</p>}

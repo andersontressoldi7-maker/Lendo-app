@@ -1,3 +1,4 @@
+import { OwnerTag } from '../../ui/owner.jsx';
 import { ReportSheet } from '../../ui/report.jsx';
 import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import { sb, me, q } from '../../lib/sb.js';
@@ -156,7 +157,7 @@ function Chat({ other }) {
 
   return (
     <div class="dm">
-      <Header title={other.display_name} right={<Avatar user={other} size={36} />} />
+      <Header title={<>{other.display_name}<OwnerTag id={other.id} /></>} right={<Avatar user={other} size={36} />} />
       <div class="page dm-chat">
         {!list ? <Loading error={error} onRetry={sync} /> : (
           <>

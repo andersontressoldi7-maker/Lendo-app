@@ -1150,3 +1150,9 @@ alter table public.profiles drop constraint avatar_from_storage,
   add constraint avatar_from_storage check (avatar_url is null
     or avatar_url like 'https://asxqattaemdmponblgxn.supabase.co/storage/v1/object/public/media/'||id||'/%'
     or avatar_url like 'https://api.dicebear.com/9.x/%');
+
+-- Migração: quem é o criador do app (para o selo no perfil)
+create function public.app_owner() returns uuid language sql stable security definer set search_path='' as
+$$ select user_id from app.admins where is_owner limit 1 $$;
+revoke execute on function public.app_owner() from public, anon;
+grant execute on function public.app_owner() to authenticated;

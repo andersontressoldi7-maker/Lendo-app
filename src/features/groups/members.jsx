@@ -1,3 +1,4 @@
+import { OwnerTag } from '../../ui/owner.jsx';
 import { useState } from 'preact/hooks';
 import { sb, me, q } from '../../lib/sb.js';
 import { Avatar, Icon, Sheet, Loading, Empty, confirmar } from '../../ui/index.jsx';
@@ -35,7 +36,7 @@ export function Members({ group, isAdmin, onClose }) {
           <div key={m.user_id} class="card">
             <div class="row">
               <Avatar user={m.profiles} />
-              <span class="grow"><b class="g-clip">{m.profiles.display_name}</b><span class="muted g-clip">@{m.profiles.username} • {m.user_id === group.owner_id ? 'Criou o grupo' : ROLES[m.role]}{m.is_muted && ' • Silenciado'}</span></span>
+              <span class="grow"><b class="g-clip">{m.profiles.display_name}<OwnerTag id={m.user_id} /></b><span class="muted g-clip">@{m.profiles.username} • {m.user_id === group.owner_id ? 'Criou o grupo' : ROLES[m.role]}{m.is_muted && ' • Silenciado'}</span></span>
               {manage && <button class="icon" aria-label="Opções do membro" onClick={() => setOpen(open === m.user_id ? null : m.user_id)}><Icon name="more" /></button>}
             </div>
             {manage && open === m.user_id && (

@@ -1,3 +1,4 @@
+import { OwnerTag } from '../../ui/owner.jsx';
 import { ReportSheet } from '../../ui/report.jsx';
 import { canMessage } from '../chat/index.jsx';
 import { useEffect, useState } from 'preact/hooks';
@@ -12,7 +13,7 @@ import { Posts, More, Saved } from './lists.jsx';
 export const Person = ({ user, onClick, children }) => (
   <div class="row fd-line">
     <Avatar user={user} />
-    <button class="fd-plain grow" onClick={() => { onClick?.(); go('/user/' + user.id); }}><b>{user.display_name}</b><br /><span class="muted">@{user.username}</span></button>
+    <button class="fd-plain grow" onClick={() => { onClick?.(); go('/user/' + user.id); }}><b>{user.display_name}</b><OwnerTag id={user.id} /><br /><span class="muted">@{user.username}</span></button>
     {children}
   </div>
 );
@@ -95,7 +96,7 @@ export function Profile({ id }) {
       <div class="page">
         <div class="row">
           <Avatar user={user} size={72} />
-          <div class="grow"><h2>{user.display_name}</h2><p class="muted">@{user.username}</p></div>
+          <div class="grow"><h2>{user.display_name}</h2><OwnerTag id={user.id} full /><p class="muted">@{user.username}</p></div>
         </div>
         {user.bio && <p class="fd-text">{user.bio}</p>}
         <div class="row">

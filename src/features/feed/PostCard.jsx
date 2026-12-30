@@ -1,3 +1,4 @@
+import { OwnerTag } from '../../ui/owner.jsx';
 import { ReportSheet } from '../../ui/report.jsx';
 import { fail } from '../../ui/validate.js';
 import { useEffect, useState } from 'preact/hooks';
@@ -203,7 +204,7 @@ export function PostCard({ item, ops, onDeleted, reply, full }) {
             <div class="fd-head">
               <div class="grow">
                 <button class="fd-plain fd-who" onClick={() => go('/user/' + post.user_id)}>
-                  <b>{post.author?.display_name}</b><span class="muted fd-handle">@{post.author?.username}</span><span class="muted fd-time">· {ago(post.created_at)}{post.edited_at ? ' · editado' : ''}</span>
+                  <b>{post.author?.display_name}</b><OwnerTag id={post.author?.id} /><span class="muted fd-handle">@{post.author?.username}</span><span class="muted fd-time">· {ago(post.created_at)}{post.edited_at ? ' · editado' : ''}</span>
                 </button>
                 {hidden ? <p class="fd-context">{spoilerText(post)}</p> : context && <p class="fd-context">{context}</p>}
               </div>
