@@ -7,7 +7,7 @@ import { onlyPublic } from './data.js';
 export function Trending() {
   const [top] = useAsync(async () => {
     const since = new Date(Date.now() - 7 * 864e5).toISOString();
-    const rows = await q(onlyPublic(sb.from('posts').select('book_id,likes_count,replies_count,book:books!posts_book_id_fkey(id,title,cover_url)')
+    const rows = await q(onlyPublic(sb.from('posts').select('book_id,likes_count,replies_count,book:books!posts_book_id_fkey(id,title,author,cover_url)')
       .not('book_id', 'is', null).is('parent_post_id', null).gte('created_at', since)).order('likes_count', { ascending: false }).limit(200));
     const sum = new Map();
     for (const r of rows) {

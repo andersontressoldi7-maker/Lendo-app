@@ -61,6 +61,7 @@ export function BookPage({ id }) {
   const [data, reload, error] = useAsync(() => load(id), [id]);
   const [sheet, setSheet] = useState(null);
   const [busy, setBusy] = useState(false);
+  const [more, setMore] = useState(false);
   useOnRead(reload);
   if (!data) return <><Header title="Livro" /><div class="page"><Loading error={error} onRetry={reload} /></div></>;
   const { book, ub, avg, votes, log } = data;
@@ -92,18 +93,17 @@ export function BookPage({ id }) {
           <div class="grow">
             <h2>{book.title}</h2>
             <p>{book.author}</p>
-            <p class="muted">{[book.total_pages && `${book.total_pages} páginas`, book.published_year, book.isbn_13 && `ISBN ${book.isbn_13}`].filter(Boolean).join(' · ')}</p>
+            <p class="muted">{[book.total_pages && `${book.total_pages} páginas`, book.published_year].filter(Boolean).join(' · ')}</p>
             <p class="context">{avg !== null ? `★ ${avg.toFixed(1).replace('.', ',')} · ${votes} ${votes === 1 ? 'nota' : 'notas'}` : 'Sem notas ainda'}</p>
           </div>
         </div>
 
         <div class="st-status">
-          {STATUS.map(([k, label]) => (
-            <button type="button" key={k} disabled={busy} aria-pressed={ub?.status === k} class={'btn' + (ub?.status === k ? '' : ' ghost')}
-              onClick={() => (k === 'dnf' ? setSheet('dnf') : ub?.status !== k && setStatus(k))}>{label}</button>
-          ))}
+          {!ub || ub.status === 'want_to_read'
+            ? <button type="button" disabled={busy} aria-pressed={!!ub} class={'btn' + (ub ? '' : ' ghost')} onClick={() => !ub && setStatus('want_to_read')}>{ub ? '✓ Quero ler' : 'Quero ler'}</button>
+            : <button type="button" class="btn ghost" onClick={() => setMore(!more)}>✓ {STATUS.find(([k]) => k === ub.status)?.[1]}</button>}
+          <button type="button" class="btn" onClick={() => go('/compose?book=' + book.id)}>Publicar sobre</button>
         </div>
-        {ub?.status === 'dnf' && ub.dnf_reason && <p class="muted">Motivo: {ub.dnf_reason}</p>}
 
         {ub?.status === 'reading' && (
           <div class="card st-stack">
@@ -114,16 +114,25 @@ export function BookPage({ id }) {
           </div>
         )}
 
-        {ub && (
-          <div class="row st-rate">
-            <strong>Sua nota</strong>
-            <Stars value={ub.rating} onChange={rate} />
+        <button type="button" class="btn ghost small" aria-expanded={more} onClick={() => setMore(!more)}>{more ? 'Menos opções' : 'Mais opções'}</button>
+        {more && <>
+          <div class="st-status">
+            {STATUS.map(([k, label]) => (
+              <button type="button" key={k} disabled={busy} aria-pressed={ub?.status === k} class={'btn' + (ub?.status === k ? '' : ' ghost')}
+                onClick={() => (k === 'dnf' ? setSheet('dnf') : ub?.status !== k && setStatus(k))}>{label}</button>
+            ))}
           </div>
-        )}
-        {ub?.status === 'read' && <button type="button" class="btn ghost" onClick={() => go('/done/' + book.id)}>Card de conclusão</button>}
-        <button type="button" class="btn ghost" onClick={() => setSheet('shelves')}>Adicionar a uma estante</button>
-        <button type="button" class="btn" onClick={() => go('/compose?book=' + book.id)}>Postar sobre este livro</button>
-        <BookQuotes bookId={book.id} />
+          {ub?.status === 'dnf' && ub.dnf_reason && <p class="muted">Motivo: {ub.dnf_reason}</p>}
+          {ub && (
+            <div class="row st-rate">
+              <strong>Sua nota</strong>
+              <Stars value={ub.rating} onChange={rate} />
+            </div>
+          )}
+          {ub?.status === 'read' && <button type="button" class="btn ghost" onClick={() => go('/done/' + book.id)}>Card de conclusão</button>}
+          <button type="button" class="btn ghost" onClick={() => setSheet('shelves')}>Adicionar a uma estante</button>
+          <BookQuotes bookId={book.id} />
+        </>}
         <h2>Publicações</h2>
       </div>
       <PostList bookId={book.id} />

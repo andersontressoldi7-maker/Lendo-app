@@ -1,3 +1,4 @@
+import { useCover } from './covers.js';
 // Componentes compartilhados. Só o coordenador edita.
 import { render } from 'preact';
 import { useEffect, useState, useCallback, useRef } from 'preact/hooks';
@@ -60,9 +61,10 @@ export const Avatar = ({ user, size = 40 }) => (
     {user?.avatar_url ? <img src={user.avatar_url} alt="" /> : (user?.display_name || '?')[0].toUpperCase()}
   </span>
 );
-export const Cover = ({ book, width = 56 }) => (
-  <span class="cover" style={{ width: width + 'px', height: width * 1.5 + 'px' }}>{book?.cover_url ? <img src={book.cover_url} alt="" /> : width < 50 ? <Icon name="book" size={18} /> : <em>{book?.title}</em>}</span>
-);
+export function Cover({ book, width = 56 }) {
+  const url = useCover(book);
+  return <span class="cover" style={{ width: width + 'px', height: width * 1.5 + 'px' }}>{url ? <img src={url} alt="" /> : width < 50 ? <Icon name="book" size={18} /> : <em>{book?.title}</em>}</span>;
+}
 export const Progress = ({ value }) => <div class="bar"><i style={{ width: Math.min(100, Math.max(0, value || 0)) + '%' }} /></div>;
 export const Tabs = ({ items, value, onChange }) => (
   <nav class="tabs">{items.map(([k, label]) => <button key={k} class={k === value ? 'on' : ''} onClick={() => onChange(k)}>{label}</button>)}</nav>
