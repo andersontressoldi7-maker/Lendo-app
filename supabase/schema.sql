@@ -1144,3 +1144,9 @@ begin
 end $$;
 revoke all on function app.check_capacity() from public, anon, authenticated;
 select cron.schedule('lendo-capacidade', '0 12 * * *', 'select app.check_capacity()');
+
+-- Migração: avatares ilustrados da demonstração (desfeita por scripts/apagar-demo.sql)
+alter table public.profiles drop constraint avatar_from_storage,
+  add constraint avatar_from_storage check (avatar_url is null
+    or avatar_url like 'https://asxqattaemdmponblgxn.supabase.co/storage/v1/object/public/media/'||id||'/%'
+    or avatar_url like 'https://api.dicebear.com/9.x/%');
