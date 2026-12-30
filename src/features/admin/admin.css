@@ -18,3 +18,5 @@
 .ad-user .grow span,.ad-line{display:block}
 .report{display:flex;flex-direction:column;gap:12px}
 .report-reasons{display:flex;flex-wrap:wrap;gap:6px}
+
+.ad-tabs button{min-height:48px}

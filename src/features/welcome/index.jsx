@@ -74,10 +74,10 @@ const STEPS = [
       <p class="wc-bubble mine">Quase! Sem spoiler, por favor. <Icon name="checks" size={16} /></p>
     </Example>
   )],
-  ['target', 'Acompanhe sua leitura', 'Na aba Metas você já começa com metas prontas, que pode mudar quando quiser.', () => (
+  ['target', 'Acompanhe sua leitura', 'Toque no botão verde "Registrar leitura" (no Início, na Estante ou em Metas) e diga a página em que parou.', () => (
     <Example>
       <div class="wc-week">{['S', 'T', 'Q', 'Q', 'S', 'S', 'D'].map((d, i) => <span key={i} class={i < 5 && i !== 2 ? 'on' : ''}>{d}</span>)}</div>
-      <p class="muted center">Calendário, cronômetro e sequência de dias lendo.</p>
+      <p class="muted center">Na aba Metas ficam suas metas, o calendário e os dias seguidos.</p>
     </Example>
   )],
 ];

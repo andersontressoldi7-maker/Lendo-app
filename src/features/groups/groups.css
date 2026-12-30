@@ -25,7 +25,7 @@
 .g-content{display:flex;flex-direction:column;gap:12px;min-height:75dvh}
 .g-warn{color:var(--ink);font-size:13px}
 .g-warn svg{vertical-align:text-bottom;color:var(--terra)}
-.g-bar{position:fixed;left:0;right:0;bottom:0;z-index:6;max-width:640px;margin:0 auto;padding:8px 16px calc(8px + env(safe-area-inset-bottom));background:var(--card);border-top:1px solid var(--line)}
+.g-bar{position:fixed;left:0;right:0;bottom:0;z-index:6;max-width:640px;margin:0 auto;padding:8px 16px calc(8px + var(--sab));background:var(--card);border-top:1px solid var(--line)}
 .g-post{display:flex;align-items:center;gap:10px;width:100%;min-height:44px;padding:0 14px;border:1px solid var(--line);border-radius:12px;background:var(--cream);font-weight:600;text-align:left}
 .g-manage{display:flex;flex-direction:column;gap:8px;margin-top:10px}
 .g-form{display:flex;flex-direction:column;gap:12px}
@@ -45,3 +45,9 @@
 .g-actions button{border-radius:10px}
 .g-msg.mine .g-bubble{background:color-mix(in srgb,var(--sage) 14%,var(--card))}
 .g-upload{border-radius:12px}
+
+/* Alvos de toque */
+.g-dots{width:48px;height:48px;margin:-12px -12px -10px 0}
+.g-post{min-height:48px}
+.g-members{min-height:48px;min-width:48px;display:inline-flex;align-items:center}
+.g-group p:has(>.g-members){display:flex;align-items:center;gap:4px}

@@ -31,7 +31,12 @@ export async function setDay(date, { read, pages = 0, minutes = 0 }) {
   return q(sb.from('reading_log').upsert({ user_id: me.id, day: date, pages, minutes }, { onConflict: 'user_id,day' }));
 }
 
-/** Soma o tempo do cronômetro no dia de hoje. */
+/** Marca hoje no calendário sem mexer nas páginas e minutos que já existirem. */
+export async function markToday() {
+  await q(sb.from('reading_log').upsert({ user_id: me.id, day: day(), pages: 0, minutes: 0 }, { onConflict: 'user_id,day', ignoreDuplicates: true }));
+}
+
+/** Soma o tempo lido no dia de hoje. */
 export async function addMinutes(minutes) {
   const date = day();
   const log = await q(sb.from('reading_log').select('minutes').eq('user_id', me.id).eq('day', date).maybeSingle());

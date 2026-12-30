@@ -14,7 +14,7 @@ import { useHash, match, go, back } from './lib/router.js';
 import { Icon, Splash, Empty, Header, closeSheet, confirmar, run } from './ui/index.jsx';
 import { Auth } from './auth.jsx';
 import { routes as feed } from './features/feed/index.jsx';
-import { routes as shelf } from './features/shelf/index.jsx';
+import { routes as shelf, ReadFab } from './features/shelf/index.jsx';
 import { routes as groups } from './features/groups/index.jsx';
 import { routes as chat } from './features/chat/index.jsx';
 import { routes as support } from './features/support/index.jsx';
@@ -24,6 +24,8 @@ import { status, loadStatus } from './lib/status.js';
 
 const routes = [...feed, ...shelf, ...groups, ...chat, ...support, ...admin, ...welcome];
 const TABS = [['/', 'home', 'Início'], ['/groups', 'users', 'Grupos'], ['/shelf', 'shelf', 'Estante'], ['/goals', 'target', 'Metas'], ['/me', 'user', 'Perfil']];
+// Telas com o botão "Registrar leitura".
+const FAB = ['/', '/shelf', '/goals'];
 const NotFound = () => <><Header title="Ops" /><Empty title="Página não encontrada" /></>;
 
 if (Capacitor.isNativePlatform()) {
@@ -84,12 +86,12 @@ function App() {
   if (status.suspended && !url.startsWith('/support')) return <Suspended />;
   const [Page, params] = match(routes, url) || [NotFound, {}];
   const path = url.split('?')[0];
-  const tabs = status.admin ? [...TABS, ['/admin', 'shield', 'Admin']] : TABS;
   return (
     <>
-      <main><Page key={url + ':' + rev} {...params} /></main>
-      {tabs.some(([p]) => p === path) && (
-        <nav class="bottom">{tabs.map(([p, icon, label]) => <button key={p} class={p === path ? 'on' : ''} onClick={() => go(p)}><Icon name={icon} />{label}</button>)}</nav>
+      <main class={FAB.includes(path) ? 'has-fab' : ''}><Page key={url + ':' + rev} {...params} /></main>
+      {FAB.includes(path) && <ReadFab />}
+      {TABS.some(([p]) => p === path) && (
+        <nav class="bottom">{TABS.map(([p, icon, label]) => <button key={p} class={p === path ? 'on' : ''} aria-current={p === path ? 'page' : undefined} onClick={() => go(p)}><span class="pill"><Icon name={icon} size={24} /></span>{label}</button>)}</nav>
       )}
     </>
   );

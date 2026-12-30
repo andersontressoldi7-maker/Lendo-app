@@ -1,11 +1,12 @@
 import { useState } from 'preact/hooks';
 import { sb, me, q } from '../../lib/sb.js';
 import { go } from '../../lib/router.js';
-import { Header, Cover, Loading, Empty, Sheet, Progress, useAsync, run, toast } from '../../ui/index.jsx';
+import { Header, Icon, Cover, Loading, Empty, Sheet, Progress, useAsync, run, toast } from '../../ui/index.jsx';
 import { PostList } from '../feed/index.jsx';
 import { STATUS, myBook, saveMyBook, changeStatus, percent } from './data.js';
 import { BookQuotes } from './Quotes.jsx';
-import { Label, PageSheet, NewShelfSheet } from './parts.jsx';
+import { Label, NewShelfSheet } from './parts.jsx';
+import { ReadSheet, useOnRead } from './ReadLog.jsx';
 
 async function load(id) {
   const book = await q(sb.from('books').select('*').eq('id', id).maybeSingle());
@@ -56,6 +57,7 @@ export function BookPage({ id }) {
   const [data, reload, error] = useAsync(() => load(id), [id]);
   const [sheet, setSheet] = useState(null);
   const [busy, setBusy] = useState(false);
+  useOnRead(reload);
   if (!data) return <><Header title="Livro" /><div class="page"><Loading error={error} onRetry={reload} /></div></>;
   const { book, ub, avg, votes } = data;
   if (!book) return <><Header title="Livro" /><Empty title="Livro não encontrado" /></>;
@@ -103,12 +105,12 @@ export function BookPage({ id }) {
           <div class="card st-stack">
             {pct !== null && <Progress value={pct} />}
             <p class="muted">{pct !== null ? `${pct}% • Pág. ${ub.current_page} de ${book.total_pages}` : `Pág. ${ub.current_page}`}</p>
-            <button type="button" class="btn ghost" onClick={() => setSheet('page')}>Atualizar Pág.</button>
+            <button type="button" class="btn" onClick={() => setSheet('page')}><Icon name="book" size={20} />Registrar leitura</button>
           </div>
         )}
 
         {ub && (
-          <div class="row">
+          <div class="row st-rate">
             <strong>Sua nota</strong>
             <span class="st-stars">{[1, 2, 3, 4, 5].map((n) => <button type="button" key={n} class={n <= Math.round(ub.rating || 0) ? 'on' : ''} aria-label={`${n} de 5`} onClick={() => rate(n)}>★</button>)}</span>
           </div>
@@ -122,7 +124,7 @@ export function BookPage({ id }) {
       <PostList bookId={book.id} />
       {sheet === 'shelves' && <ShelvesSheet bookId={book.id} onClose={() => setSheet(null)} />}
       {sheet === 'dnf' && <DnfSheet initial={ub?.dnf_reason} onClose={() => setSheet(null)} onSave={(r) => setStatus('dnf', r)} />}
-      {sheet === 'page' && <PageSheet ub={ub} onClose={() => setSheet(null)} onSaved={reload} />}
+      {sheet === 'page' && <ReadSheet bookId={book.id} onClose={() => setSheet(null)} />}
     </>
   );
 }

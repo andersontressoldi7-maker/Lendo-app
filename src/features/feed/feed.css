@@ -38,7 +38,7 @@ textarea.fd-write:focus{outline:0}
 .fd-link{flex:none;color:var(--sage);font-weight:700;font-size:14px;cursor:pointer;padding:4px 0}
 .fd-warn{color:var(--terra);display:flex}
 select.fd-select{border:0;padding:0;background:transparent;font-weight:600;min-width:0}
-.fd-toolbar{position:fixed;left:0;right:0;bottom:0;max-width:640px;margin:0 auto;z-index:6;display:flex;align-items:center;gap:4px;overflow-x:auto;padding:6px 10px calc(6px + env(safe-area-inset-bottom));background:var(--cream);border-top:1px solid var(--line)}
+.fd-toolbar{position:fixed;left:0;right:0;bottom:0;max-width:640px;margin:0 auto;z-index:6;display:flex;align-items:center;gap:4px;overflow-x:auto;padding:6px 10px calc(6px + var(--sab));background:var(--cream);border-top:1px solid var(--line)}
 .fd-toolbar>*{flex:none}
 .fd-toolbar .icon{cursor:pointer}.fd-toolbar .icon.on{color:var(--forest);background:var(--line)}
 .fd-quote{font-weight:700;font-size:18px}
@@ -81,3 +81,25 @@ input.fd-page{width:120px}
 textarea.fd-write:focus{box-shadow:none}
 .fd-count{color:#fff}
 .fd-announce{display:flex;gap:10px;align-items:center;margin:10px 16px 0;white-space:pre-wrap;overflow-wrap:anywhere}
+
+/* Alvos de toque */
+.icon.fd-more{height:48px;margin:-12px -12px -12px 0}
+.fd-cols>.avatar{width:48px!important;height:48px!important}
+.fd-who{padding:14px 0;margin:-14px 0;max-width:100%}
+.fd-actions button{min-width:48px;min-height:48px;justify-content:center}
+.fd-poll button{min-height:48px}
+.btn.fd-want{min-height:48px}
+.fd-ask{min-height:48px}
+.fd-link{display:inline-flex;align-items:center;justify-content:center;min-height:48px;min-width:48px}
+.fd-reveal{min-height:48px}
+.fd-line>.fd-plain,.fd-line .fd-plain,.fd-note .fd-plain{min-height:48px}
+.row>.fd-plain{min-height:48px;min-width:48px}
+.fd-book>.fd-plain,.fd-book .fd-title{min-width:48px}
+.fd-book .fd-title{min-height:48px}
+.fd-line>.avatar{width:48px!important;height:48px!important}
+select.fd-select{min-height:48px}
+.fd-toolbar{flex-wrap:wrap;overflow:visible;justify-content:center;gap:4px}
+.fd-toolbar .icon{min-width:48px}.fd-toolbar .chip{padding:6px 14px}
+.fd-compose{padding-bottom:110px}
+.fd-compose label.row{min-height:48px}
+.fd-toolbar .chip{padding:6px 8px}

@@ -1,17 +1,14 @@
-import { useEffect, useState } from 'preact/hooks';
+import { useState } from 'preact/hooks';
 import { sb, me, q } from '../../lib/sb.js';
 import { go } from '../../lib/router.js';
 import { Header, Icon, Sheet, Loading, Progress, Cover, ThemeButton, useAsync, run, toast } from '../../ui/index.jsx';
 import { fail } from '../../ui/validate.js';
 import { day, year, readInYear } from './data.js';
-import { loadGoals, saveGoals, setDay, addMinutes, streaks } from './goals-data.js';
-import { Label, PageSheet } from './parts.jsx';
+import { loadGoals, saveGoals, setDay, streaks } from './goals-data.js';
+import { Label } from './parts.jsx';
+import { ReadSheet, useOnRead } from './ReadLog.jsx';
 
 const MONTHS = ['Janeiro', 'Fevereiro', 'Março', 'Abril', 'Maio', 'Junho', 'Julho', 'Agosto', 'Setembro', 'Outubro', 'Novembro', 'Dezembro'];
-const TIMER = 'lendo-timer';
-const started = () => { try { return Number(localStorage.getItem(TIMER)) || 0; } catch { return 0; } };
-const remember = (v) => { try { v ? localStorage.setItem(TIMER, String(v)) : localStorage.removeItem(TIMER); } catch { /* sem armazenamento */ } };
-
 async function load() {
   const y = year();
   const [goals, log, read, month, now] = await Promise.all([
@@ -45,36 +42,6 @@ const Goal = ({ label, done, target, unit }) => (
   </div>
 );
 
-function Timer({ onSaved }) {
-  const [start, setStart] = useState(started);
-  const [, tick] = useState(0);
-  const [busy, setBusy] = useState(false);
-  useEffect(() => {
-    if (!start) return;
-    const t = setInterval(() => tick((n) => n + 1), 1000);
-    return () => clearInterval(t);
-  }, [start]);
-  const secs = start ? Math.max(0, Math.floor((Date.now() - start) / 1000)) : 0;
-  const clock = [Math.floor(secs / 3600), Math.floor(secs / 60) % 60, secs % 60].map((v) => String(v).padStart(2, '0')).join(':');
-  const begin = () => { const t = Date.now(); remember(t); setStart(t); };
-  async function stop() {
-    const minutes = Math.min(600, Math.round(secs / 60));
-    setBusy(true);
-    const ok = await run(async () => { if (minutes) await addMinutes(minutes); return true; });
-    setBusy(false);
-    if (!ok) return;
-    remember(0); setStart(0);
-    toast(minutes ? `${minutes} min de leitura registrados` : 'Menos de um minuto: nada foi registrado');
-    onSaved();
-  }
-  return (
-    <div class="card row mt-timer">
-      <span class="grow"><span class="muted">{start ? 'Lendo agora' : 'Cronômetro de leitura'}</span><b class="mt-clock">{clock}</b></span>
-      <button type="button" class={'btn' + (start ? ' danger' : '')} disabled={busy} onClick={start ? stop : begin}>{start ? 'Parar' : 'Começar a ler'}</button>
-    </div>
-  );
-}
-
 function Calendar({ log, goals, onPick }) {
   const [offset, setOffset] = useState(0);
   const base = new Date(); base.setDate(1); base.setHours(12, 0, 0, 0); base.setMonth(base.getMonth() + offset);
@@ -99,18 +66,20 @@ function Calendar({ log, goals, onPick }) {
           return (
             <button type="button" key={d} disabled={d > today} onClick={() => onPick(d)}
               class={'mt-day' + (r ? (full(r) ? ' full' : ' read') : '') + (d === today ? ' today' : '')}
-              aria-label={`Dia ${i + 1}: ${r ? 'leu' : 'sem leitura'}`}>{i + 1}</button>
+              aria-label={`Dia ${i + 1}: ${r ? 'leu' : 'sem leitura'}`}><span>{i + 1}</span></button>
           );
         })}
       </div>
       <p class="muted center">{inMonth.length} {inMonth.length === 1 ? 'dia' : 'dias'} de leitura · {pages} páginas no mês</p>
       <p class="mt-legend muted"><i class="read" />Leu<i class="full" />Bateu a meta do dia</p>
+      <p class="muted mt-hint">Toque em um dia para corrigir o que foi anotado.</p>
     </div>
   );
 }
 
 const number = (v) => (v === '' ? 0 : Number(v));
 
+/** Correção de um dia do calendário (registrar leitura nova é no botão flutuante). */
 function DaySheet({ date, row, onClose, onSaved }) {
   const [pages, setPages] = useState(row?.pages || '');
   const [minutes, setMinutes] = useState(row?.minutes || '');
@@ -122,33 +91,35 @@ function DaySheet({ date, row, onClose, onSaved }) {
     setBusy(true);
     const ok = await run(async () => { await setDay(date, { read, pages: p, minutes: m }); return true; });
     setBusy(false);
-    if (ok) { onClose(); onSaved(); }
+    if (ok) { toast(read ? 'Dia salvo' : 'Dia desmarcado'); onClose(); onSaved(); }
   }
   return (
-    <Sheet title={date.split('-').reverse().join('/')} onClose={onClose}>
-      <Label label="Páginas lidas (opcional)"><input type="number" inputMode="numeric" min="0" data-f="dp" value={pages} onInput={(e) => setPages(e.target.value)} /></Label>
-      <Label label="Minutos lendo (opcional)"><input type="number" inputMode="numeric" min="0" data-f="dm" value={minutes} onInput={(e) => setMinutes(e.target.value)} /></Label>
-      <button type="button" class="btn" disabled={busy} onClick={() => save(true)}>Li nesse dia</button>
+    <Sheet title={'Dia ' + date.split('-').reverse().join('/')} onClose={onClose}>
+      <p class="muted">Total do dia. Aqui a página do livro não muda.</p>
+      <Label label="Páginas lidas no dia"><input type="number" inputMode="numeric" min="0" data-f="dp" value={pages} onInput={(e) => setPages(e.target.value)} /></Label>
+      <Label label="Minutos lendo no dia"><input type="number" inputMode="numeric" min="0" data-f="dm" value={minutes} onInput={(e) => setMinutes(e.target.value)} /></Label>
+      <button type="button" class="btn" disabled={busy} onClick={() => save(true)}>{row ? 'Salvar' : 'Marcar que li nesse dia'}</button>
       {row && <button type="button" class="btn ghost" disabled={busy} onClick={() => save(false)}>Não li nesse dia</button>}
     </Sheet>
   );
 }
 
-const FIELDS = [
-  ['daily_pages', 'Páginas por dia', 0, 2000],
-  ['daily_minutes', 'Minutos por dia', 0, 1440],
-  ['monthly_books', 'Livros por mês', 0, 200],
-  ['yearly_books', 'Livros no ano', 1, 2000],
-];
+const FIELDS = {
+  daily_pages: ['Páginas', 0, 2000],
+  daily_minutes: ['Minutos', 0, 1440],
+  monthly_books: ['Por mês', 0, 200],
+  yearly_books: ['No ano', 1, 2000],
+};
 
 function GoalsSheet({ y, goals, onClose, onSaved }) {
-  const [f, set] = useState(() => Object.fromEntries(FIELDS.map(([k]) => [k, String(goals[k])])));
+  const [f, set] = useState(() => Object.fromEntries(Object.keys(FIELDS).map((k) => [k, String(goals[k])])));
   const [busy, setBusy] = useState(false);
-  async function save() {
+  async function save(e) {
+    e.preventDefault();
     const out = {};
-    for (const [k, label, min, max] of FIELDS) {
+    for (const [k, [label, min, max]] of Object.entries(FIELDS)) {
       const v = number(f[k]);
-      if (!Number.isInteger(v) || v < min || v > max) return fail(`[data-f=${k}]`, `${label}: digite um número de ${min} a ${max}.`);
+      if (!Number.isInteger(v) || v < min || v > max) return fail(`[data-f=${k}]`, `${label}: de ${min} a ${max}.`);
       out[k] = v;
     }
     setBusy(true);
@@ -156,11 +127,17 @@ function GoalsSheet({ y, goals, onClose, onSaved }) {
     setBusy(false);
     if (ok) { toast('Metas salvas'); onClose(); onSaved(); }
   }
+  const input = (k) => <div class="grow"><Label label={FIELDS[k][0]}><input type="number" inputMode="numeric" min={FIELDS[k][1]} data-f={k} value={f[k]} onInput={(e) => set({ ...f, [k]: e.target.value })} /></Label></div>;
   return (
-    <Sheet title="Minhas metas" onClose={onClose}>
-      {FIELDS.map(([k, label, min]) => <Label key={k} label={label}><input type="number" inputMode="numeric" min={min} data-f={k} value={f[k]} onInput={(e) => set({ ...f, [k]: e.target.value })} /></Label>)}
-      <p class="muted">Use 0 para desligar uma meta diária ou mensal.</p>
-      <button type="button" class="btn" disabled={busy} onClick={save}>Salvar metas</button>
+    <Sheet title="Editar metas" onClose={onClose}>
+      <form class="st-stack" onSubmit={save} noValidate>
+        <h3>Quanto ler por dia</h3>
+        <div class="row mt-pair">{input('daily_pages')}{input('daily_minutes')}</div>
+        <h3>Quantos livros terminar</h3>
+        <div class="row mt-pair">{input('monthly_books')}{input('yearly_books')}</div>
+        <p class="muted">Coloque 0 para não ter meta por dia ou por mês.</p>
+        <button class="btn" disabled={busy}>Salvar metas</button>
+      </form>
     </Sheet>
   );
 }
@@ -169,47 +146,48 @@ export function Goals() {
   const [data, reload, error] = useAsync(load, []);
   const [picked, setPicked] = useState(null);
   const [editing, setEditing] = useState(false);
-  const [updating, setUpdating] = useState(null);
+  const [registering, setRegistering] = useState(false);
+  useOnRead(reload);
   const header = <Header title="Metas" noBack right={<ThemeButton />} />;
   if (!data) return <>{header}<div class="page"><Loading error={error} onRetry={reload} /></div></>;
   const { y, goals, log, read, month, now } = data;
   const today = log.get(day()) || { pages: 0, minutes: 0 };
   const { current, best } = streaks([...log.keys()]);
+  // Hoje sem registro abre o fluxo normal; dia já anotado (ou passado) abre a correção.
+  const pick = (d) => (d === day() && !log.has(d) ? setRegistering(true) : setPicked(d));
   return (
     <>
       {header}
       <div class="page">
-        <div class="mt-stats">
-          <div class="card"><b>{current}</b><span>{current === 1 ? 'dia seguido' : 'dias seguidos'}</span></div>
-          <div class="card"><b>{best}</b><span>recorde</span></div>
-          <div class="card"><b>{read}</b><span>{read === 1 ? 'livro no ano' : 'livros no ano'}</span></div>
-        </div>
+        <section class="card st-stack">
+          <h2>Hoje</h2>
+          {goals.daily_pages > 0 && <Goal label="Páginas" done={today.pages} target={goals.daily_pages} unit="pág." />}
+          {goals.daily_minutes > 0 && <Goal label="Tempo" done={today.minutes} target={goals.daily_minutes} unit="min" />}
+          {!goals.daily_pages && !goals.daily_minutes && <p>{today.pages} pág. · {today.minutes} min</p>}
+          <p class="streak">{current ? `🔥 ${current} ${current === 1 ? 'dia seguido' : 'dias seguidos'}` : 'Leia hoje para começar uma sequência'}{best > current ? ` · recorde ${best}` : ''}</p>
+        </section>
 
-        <div class="card st-stack">
-          <div class="row"><h2 class="grow">Minhas metas</h2><button type="button" class="btn ghost small" onClick={() => setEditing(true)}>Editar</button></div>
-          {goals.daily_pages > 0 && <Goal label="Hoje, em páginas" done={today.pages} target={goals.daily_pages} unit="pág." />}
-          {goals.daily_minutes > 0 && <Goal label="Hoje, em tempo" done={today.minutes} target={goals.daily_minutes} unit="min" />}
-          {goals.monthly_books > 0 && <Goal label="Livros neste mês" done={month} target={goals.monthly_books} unit="" />}
-          <Goal label={`Livros em ${y}`} done={read} target={goals.yearly_books} unit="" />
-          <button type="button" class="btn" onClick={() => setPicked(day())}>{log.has(day()) ? 'Editar leitura de hoje' : 'Marcar que li hoje'}</button>
-        </div>
+        <section class="card st-stack">
+          <h2>Livros</h2>
+          {goals.monthly_books > 0 && <Goal label="Neste mês" done={month} target={goals.monthly_books} unit="" />}
+          <Goal label={`Em ${y}`} done={read} target={goals.yearly_books} unit="" />
+          <button type="button" class="btn ghost" onClick={() => setEditing(true)}><Icon name="edit" size={18} />Editar metas</button>
+        </section>
 
-        <Timer onSaved={reload} />
-        <Calendar log={log} goals={goals} onPick={setPicked} />
+        <Calendar log={log} goals={goals} onPick={pick} />
 
-        {now.length > 0 && <h2>Meus livros em andamento</h2>}
+        {now.length > 0 && <h2>Quando você termina</h2>}
         {now.map((ub) => (
-          <div key={ub.book_id} class="card row mt-book">
-            <button type="button" class="st-hit" onClick={() => go('/book/' + ub.book_id)} aria-label={ub.book.title}><Cover book={ub.book} width={52} /></button>
+          <button type="button" key={ub.book_id} class="card row mt-book" onClick={() => go('/book/' + ub.book_id)}>
+            <Cover book={ub.book} width={52} />
             <span class="grow"><strong class="st-title">{ub.book.title}</strong><span class="muted st-block">{forecast(ub, log) || `Página ${ub.current_page}`}</span></span>
-            <button type="button" class="btn ghost small" onClick={() => setUpdating(ub)}>Página</button>
-          </div>
+          </button>
         ))}
         <button type="button" class="btn ghost" onClick={() => go('/quotes')}><Icon name="bookmark" size={18} />Minhas citações</button>
       </div>
       {picked && <DaySheet date={picked} row={log.get(picked)} onClose={() => setPicked(null)} onSaved={reload} />}
       {editing && <GoalsSheet y={y} goals={goals} onClose={() => setEditing(false)} onSaved={reload} />}
-      {updating && <PageSheet ub={updating} onClose={() => setUpdating(null)} onSaved={reload} />}
+      {registering && <ReadSheet onClose={() => setRegistering(false)} />}
     </>
   );
 }

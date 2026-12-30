@@ -3,6 +3,7 @@ import { canMessage } from '../chat/index.jsx';
 import { useEffect, useState } from 'preact/hooks';
 import { sb, q, me } from '../../lib/sb.js';
 import { go } from '../../lib/router.js';
+import { status } from '../../lib/status.js';
 import { Header, Icon, Avatar, Cover, Tabs, Sheet, Loading, Empty, run, useAsync, toast, ThemeButton } from '../../ui/index.jsx';
 import { useCursor, useKept, forget, page, PERSON } from './data.js';
 import { block } from './PostCard.jsx';
@@ -101,6 +102,7 @@ export function Profile({ id }) {
           <button class="fd-plain" onClick={() => setSheet('followers')}><b>{data.followers}</b> <span class="muted">seguidores</span></button>
           <button class="fd-plain" onClick={() => setSheet('following')}><b>{data.following}</b> <span class="muted">seguindo</span></button>
         </div>
+        {own && status.admin && <button class="btn ghost" onClick={() => go('/admin')}><Icon name="shield" size={20} />Administração</button>}
         {own ? <button class="btn ghost" onClick={() => go('/settings')}>Editar perfil</button>
           : data.blocked ? <button class="btn ghost" disabled={busy} onClick={unblock}>Desbloquear</button>
             : <div class="actions">

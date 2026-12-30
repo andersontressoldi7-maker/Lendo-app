@@ -8,6 +8,7 @@ import { Quotes } from './Quotes.jsx';
 import { Done } from './Done.jsx';
 
 export { BookPicker } from './search.jsx';
+export { ReadFab } from './ReadLog.jsx';
 export const routes = [
   ['/shelf', Shelf], ['/shelves/:id', CustomShelf], ['/book/:id', BookPage],
   ['/add-book', AddBook], ['/goals', Goals], ['/quotes', Quotes], ['/done/:id', Done],

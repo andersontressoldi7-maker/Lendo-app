@@ -66,7 +66,7 @@ export function Quotes() {
       <Header title="Minhas citações" />
       <div class="page">
         {!data ? <Loading error={error} onRetry={reload} />
-          : !data.length ? <Empty title="Nenhuma citação ainda">Abra um livro e toque em "Anotar um trecho".</Empty>
+          : !data.length ? <><Empty title="Nenhuma citação ainda">Abra um livro e toque em "Anotar um trecho".</Empty><button type="button" class="btn" onClick={() => go('/shelf')}>Ir para a estante</button></>
           : data.map((x) => <Item key={x.id} x={x} reload={reload} showBook />)}
       </div>
     </>

@@ -293,7 +293,7 @@ function Admin() {
   const Body = { painel: Dashboard, denuncias: Reports, usuarios: Users, grupos: Groups, suporte: Tickets, avisos: Notices, equipe: Team, registro: History }[tab];
   return (
     <>
-      <Header title="Administração" noBack />
+      <Header title="Administração" />
       <div class="ad-tabs" role="tablist">{TABS.map(([k, l]) => <button key={k} role="tab" aria-selected={tab === k} class={tab === k ? 'on' : ''} onClick={() => open(k)}>{l}</button>)}</div>
       <div class="page"><Body open={open} /></div>
     </>
