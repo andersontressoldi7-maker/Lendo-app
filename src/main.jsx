@@ -91,7 +91,8 @@ function App() {
   const path = url.split('?')[0];
   return (
     <>
-      <main class={FAB.includes(path) ? 'has-fab' : ''}><Page key={url + ':' + rev} {...params} /></main>
+      <main class={path === '/' ? 'has-fab two' : FAB.includes(path) ? 'has-fab' : ''}><Page key={url + ':' + rev} {...params} /></main>
+      {path === '/' && <button type="button" class="fab second" onClick={() => go('/compose')}><Icon name="plus" />Publicar</button>}
       {FAB.includes(path) && <ReadFab />}
       {TABS.some(([p]) => p === path) && (
         <nav class="bottom">{TABS.map(([p, icon, label]) => <button key={p} class={p === path ? 'on' : ''} aria-current={p === path ? 'page' : undefined} onClick={() => go(p)}><span class="pill"><Icon name={icon} size={24} /></span>{label}</button>)}</nav>
