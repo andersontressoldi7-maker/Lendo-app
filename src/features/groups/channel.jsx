@@ -1,3 +1,5 @@
+import { status } from '../../lib/status.js';
+import { READ_ONLY } from '../family/index.jsx';
 import { OwnerTag } from '../../ui/owner.jsx';
 import { ReportSheet } from '../../ui/report.jsx';
 import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
@@ -171,7 +173,7 @@ function Chat({ room, member, reload }) {
       </div>
 
       <div class="g-bar">
-        {member.is_muted ? <p class="g-warn"><Icon name="warn" size={18} /> Você está silenciado neste grupo e não pode enviar mensagens.</p> : (
+        {!status.social ? <p class="g-warn"><Icon name="lock" size={18} /> {READ_ONLY}</p> : member.is_muted ? <p class="g-warn"><Icon name="warn" size={18} /> Você está silenciado neste grupo e não pode enviar mensagens.</p> : (
           <form class="row" onSubmit={send}>
             <button type="button" class="icon" onClick={() => setPicking(true)} aria-label="Enviar um livro"><Icon name="book" /></button>
             <input class="grow" value={text} onInput={(e) => setText(e.target.value)} maxLength={600} placeholder="Escreva uma mensagem" aria-label="Mensagem" enterkeyhint="send" />

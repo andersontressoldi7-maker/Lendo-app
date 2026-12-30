@@ -51,6 +51,7 @@ function Chat({ other }) {
   const [error, setError] = useState('');
   const [allowed, setAllowed] = useState(); // undefined enquanto confere
   const [text, setText] = useState('');
+  const [why, setWhy] = useState('');
   const [selected, setSelected] = useState(null);
   const [reporting, setReporting] = useState(null);
   const [picking, setPicking] = useState(false);
@@ -62,7 +63,10 @@ function Chat({ other }) {
 
   const nearBottom = () => innerHeight + scrollY >= document.documentElement.scrollHeight - 140;
   const update = (fn) => setList((old) => (current.current = fn(old || [])));
-  const check = () => q(sb.rpc('can_dm', { other: other.id })).then(setAllowed, () => {});
+  const check = () => q(sb.rpc('can_dm', { other: other.id })).then((ok) => {
+    setAllowed(ok);
+    if (!ok) q(sb.rpc('dm_block_reason', { other: other.id })).then((r) => setWhy(r || ''), () => {});
+  }, () => {});
 
   const sync = () => {
     check();
@@ -198,7 +202,7 @@ function Chat({ other }) {
             </form>
           ) : (
             <div class="dm-closed">
-              <p><Icon name="lock" size={18} /> Você não pode enviar mensagens para essa pessoa. É preciso que vocês dois se sigam e que não haja bloqueio.</p>
+              <p><Icon name="lock" size={18} /> {why || 'Você não pode enviar mensagens para essa pessoa. É preciso que vocês dois se sigam e que não haja bloqueio.'}</p>
               <button class="btn small ghost" onClick={() => go('/user/' + other.id)}>Ver perfil</button>
             </div>
           )}

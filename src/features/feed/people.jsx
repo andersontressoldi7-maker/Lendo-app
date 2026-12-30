@@ -66,6 +66,7 @@ export function Profile({ id }) {
   const [busy, setBusy] = useState(false);
   const [reporting, setReporting] = useState(false);
   const [dm, setDm] = useState(false);
+  const [why, setWhy] = useState('');
   const [data, reload, error] = useAsync(async () => {
     const head = (col) => sb.from('follows').select('*', { count: 'exact', head: true }).eq(col, uid);
     const [user, followers, following, follow, blocked] = await Promise.all([
@@ -77,7 +78,7 @@ export function Profile({ id }) {
     return { user, followers: followers.count || 0, following: following.count || 0, follows: follow.length > 0, blocked: blocked.length > 0 };
   }, [uid]);
 
-  useEffect(() => { setDm(false); if (!own) canMessage(uid).then(setDm); }, [uid, data?.follows]);
+  useEffect(() => { setDm(false); setWhy(''); if (!own) { canMessage(uid).then(setDm); q(sb.rpc('dm_block_reason', { other: uid })).then((r) => setWhy(r || ''), () => {}); } }, [uid, data?.follows]);
   const header = <Header title={own ? 'Perfil' : data?.user ? '@' + data.user.username : 'Perfil'} noBack={!id}
     right={own && <><ThemeButton /><button class="icon" onClick={() => go('/settings')} aria-label="Configurações"><Icon name="gear" /></button></>} />;
   if (!data) return <>{header}<Loading error={error} onRetry={reload} /></>;
@@ -108,7 +109,7 @@ export function Profile({ id }) {
           : data.blocked ? <button class="btn ghost" disabled={busy} onClick={unblock}>Desbloquear</button>
             : <div class="actions">
               <button class={'btn grow' + (data.follows ? ' ghost' : '')} disabled={busy} onClick={toggle}>{data.follows ? 'Deixar de seguir' : 'Seguir'}</button>
-              {dm && <button class="btn" onClick={() => go('/dm/' + uid)}>Mensagem</button>}
+              {dm ? <button class="btn" onClick={() => go('/dm/' + uid)}>Mensagem</button> : why && <button class="btn ghost" onClick={() => toast(why)}>Mensagem 🔒</button>}
               <button class="btn ghost" disabled={busy} onClick={async () => { if (await block(user)) reload(); }}>Bloquear</button>
               <button class="btn ghost" onClick={() => setReporting(true)}>Denunciar</button>
             </div>}

@@ -31,9 +31,9 @@ export function Auth() {
     const f = Object.fromEntries(new FormData(form));
     if (signup && !f.name.trim()) return fail('.auth [name=name]', 'Escreva seu nome.');
     if (signup) {
-      if (markedUnderage()) return setError('O Lendo é só para maiores de 18 anos.');
+      if (markedUnderage()) return setError('O Lendo é para pessoas com 13 anos ou mais.');
       if (!f.birth || f.birth < '1900-01-01') return fail('.auth [name=birth]', 'Informe sua data de nascimento.');
-      if (ageFrom(f.birth) < 18) { markUnderage(); return setError('O Lendo é só para maiores de 18 anos.'); }
+      if (ageFrom(f.birth) < 13) { markUnderage(); return setError('O Lendo é para pessoas com 13 anos ou mais.'); }
     }
     setBusy(true);
     try {
@@ -72,6 +72,7 @@ export function Auth() {
           <div class="input" key="username"><span class="at">@</span><input name="username" data-required="Escolha um nome de usuário." data-hint="Use de 3 a 30 caracteres: letras sem acento, números, ponto ou _. Sem espaços." placeholder="Usuário (ex.: mari_leituras)" required pattern="[A-Za-z0-9_.]{3,30}" autocapitalize="off" /></div>
         </>}
         {signup && <label class="field" key="birth">Data de nascimento<input class="birth" name="birth" type="date" min="1900-01-01" max={new Date().toISOString().slice(0, 10)} data-required="Informe sua data de nascimento." required /></label>}
+        {signup && <p class="notice" key="age-note">Até 16 anos, algumas funções (publicar e conversar) só com o monitoramento dos pais.</p>}
         <div class="input" key="email"><Icon name="mail" size={19} /><input name="email" type="email" data-required="Digite seu e-mail." placeholder="E-mail" required autocomplete="email" /></div>
         <div class="input" key="password">
           <Icon name="lock" size={19} />
@@ -79,7 +80,7 @@ export function Auth() {
           <button type="button" class="peek" onClick={() => setShow(!show)}>{show ? 'Ocultar' : 'Mostrar'}</button>
         </div>
         {signup && <label class="check muted" key="terms"><input type="checkbox" required data-required="Para criar a conta, aceite os termos marcando esta caixa." />
-          <span>Tenho 18 anos ou mais e aceito os <a href={SITE + '/termos'} target="_blank" rel="noopener">Termos de uso</a> e a <a href={SITE + '/privacidade'} target="_blank" rel="noopener">Política de privacidade</a>.</span></label>}
+          <span>Tenho 13 anos ou mais e aceito os <a href={SITE + '/termos'} target="_blank" rel="noopener">Termos de uso</a> e a <a href={SITE + '/privacidade'} target="_blank" rel="noopener">Política de privacidade</a>.</span></label>}
         <button class="btn big" disabled={busy}>{busy ? <span class="spinner light" /> : signup ? 'Criar minha conta' : 'Entrar'}</button>
       </form>
     </div>

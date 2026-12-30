@@ -120,6 +120,7 @@ export function Settings() {
         <section class="card fd-form legal">
           <h2>Ajuda e informações</h2>
           <a href="#/pro">Lendo Pro: sem anúncios</a>
+          <a href="#/family">Família e monitoramento</a>
           <a href="#/support">Falar com o suporte</a>
           <a href="#/welcome">Ver o tutorial de novo</a>
           <a href={SITE + '/termos'} target="_blank" rel="noopener">Termos de uso</a>

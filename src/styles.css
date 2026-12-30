@@ -233,3 +233,14 @@ main.has-fab.two{padding-bottom:calc(var(--nav) + 156px + var(--ad,0px))}
 .owner-tag{display:inline-block;flex:none;margin-left:6px;padding:1px 8px;border-radius:99px;background:var(--fill);color:#fff;font-size:11px;font-weight:700;line-height:1.6;white-space:nowrap;vertical-align:middle}
 .fd-flag-btn{color:inherit;opacity:.55}
 .report-tip{text-align:center;font-size:12px;opacity:.65;margin:6px 0}
+.age-tag,.guard-tag{display:inline-block;margin-left:6px;font-size:11px;font-weight:600;line-height:1.6;padding:0 6px;border-radius:6px;vertical-align:middle;white-space:nowrap}
+.age-tag{border:1px solid currentColor;opacity:.6}
+.guard-tag{background:#2f6fb0;color:#fff}
+.guard-box{border:2px solid #2f6fb0;border-radius:12px;padding:12px}
+.link-code{font-size:30px;font-weight:700;letter-spacing:3px;text-align:center}
+.link-code span{display:block;font-size:13px;font-weight:400;letter-spacing:0}
+/* Com selos, o nome não pode sumir: quebra a linha em vez de cortar. */
+.fd-who{flex-wrap:wrap;row-gap:2px}
+.fd-who>.age-tag,.fd-who>.guard-tag,.fd-who>.owner-tag{margin-left:0}
+.g-msg .g-clip{white-space:normal;overflow:visible}
+.page form>.btn{margin-top:10px}

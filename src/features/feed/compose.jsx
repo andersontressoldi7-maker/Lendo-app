@@ -1,3 +1,5 @@
+import { status } from '../../lib/status.js';
+import { READ_ONLY } from '../family/index.jsx';
 import { fail } from '../../ui/validate.js';
 import { useEffect, useState } from 'preact/hooks';
 import { sb, q, me, uploadImage } from '../../lib/sb.js';
@@ -14,7 +16,12 @@ const PollIcon = () => (
   <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M5 8a2 2 0 1 0 0-4 2 2 0 0 0 0 4M5 20a2 2 0 1 0 0-4 2 2 0 0 0 0 4M11 6h10M11 18h10" /></svg>
 );
 
-export function Compose({ group: groupParam, book: bookParam, type: typeParam }) {
+export function Compose(props) {
+  if (!status.social) return <><Header title="Publicar" /><div class="page"><p class="notice">{READ_ONLY}</p><button class="btn" onClick={() => go('/family')}>Ativar monitoramento</button></div></>;
+  return <Editor {...props} />;
+}
+
+function Editor({ group: groupParam, book: bookParam, type: typeParam }) {
   const groupId = Number(groupParam) || null;
   const key = draftKey(groupId);
   const [draft] = useState(() => readDraft(key));

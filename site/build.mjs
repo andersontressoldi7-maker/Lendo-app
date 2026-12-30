@@ -23,10 +23,10 @@ const pages = {
 <h2>Câmera</h2><p>Usada só quando você escolhe tirar uma foto ou ler o código de barras de um livro. A leitura do código é feita no aparelho.</p>
 <h2>Guarda e exclusão</h2><p>Os dados ficam enquanto a conta existir. Ao excluir a conta, eles são apagados do banco; cópias de segurança do provedor podem permanecer por um período limitado. Veja <a href="/excluir-conta">como excluir a conta</a>.</p>
 <h2>Seus direitos (LGPD)</h2><p>Você pode pedir acesso, correção, cópia ou exclusão dos seus dados em ${mail}.</p>
-<h2>Idade</h2><p>O Lendo é só para maiores de 18 anos. A data de nascimento é usada no cadastro só para conferir a idade. No app instalado pela Play Store, podemos receber do Google a faixa de idade, usada apenas para barrar menores.</p>`),
+<h2>Idade</h2><p>O Lendo é para pessoas com 13 anos ou mais. Guardamos a data de nascimento em área restrita. De adultos, a idade aparece no perfil; de menores, nunca. Até 16 anos, publicar e conversar exige o monitoramento de um responsável, que vê quem o menor segue, os grupos e com quem conversa, sem ler as mensagens. No app instalado pela Play Store, podemos receber do Google a faixa de idade, usada apenas para aplicar essas regras.</p>`),
   '/termos': html('Termos de uso', `
 <p>Ao criar uma conta no Lendo você aceita estes termos.</p>
-<h2>Quem pode usar</h2><p>Somente maiores de 18 anos. Contas de menores de idade são encerradas.</p>
+<h2>Quem pode usar</h2><p>Pessoas com 13 anos ou mais. Até 16 anos, publicar e conversar só com o monitoramento dos pais ou responsável. Menores só conversam no privado com pessoas da mesma faixa de idade. Palavras e frases ofensivas, sexuais ou de aliciamento são bloqueadas para todos.</p>
 <h2>Seu conteúdo</h2><p>O que você publica é seu. Você autoriza o Lendo a exibir esse conteúdo dentro do app. Publique apenas o que tem direito de publicar.</p>
 <h2>O que não é permitido</h2><ul><li>Qualquer conteúdo de abuso ou exploração de crianças e adolescentes.</li><li>Assédio, ameaça, discurso de ódio ou incitação à violência.</li><li>Conteúdo sexual explícito, violência gráfica ou promoção de autolesão.</li><li>Divulgar dados pessoais de outra pessoa, se passar por alguém, fraude e spam.</li><li>Copiar livros ou obras protegidas.</li></ul>
 <h2>Spoilers</h2><p>Marque publicações com spoiler e informe a página.</p>

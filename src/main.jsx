@@ -23,9 +23,10 @@ import { routes as welcome, needsTour } from './features/welcome/index.jsx';
 import { status, loadStatus } from './lib/status.js';
 import { routes as pro } from './features/pro/index.jsx';
 import { startAds } from './lib/ads.js';
-import { storeSaysMinor, markUnderage } from './lib/age.js';
+import { storeAge, markUnderage } from './lib/age.js';
+import { routes as family } from './features/family/index.jsx';
 
-const routes = [...feed, ...shelf, ...groups, ...chat, ...support, ...admin, ...welcome, ...pro];
+const routes = [...feed, ...shelf, ...groups, ...chat, ...support, ...admin, ...welcome, ...pro, ...family];
 const TABS = [['/', 'home', 'Início'], ['/groups', 'users', 'Grupos'], ['/shelf', 'shelf', 'Estante'], ['/goals', 'target', 'Metas'], ['/me', 'user', 'Perfil']];
 // Telas com o botão "Registrar leitura".
 const FAB = ['/', '/shelf', '/goals'];
@@ -59,7 +60,15 @@ function App() {
   const [rev, setRev] = useState(0);
   const [intro, setIntro] = useState(true);
   const [minor, setMinor] = useState(false);
-  useEffect(() => { if (user) storeSaysMinor().then((m) => { if (m) markUnderage(); setMinor(m); }); }, [user?.id]);
+  useEffect(() => {
+    if (!ready) return;
+    storeAge().then(async (upper) => {
+      if (upper == null || upper >= 18) return;
+      if (upper < 13) { markUnderage(); return setMinor(true); }
+      await q(sb.rpc('store_age', { upper_age: upper })).then(loadStatus).catch(() => {});
+      setRev((r) => r + 1);
+    });
+  }, [ready]);
   useEffect(() => {
     setTimeout(() => setIntro(false), 900);
     pullToRefresh(() => { forget(); setRev((r) => r + 1); });
@@ -79,7 +88,8 @@ function App() {
       if (!p) return sb.auth.signOut({ scope: 'local' }); // conta não existe mais
       setMe(p);
       await loadStatus().catch(() => {}); // sem isso o app abre normal; o banco continua barrando o que não pode
-      if (needsTour() && !status.suspended) go('/welcome');
+      if (status.askBirth && !status.suspended) go('/birth');
+      else if (needsTour() && !status.suspended) go('/welcome');
       setReady(true);
       if (!status.suspended) startAds();
     }, (e) => setError(e.message));
@@ -91,7 +101,7 @@ function App() {
   if (!ready) return <Splash />;
   if (minor) return (
     <div class="page">
-      <Empty title="O Lendo é só para maiores de 18">A Play Store informou que este aparelho é de uma pessoa menor de idade.</Empty>
+      <Empty title="O Lendo é para 13 anos ou mais">A Play Store informou que este aparelho é de uma criança.</Empty>
       <button class="btn ghost" onClick={() => sb.auth.signOut({ scope: 'local' })}>Sair</button>
     </div>
   );
@@ -100,8 +110,8 @@ function App() {
   const path = url.split('?')[0];
   return (
     <>
-      <main class={path === '/' ? 'has-fab two' : FAB.includes(path) ? 'has-fab' : ''}><Page key={url + ':' + rev} {...params} /></main>
-      {path === '/' && <button type="button" class="fab second" onClick={() => go('/compose')}><Icon name="edit" />Postar algo</button>}
+      <main class={path === '/' && status.social ? 'has-fab two' : FAB.includes(path) ? 'has-fab' : ''}><Page key={url + ':' + rev} {...params} /></main>
+      {path === '/' && status.social && <button type="button" class="fab second" onClick={() => go('/compose')}><Icon name="edit" />Postar algo</button>}
       {FAB.includes(path) && <ReadFab />}
       {TABS.some(([p]) => p === path) && (
         <nav class="bottom">{TABS.map(([p, icon, label]) => <button key={p} class={p === path ? 'on' : ''} aria-current={p === path ? 'page' : undefined} onClick={() => go(p)}><span class="pill"><Icon name={icon} size={24} /></span>{label}</button>)}</nav>
