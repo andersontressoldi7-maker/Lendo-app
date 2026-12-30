@@ -40,7 +40,12 @@ export function GroupPage({ id }) {
   const change = (t) => { tabs.set(gid, t); setTab(t); };
 
   const join = () => act(async () => {
-    await q(sb.from('group_members').insert({ group_id: gid, user_id: me.id }));
+    try { await q(sb.from('group_members').insert({ group_id: gid, user_id: me.id })); }
+    catch (err) {
+      // O banco recusa a entrada direta de quem foi silenciado e saiu.
+      if (/row-level security/i.test(err.message)) throw new Error('Não foi possível entrar. Peça um convite à moderação.');
+      throw err;
+    }
     toast('Você entrou no grupo');
     await reload();
   });
@@ -57,11 +62,12 @@ export function GroupPage({ id }) {
     let row = mod ? await q(sb.from('group_invites').select('code,expires_at').eq('group_id', gid).maybeSingle()) : null;
     if (!row || new Date(row.expires_at) < Date.now() + 86400000) {
       const code = await q(sb.rpc('create_invite', { gid }));
-      row = { code, expires_at: new Date(Date.now() + 7 * 86400000).toISOString() };
+      // O banco reaproveita o código que ainda vale: a data certa só a moderação consegue ler.
+      row = mod ? await q(sb.from('group_invites').select('code,expires_at').eq('group_id', gid).maybeSingle()) : { code };
     }
-    setSheet({ code: row.code, until: new Date(row.expires_at).toLocaleDateString('pt-BR') });
+    setSheet({ code: row.code, until: row.expires_at && new Date(row.expires_at).toLocaleDateString('pt-BR') });
   });
-  const share = ({ code, until }) => shareText(`${g.books ? `Vem ler '${g.books.title}' comigo no Lendo!` : `Vem para o grupo '${g.name}' comigo no Lendo!`} Abra o app, toque em Grupos > Tenho um código e digite ${code} (vale até ${until}).`);
+  const share = ({ code, until }) => shareText(`${g.books ? `Vem ler '${g.books.title}' comigo no Lendo!` : `Vem para o grupo '${g.name}' comigo no Lendo!`} Abra o app, toque em Grupos > Tenho um código e digite ${code} (${until ? `vale até ${until}` : 'vale por até 7 dias'}).`);
   const remove = async () => {
     setSheet(null);
     if (!(await confirmar('Apagar o grupo? Posts e conversas serão perdidos.', 'Apagar grupo'))) return;
@@ -136,7 +142,7 @@ export function GroupPage({ id }) {
       {sheet?.code && (
         <Sheet title="Convite" onClose={() => setSheet(null)}>
           <p class="card g-code">{sheet.code}</p>
-          <p class="muted">Vale até {sheet.until}.</p>
+          <p class="muted">{sheet.until ? `Vale até ${sheet.until}.` : 'Vale por até 7 dias.'}</p>
           <button class="btn" onClick={() => share(sheet)}><Icon name="share" size={18} />Compartilhar convite</button>
         </Sheet>
       )}

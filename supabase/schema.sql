@@ -420,3 +420,13 @@ begin
   return c;
 end $$;
 ;
+
+-- 3ª migração: muted_rejoin_and_crosspost_repost
+alter policy i on public.group_members with check (user_id=auth.uid() and role='member' and exists(select 1 from public.groups g where g.id=group_id and not g.is_closed));
+create function app.repost_guard() returns trigger language plpgsql security definer set search_path='' as $$
+begin
+  if new.repost_of is not null and exists(select 1 from public.posts p join public.groups g on g.id=p.group_id where p.id=new.repost_of and (g.is_closed or not g.allow_cross_post))
+    then raise exception 'Essa publicação não pode ser repostada'; end if;
+  return new;
+end $$;
+create trigger repost_guard before insert on public.posts for each row execute function app.repost_guard();

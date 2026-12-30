@@ -1,4 +1,4 @@
-import { useState } from 'preact/hooks';
+import { useEffect, useState } from 'preact/hooks';
 import { sb, q, me } from '../../lib/sb.js';
 import { go } from '../../lib/router.js';
 import { shareText } from '../../lib/share.js';
@@ -33,6 +33,13 @@ export async function block(user) {
 function Menu({ post, ops, onDeleted, onClose }) {
   const [reason, setReason] = useState(null);
   const mine = post.user_id === me.id;
+  // A moderação do grupo pode apagar publicações dos membros (regra do banco).
+  const [mod, setMod] = useState(false);
+  useEffect(() => {
+    if (mine || !post.group_id) return;
+    sb.from('group_members').select('role').eq('group_id', post.group_id).eq('user_id', me.id).maybeSingle()
+      .then(({ data }) => setMod(data?.role === 'admin' || data?.role === 'moderator'));
+  }, []);
   const del = async () => {
     onClose();
     if (!(await confirmar('Apagar esta publicação?', 'Apagar'))) return;
@@ -66,6 +73,7 @@ function Menu({ post, ops, onDeleted, onClose }) {
           onClose();
           if (await block(post.author)) { ops.remove((p) => p.user_id === post.user_id || p.original?.user_id === post.user_id); onDeleted?.(post); }
         }}>Bloquear @{post.author?.username}</button>
+        {mod && <button class="btn danger" onClick={del}>Apagar publicação (moderação)</button>}
       </>}
     </Sheet>
   );
@@ -137,6 +145,9 @@ export function PostCard({ item, ops, onDeleted, reply, full }) {
   if (!post) return <article class="fd-post">{by}<p class="card muted">Publicação indisponível.</p></article>;
 
   const hidden = isHidden(post) && !shown;
+  // Grupo fechado: nada sai do grupo. Sem envio ao feed geral: sem repost.
+  const closed = !!post.grp?.is_closed;
+  const canRepost = !post.parent_post_id && !closed && post.grp?.allow_cross_post !== false;
   const once = async (fn) => { if (busy) return; setBusy(true); await run(fn); setBusy(false); };
   const like = () => once(async () => {
     const on = !post.liked;
@@ -193,8 +204,8 @@ export function PostCard({ item, ops, onDeleted, reply, full }) {
             <div class="fd-actions">
               <button class={post.liked ? 'liked' : ''} onClick={like} aria-label="Curtir" aria-pressed={post.liked}><Icon name="heart" size={19} fill={post.liked} />{post.likes_count}</button>
               <button onClick={() => (full ? document.getElementById('fd-reply')?.focus() : go('/post/' + post.id))} aria-label="Comentar"><Icon name="comment" size={19} />{post.replies_count}</button>
-              {!post.parent_post_id && <button class={post.reposted ? 'on' : ''} onClick={repost} aria-label="Repostar" aria-pressed={post.reposted}><Icon name="repost" size={19} />{post.reposts_count}</button>}
-              <button onClick={share} aria-label="Compartilhar"><Icon name="share" size={19} /></button>
+              {(canRepost || post.reposted) && <button class={post.reposted ? 'on' : ''} onClick={repost} aria-label="Repostar" aria-pressed={post.reposted}><Icon name="repost" size={19} />{post.reposts_count}</button>}
+              {!closed && <button onClick={share} aria-label="Compartilhar"><Icon name="share" size={19} /></button>}
             </div>
           </div>
         </div>

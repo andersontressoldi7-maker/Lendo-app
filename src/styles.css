@@ -5,6 +5,8 @@ body{background:var(--cream);color:var(--ink);font:15px/1.45 Figtree,system-ui,s
 main{padding-bottom:84px}
 .page{padding:14px 16px;display:flex;flex-direction:column;gap:12px}
 h1{font-size:20px}h2{font-size:17px}h3{font-size:15px}
+.top h1{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.top .icon,.top .right{flex:none}
 img{display:block;max-width:100%}
 button,input,textarea,select{font:inherit;color:inherit}
 button{cursor:pointer;background:none;border:0}

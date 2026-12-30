@@ -4,7 +4,7 @@ import { sb, q, me } from '../../lib/sb.js';
 
 export const SIZE = 20;
 export const PERSON = 'id,username,display_name,avatar_url';
-const POST = `*, author:profiles!posts_user_id_fkey(${PERSON}), book:books!posts_book_id_fkey(*),
+const POST = `*, grp:groups!posts_group_id_fkey(is_closed,allow_cross_post), author:profiles!posts_user_id_fkey(${PERSON}), book:books!posts_book_id_fkey(*),
   options:poll_options!poll_options_post_id_fkey(id,label,book_id,book:books!poll_options_book_id_fkey(id,title,cover_url))`;
 
 /** Filtra o que vem depois do cursor e ordena. `key` desempata linhas com o mesmo created_at. */

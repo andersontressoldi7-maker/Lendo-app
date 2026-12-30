@@ -24,7 +24,10 @@ function ReplyForm({ parent, onSent }) {
         }).select('id').single());
         setText(''); setSpoiler(false); setPage('');
         onSent(row.id);
-      } catch (e2) { throw new Error(friendly(e2.message)); }
+      } catch (e2) {
+        if (parent.group_id && /row-level security/i.test(e2.message)) throw new Error('Só membros do grupo, sem silêncio, podem responder.');
+        throw new Error(friendly(e2.message));
+      }
     });
     setBusy(false);
   };
