@@ -1,3 +1,4 @@
+import { fail } from '../../ui/validate.js';
 import { useEffect, useState } from 'preact/hooks';
 import { sb, me, q } from '../../lib/sb.js';
 import { go } from '../../lib/router.js';
@@ -82,8 +83,8 @@ export function Join({ code = '' }) {
   const submit = (e) => {
     e.preventDefault();
     act(async () => {
-      const id = await q(sb.rpc('join_group', { invite: value.trim() }));
-      replace('/group/' + id);
+      try { replace('/group/' + await q(sb.rpc('join_group', { invite: value.trim() }))); }
+      catch (err) { fail('.g-code', err.message); }
     });
   };
   return (
@@ -91,11 +92,11 @@ export function Join({ code = '' }) {
       <Header title="Tenho um código" />
       <form class="page" onSubmit={submit}>
         <label class="field">Código do convite
-          <input class="g-code" value={value} required maxLength={20} autocapitalize="characters" autocomplete="off" spellcheck={false}
+          <input class="g-code" data-required="Digite o código do convite que você recebeu." value={value} required maxLength={20} autocapitalize="characters" autocomplete="off" spellcheck={false}
             onInput={(e) => setValue(e.target.value.toUpperCase().replace(/\s/g, ''))} />
         </label>
         <p class="muted">O convite vale por 7 dias. Peça um novo se este não funcionar.</p>
-        <button class="btn" disabled={busy || !value}>Entrar no grupo</button>
+        <button class="btn" disabled={busy}>Entrar no grupo</button>
       </form>
     </>
   );

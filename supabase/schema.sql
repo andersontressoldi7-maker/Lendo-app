@@ -573,3 +573,114 @@ end $$;
 
 revoke execute on function public.is_admin(), public.admin_reports(), public.admin_moderate(text,text,boolean) from public, anon;
 grant execute on function public.is_admin(), public.admin_reports(), public.admin_moderate(text,text,boolean) to authenticated;
+
+-- migração 6: edit_posts_and_saved_posts
+alter table public.posts add column edited_at timestamptz;
+revoke update on public.posts from anon, authenticated;
+grant update (content, has_spoiler, page_number) on public.posts to authenticated;
+create policy u on public.posts for update to authenticated
+  using (user_id=auth.uid() and repost_of is null)
+  with check (user_id=auth.uid() and repost_of is null and (group_id is null or exists(select 1 from public.group_members m where m.group_id=posts.group_id and m.user_id=auth.uid() and not m.is_muted)));
+
+create function app.post_edit_guard() returns trigger language plpgsql set search_path='' as $$
+begin
+  if new.content is distinct from old.content or new.has_spoiler is distinct from old.has_spoiler or new.page_number is distinct from old.page_number then
+    if new.content = '' and new.media_url is null then raise exception 'Escreva algo antes de salvar'; end if;
+    new.edited_at := now();
+  end if;
+  return new;
+end $$;
+create trigger post_edit_guard before update of content, has_spoiler, page_number on public.posts for each row execute function app.post_edit_guard();
+
+create table public.post_saves (
+  user_id uuid not null default auth.uid() references public.profiles(id) on delete cascade,
+  post_id bigint not null references public.posts(id) on delete cascade,
+  created_at timestamptz not null default now(),
+  primary key (user_id, post_id));
+create index on public.post_saves (user_id, created_at desc, post_id desc);
+create index on public.post_saves (post_id);
+alter table public.post_saves enable row level security;
+create policy r on public.post_saves for select to authenticated using (user_id=auth.uid());
+create policy i on public.post_saves for insert to authenticated with check (user_id=auth.uid() and app.can_see_post(post_id));
+create policy d on public.post_saves for delete to authenticated using (user_id=auth.uid());
+revoke all on public.post_saves from anon, authenticated;
+grant select, delete on public.post_saves to authenticated;
+grant insert (post_id) on public.post_saves to authenticated;
+
+-- migração 7: direct_messages
+create table public.direct_messages (
+  id bigint generated always as identity primary key,
+  sender_id uuid not null default auth.uid() references public.profiles(id) on delete cascade,
+  recipient_id uuid not null references public.profiles(id) on delete cascade,
+  content text not null check (char_length(content) <= 600 and char_length(btrim(content, E' \t\r\n')) >= 1),
+  read_at timestamptz,
+  created_at timestamptz not null default now(),
+  check (sender_id <> recipient_id));
+create index on public.direct_messages (sender_id, recipient_id, created_at desc, id desc);
+create index on public.direct_messages (recipient_id, sender_id, created_at desc, id desc);
+create index on public.direct_messages (recipient_id) where read_at is null;
+
+create function app.can_dm(other uuid) returns boolean language sql stable security definer set search_path='' as
+$$ select exists(select 1 from public.follows where follower_id=auth.uid() and following_id=other)
+      and exists(select 1 from public.follows where follower_id=other and following_id=auth.uid())
+      and not app.blocked(other) $$;
+grant execute on function app.can_dm(uuid) to authenticated;
+
+-- Contador separado: apagar mensagens não zera o limite de envio.
+create table app.dm_rate (
+  user_id uuid primary key references public.profiles(id) on delete cascade,
+  since timestamptz not null, n int not null);
+alter table app.dm_rate enable row level security;
+
+create function app.dm_guard() returns trigger language plpgsql security definer set search_path='' as $$
+declare total int;
+begin
+  insert into app.dm_rate as r (user_id, since, n) values (new.sender_id, now(), 1)
+  on conflict (user_id) do update set
+    since = case when r.since > now()-interval '1 minute' then r.since else now() end,
+    n = case when r.since > now()-interval '1 minute' then r.n+1 else 1 end
+  returning n into total;
+  if total > 30 then raise exception 'Você está enviando rápido demais. Espere um minuto.'; end if;
+  new.created_at := now(); new.read_at := null;
+  return new;
+end $$;
+create trigger dm_guard before insert on public.direct_messages for each row execute function app.dm_guard();
+
+alter table public.direct_messages enable row level security;
+revoke all on public.direct_messages from anon, authenticated;
+grant select, delete on public.direct_messages to authenticated;
+grant insert (recipient_id, content) on public.direct_messages to authenticated;
+grant update (read_at) on public.direct_messages to authenticated;
+create policy r on public.direct_messages for select to authenticated using (sender_id=auth.uid() or recipient_id=auth.uid());
+create policy i on public.direct_messages for insert to authenticated with check (sender_id=auth.uid() and app.can_dm(recipient_id));
+create policy u on public.direct_messages for update to authenticated using (recipient_id=auth.uid()) with check (recipient_id=auth.uid());
+create policy d on public.direct_messages for delete to authenticated using (sender_id=auth.uid());
+
+create function public.can_dm(other uuid) returns boolean language sql stable set search_path='' as
+$$ select app.can_dm(other) $$;
+
+create function public.dm_contacts(term text default '') returns table (id uuid, username text, display_name text, avatar_url text)
+language sql stable set search_path='' as $$
+  select p.id, p.username, p.display_name, p.avatar_url
+  from public.follows f join public.profiles p on p.id=f.following_id
+  where f.follower_id=auth.uid() and app.can_dm(p.id)
+    and (term='' or strpos(lower(p.display_name), lower(term))>0 or strpos(p.username, lower(term))>0)
+  order by lower(p.display_name), p.id limit 50
+$$;
+
+create function public.dm_conversations(max_rows int default 30) returns table
+  (other_id uuid, username text, display_name text, avatar_url text, content text, created_at timestamptz, mine boolean, unread int)
+language sql stable set search_path='' as $$
+  with m as (
+    select d.*, case when d.sender_id=auth.uid() then d.recipient_id else d.sender_id end as other
+    from public.direct_messages d where d.sender_id=auth.uid() or d.recipient_id=auth.uid()),
+  last as (select distinct on (other) other, id, content, created_at, sender_id from m order by other, created_at desc, id desc),
+  u as (select other, count(*)::int as n from m where recipient_id=auth.uid() and read_at is null group by other)
+  select p.id, p.username, p.display_name, p.avatar_url, l.content, l.created_at, l.sender_id=auth.uid(), coalesce(u.n,0)
+  from last l join public.profiles p on p.id=l.other left join u on u.other=l.other
+  order by l.created_at desc, l.id desc limit least(greatest(max_rows,1),500)
+$$;
+revoke execute on function public.can_dm(uuid), public.dm_contacts(text), public.dm_conversations(int) from public, anon;
+grant execute on function public.can_dm(uuid), public.dm_contacts(text), public.dm_conversations(int) to authenticated;
+
+alter publication supabase_realtime add table public.direct_messages;

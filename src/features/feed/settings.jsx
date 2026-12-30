@@ -1,3 +1,5 @@
+import { themeChoice, setTheme } from '../../ui/theme.js';
+import { fail } from '../../ui/validate.js';
 import { useState } from 'preact/hooks';
 import { sb, q, me, setMe, uploadImage, SITE, CONTATO } from '../../lib/sb.js';
 import { go } from '../../lib/router.js';
@@ -50,18 +52,22 @@ export function Settings() {
   const [admin] = useAsync(() => q(sb.rpc('is_admin')), []);
   const field = (k) => ({ value: form[k], onInput: (e) => set({ ...form, [k]: e.target.value }) });
 
+  const [theme, setThemeState] = useState(themeChoice());
+  const pickTheme = (t) => { setTheme(t); setThemeState(t); };
+
   async function save(e) {
     e.preventDefault(); setBusy(true);
     const username = form.username.trim().toLowerCase();
     await run(async () => {
-      if (!/^[a-z0-9_.]{3,30}$/.test(username)) throw new Error('Usuário: de 3 a 30 letras sem acento, números, ponto ou _.');
-      if (!form.display_name.trim()) throw new Error('Escreva seu nome.');
+      if (!/^[a-z0-9_.]{3,30}$/.test(username)) return fail('[name=username]', 'Use de 3 a 30 caracteres: letras sem acento, números, ponto ou _. Sem espaços.');
+      if (!form.display_name.trim()) return fail('[name=display_name]', 'Escreva seu nome.');
       const old = me.avatar_url;
       const avatar_url = file ? await uploadImage(file, 512) : me.avatar_url;
       const { data, error } = await sb.from('profiles').update({ display_name: form.display_name.trim(), username, bio: form.bio.trim() || null, avatar_url }).eq('id', me.id).select().single();
       if (error) {
         if (file) await removeMedia(avatar_url);
-        throw new Error(error.code === '23505' ? 'Esse nome de usuário já está em uso.' : error.message);
+        if (error.code === '23505') return fail('[name=username]', 'Esse nome de usuário já está em uso. Tente outro.');
+        throw new Error(error.message);
       }
       setMe(data);
       if (file) await removeMedia(old);
@@ -83,11 +89,15 @@ export function Settings() {
               if (f) { setFile(f); setPreview(URL.createObjectURL(f)); }
             }} /></label>
           </div>
-          <label class="field">Nome<input maxLength={80} required {...field('display_name')} /></label>
-          <label class="field">Usuário<input maxLength={30} required autocapitalize="off" {...field('username')} /></label>
+          <label class="field">Nome<input name="display_name" maxLength={80} required {...field('display_name')} /></label>
+          <label class="field">Usuário<input name="username" maxLength={30} required autocapitalize="off" {...field('username')} /></label>
           <label class="field">Bio<textarea maxLength={280} {...field('bio')} /></label>
           <button class="btn" disabled={busy}>{busy ? 'Salvando…' : 'Salvar'}</button>
         </form>
+        <section class="card fd-form">
+          <h2>Aparência</h2>
+          <div class="segment">{[['auto', 'Automático'], ['light', 'Claro'], ['dark', 'Escuro']].map(([k, l]) => <button type="button" key={k} class={theme === k ? 'on' : ''} onClick={() => pickTheme(k)}>{l}</button>)}</div>
+        </section>
         <Blocked />
         <section class="card fd-form legal">
           <h2>Ajuda e informações</h2>

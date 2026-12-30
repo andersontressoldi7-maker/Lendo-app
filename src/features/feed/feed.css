@@ -63,3 +63,21 @@ input.fd-page{width:120px}
 .fd-who>b,.fd-handle{overflow:hidden;text-overflow:ellipsis;min-width:0}
 .fd-who>b{flex:0 1 auto;max-width:60%}.fd-handle{flex:0 1 auto}.fd-time{flex:none}
 .fd-flag{font-size:13px;font-weight:600;color:var(--terra)}
+
+/* Publicações em cartões */
+.fd-start{margin:2px 12px 12px;padding:12px;border:1px solid var(--line);border-radius:20px;background:var(--card);box-shadow:var(--shadow)}
+.fd-ask{background:var(--cream)}
+.fd-post{margin:0 12px 12px;padding:14px;border:1px solid var(--line);border-radius:22px;background:var(--card);box-shadow:var(--shadow);animation:rise .3s ease}
+.fd-book,.fd-body.hidden{background:var(--cream);border-radius:16px}
+.fd-actions{justify-content:space-between;gap:6px;padding-top:6px;border-top:1px solid var(--line)}
+.fd-actions button{border-radius:10px;padding:0 6px}
+.fd-actions .fd-save{margin-left:auto}
+.fd-actions .fd-save.on{color:var(--terra)}
+.fd-reply{margin:0 12px 12px;padding:14px;border:1px solid var(--line);border-radius:20px;background:var(--card)}
+.fd-note{margin:0 12px 8px;border:1px solid var(--line);border-radius:18px;background:var(--card)}
+.fd-note.new{background:color-mix(in srgb,var(--sage) 14%,var(--card))}
+.fd-replies .fd-post{box-shadow:none}
+.btn.fd-want{background:var(--fill2)}
+.fd-search{background:var(--card2)}
+textarea.fd-write:focus{box-shadow:none}
+.fd-count{color:#fff}

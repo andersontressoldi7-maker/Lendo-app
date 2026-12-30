@@ -29,3 +29,8 @@
 .st-video{width:100%;aspect-ratio:3/4;object-fit:cover;border-radius:16px;background:var(--ink)}
 .st-card{width:100%;max-width:320px;height:auto;margin:0 auto;border-radius:16px;border:1px solid var(--line)}
 @media (prefers-reduced-motion:reduce){.st-ring .fill{transition:none}}
+
+.st-tile{border-radius:20px}
+.st-grid .card:active,.st-hit:active{transform:scale(.97)}
+.st-chip.on{background:var(--fill);border-color:var(--fill);color:#fff}
+.st-update .btn{background:var(--cream);color:var(--ink);box-shadow:none;border:1px solid var(--line)}

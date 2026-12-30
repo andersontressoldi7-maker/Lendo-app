@@ -1,44 +1,79 @@
 import { useState } from 'preact/hooks';
 import { sb, friendly, SITE } from './lib/sb.js';
-import { logo, toast } from './ui/index.jsx';
-
-const msg = (m) => /invalid login/i.test(m) ? 'E-mail ou senha incorretos.'
-  : /not confirmed/i.test(m) ? 'Falta confirmar o e-mail. Toque no link que enviamos.'
-  : /already registered/i.test(m) ? 'Esse e-mail já tem conta.'
-  : /rate limit/i.test(m) ? 'Muitas tentativas. Espere alguns minutos.' : friendly(m);
+import { Icon, logo } from './ui/index.jsx';
+import { fail, clearError } from './ui/validate.js';
 
 export function Auth() {
   const [mode, setMode] = useState('login');
   const [busy, setBusy] = useState(false);
   const [info, setInfo] = useState('');
+  const [error, setError] = useState('');
+  const [show, setShow] = useState(false);
+  const signup = mode === 'signup';
+
+  const change = (m) => {
+    document.querySelectorAll('.auth [aria-invalid]').forEach(clearError);
+    setError(''); setInfo(''); setMode(m);
+  };
+  function serverError(m) {
+    if (/invalid login/i.test(m)) return fail('.auth [name=password]', 'E-mail ou senha incorretos. Confira as letras maiúsculas e tente de novo.');
+    if (/already registered/i.test(m)) return fail('.auth [name=email]', 'Esse e-mail já tem conta. Toque em “Entrar”.');
+    if (/not confirmed/i.test(m)) return setError('Falta confirmar o e-mail. Abra a mensagem que enviamos e toque no link.');
+    if (/rate limit/i.test(m)) return setError('Muitas tentativas seguidas. Espere alguns minutos e tente de novo.');
+    if (/weak|password should/i.test(m)) return fail('.auth [name=password]', 'Senha fraca. Misture letras e números.');
+    if (/email.*invalid|invalid.*email/i.test(m)) return fail('.auth [name=email]', 'Esse e-mail não foi aceito. Confira se está escrito certo.');
+    setError(friendly(m));
+  }
   async function submit(e) {
-    e.preventDefault(); setBusy(true); setInfo('');
-    const f = Object.fromEntries(new FormData(e.target));
-    if (mode === 'signup') {
-      const { data: free } = await sb.rpc('username_free', { u: f.username.trim() });
-      if (free === false) { setBusy(false); return toast('Esse nome de usuário já existe. Escolha outro.'); }
+    e.preventDefault(); setInfo(''); setError('');
+    const form = e.target;
+    const f = Object.fromEntries(new FormData(form));
+    if (signup && !f.name.trim()) return fail('.auth [name=name]', 'Escreva seu nome.');
+    setBusy(true);
+    try {
+      if (signup) {
+        const { data: free } = await sb.rpc('username_free', { u: f.username.trim() });
+        if (free === false) return fail('.auth [name=username]', 'Esse nome de usuário já existe. Tente outro, com um número ou _.');
+      }
+      const { data, error } = signup
+        ? await sb.auth.signUp({ email: f.email.trim(), password: f.password, options: { data: { username: f.username.trim().toLowerCase(), display_name: f.name.trim() } } })
+        : await sb.auth.signInWithPassword({ email: f.email.trim(), password: f.password });
+      if (error) return serverError(error.message);
+      if (signup && !data.session) { setMode('login'); setInfo('Enviamos um e-mail de confirmação. Toque no link e depois entre aqui.'); }
+    } catch (err) {
+      setError(friendly(err.message));
+    } finally {
+      setBusy(false);
     }
-    const { data, error } = mode === 'login'
-      ? await sb.auth.signInWithPassword({ email: f.email.trim(), password: f.password })
-      : await sb.auth.signUp({ email: f.email.trim(), password: f.password, options: { data: { username: f.username.trim().toLowerCase(), display_name: f.name.trim() } } });
-    setBusy(false);
-    if (error) return toast(msg(error.message));
-    if (mode === 'signup' && !data.session) { setMode('login'); setInfo('Enviamos um e-mail de confirmação. Toque no link e depois entre aqui.'); }
   }
   return (
-    <form class="auth" onSubmit={submit}>
-      <img src={logo} alt="" /><h1>Lendo</h1><p class="center muted">A rede social de quem lê</p>
-      {info && <p class="card">{info}</p>}
-      {mode === 'signup' && <>
-        <input name="name" placeholder="Seu nome" required maxLength={80} />
-        <input name="username" placeholder="Nome de usuário (ex.: mari_leituras)" required pattern="[A-Za-z0-9_.]{3,30}" autocapitalize="off" />
-      </>}
-      <input name="email" type="email" placeholder="E-mail" required autocomplete="email" />
-      <input name="password" type="password" placeholder="Senha (mínimo 8)" required minLength={8} />
-      {mode === 'signup' && <label class="check muted"><input type="checkbox" required />
-        <span>Tenho 13 anos ou mais e aceito os <a href={SITE + '/termos'} target="_blank" rel="noopener">Termos de uso</a> e a <a href={SITE + '/privacidade'} target="_blank" rel="noopener">Política de privacidade</a>.</span></label>}
-      <button class="btn" disabled={busy}>{mode === 'login' ? 'Entrar' : 'Criar conta'}</button>
-      <button type="button" class="btn ghost" onClick={() => setMode(mode === 'login' ? 'signup' : 'login')}>{mode === 'login' ? 'Criar uma conta' : 'Já tenho conta'}</button>
-    </form>
+    <div class="auth">
+      <div class="auth-hero">
+        <div class="logo-disc"><img src={logo} alt="" /></div>
+        <h1>Lendo</h1><p class="tagline">A rede social de quem lê</p>
+      </div>
+      <form class="auth-card" onSubmit={submit}>
+        <div class="segment">
+          <button type="button" class={signup ? '' : 'on'} onClick={() => change('login')}>Entrar</button>
+          <button type="button" class={signup ? 'on' : ''} onClick={() => change('signup')}>Criar conta</button>
+        </div>
+        <h2>{signup ? 'Comece sua estante' : 'Que bom ver você'}</h2>
+        {info && <p class="notice">{info}</p>}
+        {error && <p class="alert" role="alert">{error}</p>}
+        {signup && <>
+          <div class="input" key="name"><Icon name="user" size={19} /><input name="name" data-required="Escreva seu nome." placeholder="Seu nome" required maxLength={80} autocomplete="name" /></div>
+          <div class="input" key="username"><span class="at">@</span><input name="username" data-required="Escolha um nome de usuário." data-hint="Use de 3 a 30 caracteres: letras sem acento, números, ponto ou _. Sem espaços." placeholder="Usuário (ex.: mari_leituras)" required pattern="[A-Za-z0-9_.]{3,30}" autocapitalize="off" /></div>
+        </>}
+        <div class="input" key="email"><Icon name="send" size={19} /><input name="email" type="email" data-required="Digite seu e-mail." placeholder="E-mail" required autocomplete="email" /></div>
+        <div class="input" key="password">
+          <Icon name="lock" size={19} />
+          <input name="password" type={show ? 'text' : 'password'} data-required="Digite sua senha." placeholder={signup ? 'Crie uma senha (8 ou mais)' : 'Senha'} required minLength={signup ? 8 : undefined} autocomplete={signup ? 'new-password' : 'current-password'} />
+          <button type="button" class="peek" onClick={() => setShow(!show)}>{show ? 'Ocultar' : 'Mostrar'}</button>
+        </div>
+        {signup && <label class="check muted" key="terms"><input type="checkbox" required data-required="Para criar a conta, aceite os termos marcando esta caixa." />
+          <span>Tenho 13 anos ou mais e aceito os <a href={SITE + '/termos'} target="_blank" rel="noopener">Termos de uso</a> e a <a href={SITE + '/privacidade'} target="_blank" rel="noopener">Política de privacidade</a>.</span></label>}
+        <button class="btn big" disabled={busy}>{busy ? <span class="spinner light" /> : signup ? 'Criar minha conta' : 'Entrar'}</button>
+      </form>
+    </div>
   );
 }

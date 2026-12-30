@@ -3,18 +3,19 @@ import { render } from 'preact';
 import { useEffect, useState, useCallback, useRef } from 'preact/hooks';
 import { back, go } from '../lib/router.js';
 import { Icon } from './icons.jsx';
-import logo from './logo.svg';
+import logo from './logo.png';
+import './validate.js';
 export { Icon, logo };
 
 let timer;
-export function toast(msg) {
+export function toast(msg, type = 'ok') {
   let el = document.getElementById('toast');
   if (!el) { el = document.createElement('div'); el.id = 'toast'; el.setAttribute('role', 'status'); document.body.append(el); }
-  el.textContent = msg; el.className = 'on';
-  clearTimeout(timer); timer = setTimeout(() => (el.className = ''), 3200);
+  el.textContent = msg; el.className = 'on ' + type;
+  clearTimeout(timer); timer = setTimeout(() => (el.className = type), type === 'error' ? 5000 : 3200);
 }
 /** Executa uma ação assíncrona e mostra o erro em toast. */
-export const run = async (fn) => { try { return await fn(); } catch (e) { toast(e.message); } };
+export const run = async (fn) => { try { return await fn(); } catch (e) { toast(e.message, 'error'); } };
 
 /** const [data, reload, error] = useAsync(() => q(...), [id]); data === undefined enquanto carrega. */
 export function useAsync(fn, deps = []) {
@@ -24,10 +25,20 @@ export function useAsync(fn, deps = []) {
   return [state.data, load, state.error];
 }
 export const Loading = ({ error, onRetry }) => (
-  <div class="center"><p class="muted">{error || 'Carregando…'}</p>
-    {error && onRetry && <button type="button" class="btn ghost small" onClick={onRetry}>Tentar de novo</button>}</div>
+  <div class="loading">
+    {error ? <p class="alert">{error}</p> : <><span class="spinner" /><p class="muted">Carregando…</p></>}
+    {error && onRetry && <button type="button" class="btn ghost small" onClick={onRetry}>Tentar de novo</button>}
+  </div>
 );
-export const Empty = ({ title, children }) => <div class="empty"><h3>{title}</h3><p class="muted">{children}</p></div>;
+/** Tela de abertura: logo redonda com o anel carregando em volta. */
+export const Splash = ({ error, onRetry }) => (
+  <div class="splash">
+    <div class={'orbit' + (error ? ' stop' : '')}><img src={logo} alt="" /></div>
+    <h1>Lendo</h1><p class="tagline">A rede social de quem lê</p>
+    {error && <><p class="alert">{error}</p>{onRetry && <button type="button" class="btn" onClick={onRetry}>Tentar de novo</button>}</>}
+  </div>
+);
+export const Empty = ({ title, children }) => <div class="empty"><span class="empty-art"><Icon name="book" size={30} /></span><h3>{title}</h3><p class="muted">{children}</p></div>;
 
 export const Header = ({ title, noBack, right }) => (
   <header class="top">

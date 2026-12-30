@@ -1,3 +1,4 @@
+import { fail } from '../../ui/validate.js';
 import { useEffect, useState } from 'preact/hooks';
 import { sb, q, me } from '../../lib/sb.js';
 import { go } from '../../lib/router.js';
@@ -32,6 +33,22 @@ export async function block(user) {
 
 function Menu({ post, ops, onDeleted, onClose }) {
   const [reason, setReason] = useState(null);
+  const [draft, setDraft] = useState(null);
+  const save = (e) => {
+    e.preventDefault();
+    const content = draft.content.trim();
+    const max = post.book?.total_pages || 20000;
+    const needsPage = draft.has_spoiler && post.book_id;
+    if (!content && !post.media_url) return fail('.fd-edit', 'Escreva algo antes de salvar.');
+    if (needsPage && (draft.page === '' || !Number.isInteger(+draft.page) || +draft.page < 0 || +draft.page > max)) return fail('.fd-edit-page', `Informe até qual página vai o spoiler (de 0 a ${max}).`);
+    run(async () => {
+      const changes = { content, has_spoiler: draft.has_spoiler, page_number: draft.page === '' ? null : +draft.page };
+      const row = await q(sb.from('posts').update(changes).eq('id', post.id).select('content,has_spoiler,page_number,edited_at').single());
+      ops.patch(post.id, () => row);
+      toast('Publicação atualizada');
+      onClose();
+    });
+  };
   const mine = post.user_id === me.id;
   // A moderação do grupo pode apagar publicações dos membros (regra do banco).
   const [mod, setMod] = useState(false);
@@ -61,13 +78,23 @@ function Menu({ post, ops, onDeleted, onClose }) {
     });
   };
   return (
-    <Sheet title={reason === null ? 'Publicação' : 'Denunciar'} onClose={onClose}>
-      {reason !== null ? (
-        <form class="fd-form" onSubmit={report}>
-          <textarea placeholder="Qual é o problema?" maxLength={300} required value={reason} onInput={(e) => setReason(e.target.value)} />
-          <button class="btn" disabled={!reason.trim()}>Enviar denúncia</button>
+    <Sheet title={draft ? 'Editar publicação' : reason === null ? 'Publicação' : 'Denunciar'} onClose={onClose}>
+      {draft ? (
+        <form class="fd-form" onSubmit={save}>
+          <textarea class="fd-edit" aria-label="Texto" maxLength={600} value={draft.content} onInput={(e) => setDraft({ ...draft, content: e.target.value })} />
+          <label class="check"><input type="checkbox" checked={draft.has_spoiler} onChange={(e) => setDraft({ ...draft, has_spoiler: e.target.checked })} />Contém spoiler?</label>
+          {draft.has_spoiler && post.book_id && <label class="field">Spoiler até a página<input class="fd-edit-page" type="number" inputMode="numeric" min="0" value={draft.page} onInput={(e) => setDraft({ ...draft, page: e.target.value })} /></label>}
+          <button class="btn">Salvar alterações</button>
         </form>
-      ) : mine ? <button class="btn danger" onClick={del}>Apagar publicação</button> : <>
+      ) : reason !== null ? (
+        <form class="fd-form" onSubmit={report}>
+          <textarea data-required="Conte em poucas palavras qual é o problema." placeholder="Qual é o problema?" maxLength={300} required value={reason} onInput={(e) => setReason(e.target.value)} />
+          <button class="btn">Enviar denúncia</button>
+        </form>
+      ) : mine ? <>
+        {!post.repost_of && <button class="btn ghost" onClick={() => setDraft({ content: post.content || '', has_spoiler: !!post.has_spoiler, page: post.page_number ?? '' })}><Icon name="edit" size={18} />Editar publicação</button>}
+        <button class="btn danger" onClick={del}>Apagar publicação</button>
+      </> : <>
         <button class="btn ghost" onClick={() => setReason('')}>Denunciar</button>
         <button class="btn ghost" onClick={async () => {
           onClose();
@@ -149,6 +176,12 @@ export function PostCard({ item, ops, onDeleted, reply, full }) {
   const closed = !!post.grp?.is_closed;
   const canRepost = !post.parent_post_id && !closed && post.grp?.allow_cross_post !== false;
   const once = async (fn) => { if (busy) return; setBusy(true); await run(fn); setBusy(false); };
+  const favorite = () => once(async () => {
+    const on = !post.saved;
+    await q(on ? sb.from('post_saves').insert({ post_id: post.id }) : sb.from('post_saves').delete().eq('post_id', post.id).eq('user_id', me.id));
+    ops.patch(post.id, () => ({ saved: on }));
+    toast(on ? 'Salvo. Veja em Perfil › Salvos.' : 'Removido dos salvos');
+  });
   const like = () => once(async () => {
     const on = !post.liked;
     await q(on ? sb.from('post_likes').upsert({ post_id: post.id, user_id: me.id }, { ignoreDuplicates: true })
@@ -182,7 +215,7 @@ export function PostCard({ item, ops, onDeleted, reply, full }) {
             <div class="fd-head">
               <div class="grow">
                 <button class="fd-plain fd-who" onClick={() => go('/user/' + post.user_id)}>
-                  <b>{post.author?.display_name}</b><span class="muted fd-handle">@{post.author?.username}</span><span class="muted fd-time">· {ago(post.created_at)}</span>
+                  <b>{post.author?.display_name}</b><span class="muted fd-handle">@{post.author?.username}</span><span class="muted fd-time">· {ago(post.created_at)}{post.edited_at ? ' · editado' : ''}</span>
                 </button>
                 {hidden ? <p class="fd-context">{spoilerText(post)}</p> : context && <p class="fd-context">{context}</p>}
               </div>
@@ -206,6 +239,7 @@ export function PostCard({ item, ops, onDeleted, reply, full }) {
               <button onClick={() => (full ? document.getElementById('fd-reply')?.focus() : go('/post/' + post.id))} aria-label="Comentar"><Icon name="comment" size={19} />{post.replies_count}</button>
               {(canRepost || post.reposted) && <button class={post.reposted ? 'on' : ''} onClick={repost} aria-label="Repostar" aria-pressed={post.reposted}><Icon name="repost" size={19} />{post.reposts_count}</button>}
               {!closed && <button onClick={share} aria-label="Compartilhar"><Icon name="share" size={19} /></button>}
+              <button class={'fd-save' + (post.saved ? ' on' : '')} onClick={favorite} aria-label={post.saved ? 'Remover dos salvos' : 'Favoritar'} aria-pressed={!!post.saved}><Icon name="bookmark" size={19} fill={post.saved} /></button>
             </div>
           </div>
         </div>

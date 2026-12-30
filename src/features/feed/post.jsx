@@ -1,3 +1,4 @@
+import { fail } from '../../ui/validate.js';
 import { useEffect, useState } from 'preact/hooks';
 import { sb, q } from '../../lib/sb.js';
 import { go, back } from '../../lib/router.js';
@@ -13,8 +14,9 @@ function ReplyForm({ parent, onSent }) {
   const [busy, setBusy] = useState(false);
   const send = async (e) => {
     e.preventDefault();
+    if (!text.trim()) return fail('#fd-reply', 'Escreva sua resposta antes de enviar.');
     const needsPage = spoiler && parent.book_id;
-    if (needsPage && (pageNo === '' || +pageNo < 0 || !Number.isInteger(+pageNo) || (parent.book?.total_pages && +pageNo > parent.book.total_pages))) return toast('Informe até qual página vai o spoiler.');
+    if (needsPage && (pageNo === '' || +pageNo < 0 || !Number.isInteger(+pageNo) || (parent.book?.total_pages && +pageNo > parent.book.total_pages))) return fail('.fd-page', `Informe até qual página vai o spoiler (de 0 a ${parent.book?.total_pages || 20000}).`);
     setBusy(true);
     await run(async () => {
       try {
@@ -35,7 +37,7 @@ function ReplyForm({ parent, onSent }) {
     <form class="fd-reply fd-form" onSubmit={send}>
       <div class="row">
         <input id="fd-reply" placeholder="Escreva uma resposta" maxLength={400} value={text} onInput={(e) => setText(e.target.value)} />
-        <button class="btn" disabled={busy || !text.trim()} aria-label="Responder"><Icon name="send" size={18} /></button>
+        <button class="btn" disabled={busy} aria-label="Responder"><Icon name="send" size={18} /></button>
       </div>
       <div class="row">
         <label class="check grow"><input type="checkbox" checked={spoiler} onChange={(e) => setSpoiler(e.target.checked)} />Contém spoiler?</label>

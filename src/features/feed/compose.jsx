@@ -1,3 +1,4 @@
+import { fail } from '../../ui/validate.js';
 import { useEffect, useState } from 'preact/hooks';
 import { sb, q, me, uploadImage } from '../../lib/sb.js';
 import { back } from '../../lib/router.js';
@@ -86,14 +87,18 @@ export function Compose({ group: groupParam, book: bookParam, type: typeParam })
   const filled = options.filter((o) => o.label.trim());
   const ready = !busy && (text.trim() || (file && type !== 'poll')) && (type !== 'poll' || filled.length >= 2);
   const pageInput = book && (
-    <input type="number" inputMode="numeric" min="0" max={book.total_pages || undefined} value={pageNo} onInput={(e) => setPage(e.target.value)} />
+    <input data-f="pagina" type="number" inputMode="numeric" min="0" max={book.total_pages || undefined} value={pageNo} onInput={(e) => setPage(e.target.value)} />
   );
 
   async function publish() {
+    if (!busy && !ready) {
+      if (type === 'poll' && filled.length < 2) return fail(`[data-f=opcao${options[0].label.trim() ? 1 : 0}]`, 'A enquete precisa de pelo menos 2 opções preenchidas.');
+      return fail('.fd-write', type === 'poll' ? 'Escreva a pergunta da enquete.' : 'Escreva algo ou adicione uma foto antes de postar.');
+    }
     // Grupos ainda carregando: não publica no lugar errado.
     if (dest !== 'feed' && !groups) return toast(groupsError || 'Carregando seus grupos…');
-    if (spoiler && book && pageNo === '') return toast('Informe até qual página vai o spoiler.');
-    if (book && pageNo !== '' && (!Number.isInteger(+pageNo) || +pageNo < 0 || (book.total_pages && +pageNo > book.total_pages))) return toast('Página inválida.');
+    if (spoiler && book && pageNo === '') return fail('[data-f=pagina]', 'Informe até qual página vai o spoiler. Assim quem não chegou lá não vê.');
+    if (book && pageNo !== '' && (!Number.isInteger(+pageNo) || +pageNo < 0 || (book.total_pages && +pageNo > book.total_pages))) return fail('[data-f=pagina]', `Digite uma página de 0 a ${book.total_pages || 20000}.`);
     setBusy(true);
     let media = null;
     let post = null;
@@ -124,7 +129,7 @@ export function Compose({ group: groupParam, book: bookParam, type: typeParam })
 
   return (
     <div class="fd-compose">
-      <Header title="Novo Check-in" right={<button class="btn small" disabled={!ready} onClick={publish}>{busy ? 'Enviando…' : 'Postar'}</button>} />
+      <Header title="Novo Check-in" right={<button class="btn small" disabled={busy} onClick={publish}>{busy ? 'Enviando…' : 'Postar'}</button>} />
       <textarea class="fd-write" autofocus placeholder={HINT[type].replace('NOME', me.display_name.split(' ')[0])} maxLength={400} value={text} onInput={(e) => setText(e.target.value)} aria-label="Texto" />
       <div class="page">
         <div class="row">
@@ -138,7 +143,7 @@ export function Compose({ group: groupParam, book: bookParam, type: typeParam })
             {options.map((o, i) => (
               <div class="row" key={i}>
                 {o.book && <Cover book={o.book} width={28} />}
-                <input placeholder={'Opção ' + (i + 1)} maxLength={80} value={o.label} onInput={(e) => setOption(i, { ...o, label: e.target.value })} />
+                <input data-f={'opcao' + i} placeholder={'Opção ' + (i + 1)} maxLength={80} value={o.label} onInput={(e) => setOption(i, { ...o, label: e.target.value })} />
                 {toGroup && <button class="icon" onClick={() => setPicker(i)} aria-label="Escolher livro"><Icon name="book" /></button>}
                 {options.length > 2 && <button class="icon" onClick={() => setOptions(options.filter((_, j) => j !== i))} aria-label="Remover opção"><Icon name="close" /></button>}
               </div>

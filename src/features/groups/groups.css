@@ -39,3 +39,13 @@
 .g-dots{display:grid;place-items:center;width:28px;height:24px;color:var(--muted)}
 .g-channel .top h1{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:17px}
 .g-channel .top .right{flex:none}
+
+.g-thumb{background:linear-gradient(135deg,#2C6B47,#123822);color:#fff;border-radius:16px}
+.g-banner{background:linear-gradient(135deg,#2C6B47,#123822)}
+.g-avatar{color:#fff}
+.g-actions button{border-radius:18px;box-shadow:var(--shadow)}
+.g-item{transition:transform .12s}
+.g-bubble{border-radius:18px 18px 18px 5px}
+.g-msg.mine .g-bubble{border-radius:18px 18px 5px 18px;background:color-mix(in srgb,var(--sage) 18%,var(--card))}
+.g-upload{border-radius:20px}
+.g-bar{background:color-mix(in srgb,var(--card) 92%,transparent);backdrop-filter:blur(14px)}

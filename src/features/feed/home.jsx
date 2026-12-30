@@ -1,3 +1,4 @@
+import { useUnreadDMs } from '../chat/index.jsx';
 import { useEffect, useState } from 'preact/hooks';
 import { sb, me } from '../../lib/sb.js';
 import { go } from '../../lib/router.js';
@@ -24,11 +25,15 @@ function useUnread() {
 export function Home() {
   const [tab, setTab] = useState(lastTab);
   const unread = useUnread();
+  const dms = useUnreadDMs();
   return (
     <>
       <header class="top">
         <img src={logo} alt="" width="30" /><h1 class="fd-brand">Lendo</h1>
         <button class="fd-search" onClick={() => go('/search')} aria-label="Buscar"><Icon name="search" size={18} /></button>
+        <button class="icon" onClick={() => go('/messages')} aria-label={dms ? `Mensagens, ${dms} não lidas` : 'Mensagens'}>
+          <Icon name="comment" />{dms > 0 && <span class="fd-count">{dms > 99 ? '99+' : dms}</span>}
+        </button>
         <button class="icon" onClick={() => go('/notifications')} aria-label={unread ? `Notificações, ${unread} não lidas` : 'Notificações'}>
           <Icon name="bell" />{unread > 0 && <span class="fd-count">{unread > 99 ? '99+' : unread}</span>}
         </button>

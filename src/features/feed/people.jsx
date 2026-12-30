@@ -1,10 +1,11 @@
+import { canMessage } from '../chat/index.jsx';
 import { useEffect, useState } from 'preact/hooks';
 import { sb, q, me } from '../../lib/sb.js';
 import { go } from '../../lib/router.js';
 import { Header, Icon, Avatar, Cover, Tabs, Sheet, Loading, Empty, run, useAsync, toast } from '../../ui/index.jsx';
 import { useCursor, useKept, forget, page, PERSON } from './data.js';
 import { block } from './PostCard.jsx';
-import { Posts, More } from './lists.jsx';
+import { Posts, More, Saved } from './lists.jsx';
 
 export const Person = ({ user, onClick, children }) => (
   <div class="row fd-line">
@@ -61,6 +62,7 @@ export function Profile({ id }) {
   const [sheet, setSheet] = useState(null);
   const [busy, setBusy] = useState(false);
   const [reporting, setReporting] = useState(false);
+  const [dm, setDm] = useState(false);
   const [data, reload, error] = useAsync(async () => {
     const head = (col) => sb.from('follows').select('*', { count: 'exact', head: true }).eq(col, uid);
     const [user, followers, following, follow, blocked] = await Promise.all([
@@ -72,6 +74,7 @@ export function Profile({ id }) {
     return { user, followers: followers.count || 0, following: following.count || 0, follows: follow.length > 0, blocked: blocked.length > 0 };
   }, [uid]);
 
+  useEffect(() => { setDm(false); if (!own) canMessage(uid).then(setDm); }, [uid, data?.follows]);
   const header = <Header title={own ? 'Perfil' : data?.user ? '@' + data.user.username : 'Perfil'} noBack={!id}
     right={own && <button class="icon" onClick={() => go('/settings')} aria-label="Configurações"><Icon name="gear" /></button>} />;
   if (!data) return <>{header}<Loading error={error} onRetry={reload} /></>;
@@ -99,15 +102,16 @@ export function Profile({ id }) {
         </div>
         {own ? <button class="btn ghost" onClick={() => go('/settings')}>Editar perfil</button>
           : data.blocked ? <button class="btn ghost" disabled={busy} onClick={unblock}>Desbloquear</button>
-            : <div class="row">
+            : <div class="wrap">
               <button class={'btn grow' + (data.follows ? ' ghost' : '')} disabled={busy} onClick={toggle}>{data.follows ? 'Deixar de seguir' : 'Seguir'}</button>
+              {dm && <button class="btn" onClick={() => go('/dm/' + uid)}>Mensagem</button>}
               <button class="btn ghost" disabled={busy} onClick={async () => { if (await block(user)) reload(); }}>Bloquear</button>
               <button class="btn ghost" onClick={() => setReporting(true)}>Denunciar</button>
             </div>}
       </div>
       {data.blocked ? <Empty title="Você bloqueou este usuário">Desbloqueie para ver as publicações.</Empty> : <>
-        <Tabs items={[['posts', 'Publicações'], ['shelf', 'Estante']]} value={tab} onChange={setTab} />
-        {tab === 'posts' ? <Posts key={uid} filter={{ userId: uid }} /> : <Shelf userId={uid} />}
+        <Tabs items={[['posts', 'Publicações'], ['shelf', 'Estante'], ...(own ? [['saved', 'Salvos']] : [])]} value={tab} onChange={setTab} />
+        {tab === 'posts' ? <Posts key={uid} filter={{ userId: uid }} /> : tab === 'saved' ? <Saved /> : <Shelf userId={uid} />}
       </>}
       {reporting && (
         <Sheet title={'Denunciar @' + user.username} onClose={() => setReporting(false)}>
@@ -121,7 +125,7 @@ export function Profile({ id }) {
               setReporting(false);
             });
           }}>
-            <textarea name="reason" placeholder="Qual é o problema?" maxLength={300} required />
+            <textarea name="reason" data-required="Conte em poucas palavras qual é o problema." placeholder="Qual é o problema?" maxLength={300} required />
             <button class="btn">Enviar denúncia</button>
           </form>
         </Sheet>

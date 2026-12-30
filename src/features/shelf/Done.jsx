@@ -1,3 +1,4 @@
+import { fail } from '../../ui/validate.js';
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { go } from '../../lib/router.js';
 import { shareCanvas } from '../../lib/share.js';
@@ -36,7 +37,7 @@ function Editor({ ub }) {
     setTags([...tags, t]);
   };
   async function save(share) {
-    if (start && end && end < start) return toast('A data final não pode ser antes do início');
+    if (start && end && end < start) return fail('[data-f=fim]', 'A data em que terminou não pode ser antes da data em que começou.');
     setBusy(true);
     await run(async () => {
       await changeStatus('read', saved.current, book, {
@@ -62,7 +63,7 @@ function Editor({ ub }) {
       <Label label="Citação favorita"><textarea maxLength={400} value={quote} onInput={(e) => setQuote(e.target.value)} /></Label>
       <div class="row">
         <div class="grow"><Label label="Comecei em"><input type="date" value={start} max={end || day()} onInput={(e) => setStart(e.target.value)} /></Label></div>
-        <div class="grow"><Label label="Terminei em"><input type="date" value={end} max={day()} onInput={(e) => setEnd(e.target.value)} /></Label></div>
+        <div class="grow"><Label label="Terminei em"><input type="date" data-f="fim" value={end} max={day()} onInput={(e) => setEnd(e.target.value)} /></Label></div>
       </div>
       <button type="button" class="btn" disabled={busy || !assets} onClick={() => save(true)}><Icon name="share" size={18} />Compartilhar</button>
       <button type="button" class="btn ghost" disabled={busy} onClick={() => save(false)}>Salvar</button>

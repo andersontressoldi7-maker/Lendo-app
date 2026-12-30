@@ -1,5 +1,5 @@
 import { Loading, Empty } from '../../ui/index.jsx';
-import { useCursor, fetchPosts, refreshPosts, listOps } from './data.js';
+import { useCursor, fetchPosts, fetchSaved, refreshPosts, listOps } from './data.js';
 import { PostCard } from './PostCard.jsx';
 
 /** Rodapé comum: carregando, erro, vazio e "Carregar mais". */
@@ -21,5 +21,16 @@ export function Posts({ filter, empty = 'Nenhuma publicação ainda', hint }) {
       {list.items.map((p) => <PostCard key={p.id} item={p} ops={ops} />)}
       <More list={list} empty={empty} hint={hint} />
     </div>
+  );
+}
+
+export function Saved() {
+  const list = useCursor(fetchSaved, []);
+  const ops = listOps(list.update);
+  return (
+    <>
+      {list.items.map((p) => <PostCard key={p.id} item={p} ops={ops} />)}
+      <More list={list} empty="Nada salvo ainda" hint="Toque no marcador de uma publicação para guardar aqui." />
+    </>
   );
 }

@@ -24,3 +24,10 @@ Todos: `<Loading error={...}>` só mostra "Tentar de novo" se receber `onRetry`.
 - Aceite dos termos no cadastro, suporte e links legais nas configurações, denúncia de usuário e tela de análise (`/admin`).
 - Páginas públicas: https://lendo-site.andersontressoldi7.workers.dev (fonte em `site/`).
 - Pendente: inserir o id do dono em `app.admins` depois que a conta existir; testar em aparelho; formulários do Play Console.
+
+## Segunda rodada (30/12/2026)
+
+- Erros de formulário na tela (`src/ui/validate.js`), tema claro/escuro, logo nova, visual, puxar para atualizar.
+- Editar publicação, salvar publicações (aba Salvos), chat privado entre quem se segue (`src/features/chat/`).
+- Suporte: lendoaplicativo@gmail.com.
+- Pendente: aplicar a denúncia de mensagem privada no banco (aguarda confirmação do dono); testar em aparelho.

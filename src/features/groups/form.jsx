@@ -1,3 +1,4 @@
+import { fail } from '../../ui/validate.js';
 import { useEffect, useState } from 'preact/hooks';
 import { sb, me, q, uploadImage } from '../../lib/sb.js';
 import { Header, Icon, Cover, Loading, Empty, useAsync, toast } from '../../ui/index.jsx';
@@ -42,7 +43,7 @@ function Fields({ group, kind, isAdmin }) {
 
   const submit = (e) => {
     e.preventDefault();
-    if (!f.name.trim()) return toast('Dê um nome ao grupo.');
+    if (!f.name.trim()) return fail('[data-f=nome]', 'Dê um nome ao grupo.');
     act(async () => {
       const row = {
         name: f.name.trim(), description: f.description.trim() || null, is_closed: f.is_closed,
@@ -64,7 +65,7 @@ function Fields({ group, kind, isAdmin }) {
           {preview ? <img src={preview} alt="Capa escolhida" /> : <span><Icon name="camera" /> Adicionar capa</span>}
           <input type="file" accept="image/*" hidden onChange={(e) => e.target.files[0] && setFile(e.target.files[0])} />
         </label>
-        <label class="field">Nome<input {...bind('name')} required maxLength={100} /></label>
+        <label class="field">Nome<input data-f="nome" {...bind('name')} required maxLength={100} /></label>
         <label class="field">Descrição<textarea {...bind('description')} maxLength={400} /></label>
         {marathon && <label class="field">Data final<input type="date" {...bind('ends_at')} required min={group ? undefined : hoje()} /></label>}
         <div class="card row">

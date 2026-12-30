@@ -1,5 +1,6 @@
 // Busca e cadastro de livros (usado em /add-book e no BookPicker).
 // Sem <form>: o BookPicker pode ser aberto dentro do formulário de outra tela.
+import { fail } from '../../ui/validate.js';
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { searchBooks, ensureBook } from '../../lib/books.js';
 import { friendly } from '../../lib/sb.js';
@@ -18,7 +19,7 @@ export function BookSearch({ initial = '', onPick }) {
   const picking = useRef(false);
 
   async function search(t = term) {
-    if (!t.trim()) return toast('Digite título, autor ou ISBN');
+    if (!t.trim()) return fail('[data-f=busca]', 'Digite o título, o autor ou o ISBN do livro.');
     const n = ++seq.current;
     setBusy(true); setError('');
     try {
@@ -43,7 +44,7 @@ export function BookSearch({ initial = '', onPick }) {
   return (
     <div class="st-stack">
       <div class="row">
-        <input class="grow" type="search" value={term} placeholder="Título, autor ou ISBN" onInput={(e) => setTerm(e.target.value)} onKeyDown={onEnter(() => search())} />
+        <input class="grow" type="search" data-f="busca" value={term} placeholder="Título, autor ou ISBN" onInput={(e) => setTerm(e.target.value)} onKeyDown={onEnter(() => search())} />
         <button type="button" class="btn" disabled={busy} onClick={() => search()}>Buscar</button>
       </div>
       {busy && <Loading />}
@@ -64,17 +65,17 @@ function ManualForm({ initial, onPick, onCancel }) {
     const title = f.title.trim();
     const isbn = f.isbn.replace(/[\s-]/g, '');
     const pages = f.pages ? Number(f.pages) : null;
-    if (!title) return toast('Digite o título');
-    if (isbn && !/^\d{13}$/.test(isbn)) return toast('O ISBN precisa ter 13 números');
-    if (pages !== null && !(Number.isInteger(pages) && pages >= 1 && pages <= 20000)) return toast('Número de páginas inválido');
+    if (!title) return fail('[data-f=title]', 'Escreva o título do livro.');
+    if (isbn && !/^\d{13}$/.test(isbn)) return fail('[data-f=isbn]', `O ISBN precisa ter 13 números (você digitou ${isbn.replace(/\D/g, '').length}). Ou deixe em branco.`);
+    if (pages !== null && !(Number.isInteger(pages) && pages >= 1 && pages <= 20000)) return fail('[data-f=pages]', 'Digite o total de páginas, de 1 a 20000, ou deixe em branco.');
     onPick({ title, author: f.author.trim(), total_pages: pages, isbn_13: isbn || null, published_year: f.year ? parseInt(f.year, 10) || null : null });
   }
   return (
     <div class="st-stack">
-      <Label label="Título"><input maxLength={300} {...field('title')} /></Label>
+      <Label label="Título"><input maxLength={300} data-f="title" {...field('title')} /></Label>
       <Label label="Autor"><input maxLength={200} {...field('author')} /></Label>
-      <Label label="Total de páginas"><input type="number" inputMode="numeric" min="1" max="20000" {...field('pages')} /></Label>
-      <Label label="ISBN (opcional)"><input inputMode="numeric" maxLength={17} {...field('isbn')} /></Label>
+      <Label label="Total de páginas"><input type="number" inputMode="numeric" min="1" max="20000" data-f="pages" {...field('pages')} /></Label>
+      <Label label="ISBN (opcional)"><input inputMode="numeric" maxLength={17} data-f="isbn" {...field('isbn')} /></Label>
       <Label label="Ano (opcional)"><input type="number" inputMode="numeric" {...field('year')} /></Label>
       <button type="button" class="btn" onClick={save}>Salvar livro</button>
       <button type="button" class="btn ghost" onClick={onCancel}>Voltar para a busca</button>

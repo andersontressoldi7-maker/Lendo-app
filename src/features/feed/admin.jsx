@@ -1,7 +1,7 @@
 import { sb, q } from '../../lib/sb.js';
 import { Header, Loading, Empty, useAsync, confirmar, toast, run } from '../../ui/index.jsx';
 
-const TIPO = { post: 'Publicação', message: 'Mensagem de chat', user: 'Usuário' };
+const TIPO = { post: 'Publicação', message: 'Mensagem de chat', user: 'Usuário', dm: 'Mensagem privada' };
 
 export function Admin() {
   const [items, reload, error] = useAsync(() => q(sb.rpc('admin_reports')), []);

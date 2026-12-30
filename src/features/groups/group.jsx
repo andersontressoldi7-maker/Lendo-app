@@ -1,3 +1,4 @@
+import { fail } from '../../ui/validate.js';
 import { useRef, useState } from 'preact/hooks';
 import { sb, me, q } from '../../lib/sb.js';
 import { go, back } from '../../lib/router.js';
@@ -161,10 +162,10 @@ function Rooms({ gid, member, mod }) {
   const [busy, act] = useBusy();
   const create = (e) => {
     e.preventDefault();
-    if (!name.trim()) return;
+    if (!name.trim()) return fail('[aria-label="Nome da nova sala"]', 'Escreva o nome da sala antes de criar.');
     act(async () => {
       try { await q(sb.from('channels').insert({ group_id: gid, name: name.trim() })); }
-      catch (err) { throw /duplicate/i.test(err.message) ? new Error('Já existe uma sala com esse nome.') : err; }
+      catch (err) { if (/duplicate/i.test(err.message)) return fail('[aria-label="Nome da nova sala"]', 'Já existe uma sala com esse nome.'); throw err; }
       setName('');
       await reload();
     });
@@ -182,7 +183,7 @@ function Rooms({ gid, member, mod }) {
       {mod && (
         <form class="row" onSubmit={create}>
           <input class="grow" value={name} onInput={(e) => setName(e.target.value)} maxLength={60} placeholder="Nome da nova sala" aria-label="Nome da nova sala" />
-          <button class="btn small" disabled={busy || !name.trim()}>Criar</button>
+          <button class="btn small" disabled={busy}>Criar</button>
         </form>
       )}
     </>

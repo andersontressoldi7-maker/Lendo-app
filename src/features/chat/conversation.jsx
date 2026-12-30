@@ -1,0 +1,220 @@
+import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
+import { sb, me, q } from '../../lib/sb.js';
+import { go } from '../../lib/router.js';
+import { Header, Icon, Avatar, Sheet, Loading, Empty, useAsync, confirmar, toast, run } from '../../ui/index.jsx';
+import { fail, clearError } from '../../ui/validate.js';
+import { useLive } from './live.js';
+import { hour, dayLabel } from './time.js';
+
+const SIZE = 30;
+const FIELDS = 'id,sender_id,recipient_id,content,read_at,created_at';
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const order = (a, b) => new Date(a.created_at) - new Date(b.created_at) || a.id - b.id;
+const merge = (a, b) => [...new Map([...a, ...b].map((m) => [m.id, m])).values()].sort(order);
+const page = (other, before) => {
+  let s = sb.from('direct_messages').select(FIELDS)
+    .or(`and(sender_id.eq.${me.id},recipient_id.eq.${other}),and(sender_id.eq.${other},recipient_id.eq.${me.id})`)
+    .order('created_at', { ascending: false }).order('id', { ascending: false }).limit(SIZE);
+  if (before) s = s.or(`created_at.lt."${before.created_at}",and(created_at.eq."${before.created_at}",id.lt.${before.id})`);
+  return q(s);
+};
+
+/** Impede toque duplo enquanto a ação roda. */
+function useBusy() {
+  const lock = useRef(false);
+  const [busy, set] = useState(false);
+  return [busy, async (fn) => {
+    if (lock.current) return;
+    lock.current = true; set(true);
+    await run(fn);
+    lock.current = false; set(false);
+  }];
+}
+
+export function Conversation({ id }) {
+  const valid = UUID.test(id) && id !== me.id;
+  const [data, reload, error] = useAsync(async () => ({
+    other: valid ? await q(sb.from('profiles').select('id,username,display_name,avatar_url').eq('id', id).maybeSingle()) : null,
+  }), [id]);
+  if (!data) return <><Header title="Conversa" /><Loading error={error} onRetry={reload} /></>;
+  if (!data.other) return <><Header title="Conversa" /><Empty title="Conversa indisponível">Essa pessoa não está mais no Lendo.</Empty></>;
+  return <Chat other={data.other} />;
+}
+
+function Chat({ other }) {
+  const [list, setList] = useState(); // em ordem cronológica
+  const [more, setMore] = useState(false);
+  const [error, setError] = useState('');
+  const [allowed, setAllowed] = useState(); // undefined enquanto confere
+  const [text, setText] = useState('');
+  const [selected, setSelected] = useState(null);
+  const [reporting, setReporting] = useState(null);
+  const [busy, act] = useBusy();
+  const [loadingOld, actOld] = useBusy();
+  const current = useRef([]);
+  const scroll = useRef(null); // 'bottom' ou a distância até o fim, aplicada após desenhar
+  const input = useRef(null);
+
+  const nearBottom = () => innerHeight + scrollY >= document.documentElement.scrollHeight - 140;
+  const update = (fn) => setList((old) => (current.current = fn(old || [])));
+  const check = () => q(sb.rpc('can_dm', { other: other.id })).then(setAllowed, () => {});
+
+  const sync = () => {
+    check();
+    page(other.id).then((rows) => {
+      const have = current.current;
+      const overlaps = rows.some((r) => have.some((m) => m.id === r.id));
+      if (!have.length || nearBottom()) scroll.current = 'bottom';
+      if (!overlaps) setMore(rows.length === SIZE);
+      // Dentro do trecho buscado vale o servidor (some o que foi apagado).
+      update((old) => merge(overlaps ? old.filter((m) => order(m, rows.at(-1)) < 0 || order(m, rows[0]) > 0) : [], rows));
+      setError('');
+    }, (e) => setError(e.message));
+  };
+
+  useLive(sync, ({ eventType, new: row, old }) => {
+    if (eventType === 'DELETE') return update((l) => l.filter((m) => m.id !== old.id));
+    if (row.sender_id !== other.id && row.recipient_id !== other.id) return;
+    if (eventType === 'INSERT' && nearBottom()) scroll.current = 'bottom';
+    update((l) => merge(l, [row]));
+  }, [other.id]);
+
+  useLayoutEffect(() => {
+    const target = scroll.current;
+    if (target === null || !list) return;
+    scroll.current = null;
+    const h = document.documentElement.scrollHeight;
+    scrollTo(0, target === 'bottom' ? h : h - target);
+  }, [list]);
+
+  // Marca como lidas as recebidas, só com a tela visível.
+  const marking = useRef(false);
+  useEffect(() => {
+    if (marking.current || document.visibilityState !== 'visible') return;
+    if (!list?.some((m) => m.sender_id === other.id && !m.read_at)) return;
+    marking.current = true;
+    const now = new Date().toISOString();
+    q(sb.from('direct_messages').update({ read_at: now }).eq('sender_id', other.id).eq('recipient_id', me.id).is('read_at', null))
+      .then(() => update((l) => l.map((m) => (m.sender_id === other.id && !m.read_at ? { ...m, read_at: now } : m))), () => {})
+      .finally(() => (marking.current = false));
+  }, [list]);
+
+  const older = () => actOld(async () => {
+    const rows = await page(other.id, current.current[0]);
+    scroll.current = document.documentElement.scrollHeight - scrollY;
+    setMore(rows.length === SIZE);
+    update((old) => merge(rows, old));
+  });
+
+  const send = (e) => {
+    e.preventDefault();
+    const content = text.trim();
+    if (!content) return fail(input.current, 'Escreva a mensagem antes de enviar.');
+    act(async () => {
+      let row;
+      try { row = await q(sb.from('direct_messages').insert({ recipient_id: other.id, content }).select(FIELDS).single()); }
+      catch (err) {
+        if (/row-level security/i.test(err.message)) return setAllowed(false); // deixou de seguir ou bloqueou
+        return fail(input.current, err.message);
+      }
+      setText('');
+      clearError(input.current);
+      scroll.current = 'bottom';
+      update((old) => merge(old, [row]));
+    });
+  };
+
+  const remove = async (m) => {
+    setSelected(null);
+    if (!(await confirmar('Apagar esta mensagem para os dois?', 'Apagar'))) return;
+    run(async () => {
+      await q(sb.from('direct_messages').delete().eq('id', m.id).select('id').single());
+      update((old) => old.filter((x) => x.id !== m.id));
+    });
+  };
+
+  return (
+    <div class="dm">
+      <Header title={other.display_name} right={<Avatar user={other} size={36} />} />
+      <div class="page dm-chat">
+        {!list ? <Loading error={error} onRetry={sync} /> : (
+          <>
+            {error && <Loading error={error} onRetry={sync} />}
+            {more && <button class="btn small ghost" disabled={loadingOld} onClick={older}>{loadingOld ? 'Carregando…' : 'Mensagens anteriores'}</button>}
+            {!list.length && <Empty title="Nenhuma mensagem ainda">{allowed === false ? 'Não há mensagens nesta conversa.' : 'Comece a conversa.'}</Empty>}
+            {list.map((m, i) => {
+              const mine = m.sender_id === me.id;
+              const day = dayLabel(m.created_at);
+              return (
+                <div key={m.id} class="dm-entry">
+                  {(!i || dayLabel(list[i - 1].created_at) !== day) && <p class="dm-day">{day}</p>}
+                  <div class={'dm-msg' + (mine ? ' mine' : '')}>
+                    <div class="dm-bubble">
+                      <p class="dm-text">{m.content}</p>
+                      <div class="dm-meta">
+                        <time class="muted">{hour(m.created_at)}</time>
+                        <button class="dm-dots" aria-label="Opções da mensagem" onClick={() => setSelected(m)}><Icon name="more" size={18} /></button>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              );
+            })}
+          </>
+        )}
+      </div>
+
+      {allowed !== undefined && (
+        <div class="dm-bar">
+          {allowed ? (
+            <form class="row" onSubmit={send} noValidate>
+              <input ref={input} class="grow" value={text} onInput={(e) => setText(e.target.value)} maxLength={600} placeholder="Escreva uma mensagem" aria-label="Mensagem" enterkeyhint="send" autocomplete="off" />
+              <button class="btn" disabled={busy} aria-label="Enviar"><Icon name="send" size={20} /></button>
+            </form>
+          ) : (
+            <div class="dm-closed">
+              <p><Icon name="lock" size={18} /> Você não pode enviar mensagens para essa pessoa. É preciso que vocês dois se sigam e que não haja bloqueio.</p>
+              <button class="btn small ghost" onClick={() => go('/user/' + other.id)}>Ver perfil</button>
+            </div>
+          )}
+        </div>
+      )}
+
+      {selected && (
+        <Sheet title="Mensagem" onClose={() => setSelected(null)}>
+          {selected.sender_id === me.id
+            ? <button class="btn danger" onClick={() => remove(selected)}>Apagar mensagem</button>
+            : <button class="btn ghost" onClick={() => { setReporting(selected); setSelected(null); }}>Denunciar mensagem</button>}
+        </Sheet>
+      )}
+      {reporting && <Report message={reporting} onClose={() => setReporting(null)} />}
+    </div>
+  );
+}
+
+function Report({ message, onClose }) {
+  const [reason, setReason] = useState('');
+  const [busy, act] = useBusy();
+  const field = useRef(null);
+  const submit = (e) => {
+    e.preventDefault();
+    if (!reason.trim()) return fail(field.current, 'Conte em poucas palavras qual é o problema.');
+    act(async () => {
+      try { await q(sb.from('reports').insert({ dm_id: message.id, reason: reason.trim() })); toast('Denúncia enviada'); }
+      catch (err) {
+        if (/dm_id/.test(err.message)) throw new Error('A denúncia de mensagem privada ainda não está disponível.');
+        if (!/duplicate/i.test(err.message)) throw err;
+        toast('Você já denunciou essa mensagem.');
+      }
+      onClose();
+    });
+  };
+  return (
+    <Sheet title="Denunciar mensagem" onClose={onClose}>
+      <form class="dm-form" onSubmit={submit}>
+        <label class="field">Motivo<textarea ref={field} value={reason} onInput={(e) => setReason(e.target.value)} required data-required="Conte em poucas palavras qual é o problema." maxLength={300} /></label>
+        <button class="btn" disabled={busy}>Enviar denúncia</button>
+      </form>
+    </Sheet>
+  );
+}

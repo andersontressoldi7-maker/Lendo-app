@@ -1,6 +1,6 @@
 // Gera site/worker.js com as páginas públicas exigidas pela Play Store.
 import { writeFileSync } from 'node:fs';
-const EMAIL = 'andersontressoldi7@gmail.com';
+const EMAIL = 'lendoaplicativo@gmail.com';
 const DEV = 'Anderson Valente Tressoldi';
 const nav = `<nav><a href="/">Lendo</a><a href="/privacidade">Privacidade</a><a href="/termos">Termos</a><a href="/seguranca-infantil">Segurança infantil</a><a href="/excluir-conta">Excluir conta</a></nav>`;
 const mail = `<a href="mailto:${EMAIL}">${EMAIL}</a>`;
@@ -17,6 +17,7 @@ const pages = {
 <h2>Para que usamos</h2><p>Para o app funcionar: entrar na conta, mostrar seu perfil e publicações, grupos, notificações dentro do app e moderação.</p>
 <h2>Quem vê</h2><p>Perfil, estante e publicações no feed são visíveis a outras pessoas com conta. Publicações de grupos fechados aparecem para os membros. Fotos enviadas ficam em um endereço que pode ser aberto por quem tiver o link. A moderação pode ver conteúdo denunciado.</p>
 <h2>Serviços usados</h2><p>Supabase (banco de dados e arquivos, em São Paulo). A busca de livros envia o termo pesquisado ao Google Books ou à Open Library, e as capas são carregadas desses serviços.</p>
+<h2>Conversas privadas</h2><p>Mensagens entre duas pessoas que se seguem são vistas apenas por elas. Se uma mensagem for denunciada, a moderação pode lê-la.</p>
 <h2>Câmera</h2><p>Usada só quando você escolhe tirar uma foto ou ler o código de barras de um livro. A leitura do código é feita no aparelho.</p>
 <h2>Guarda e exclusão</h2><p>Os dados ficam enquanto a conta existir. Ao excluir a conta, eles são apagados do banco; cópias de segurança do provedor podem permanecer por um período limitado. Veja <a href="/excluir-conta">como excluir a conta</a>.</p>
 <h2>Seus direitos (LGPD)</h2><p>Você pode pedir acesso, correção, cópia ou exclusão dos seus dados em ${mail}.</p>

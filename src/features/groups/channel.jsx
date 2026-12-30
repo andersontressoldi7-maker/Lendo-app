@@ -186,8 +186,8 @@ function Report({ message, onClose }) {
   return (
     <Sheet title="Denunciar mensagem" onClose={onClose}>
       <form class="g-form" onSubmit={submit}>
-        <label class="field">Motivo<textarea value={reason} onInput={(e) => setReason(e.target.value)} required maxLength={300} /></label>
-        <button class="btn" disabled={busy || !reason.trim()}>Enviar denúncia</button>
+        <label class="field">Motivo<textarea value={reason} onInput={(e) => setReason(e.target.value)} required data-required="Conte em poucas palavras qual é o problema." maxLength={300} /></label>
+        <button class="btn" disabled={busy}>Enviar denúncia</button>
       </form>
     </Sheet>
   );

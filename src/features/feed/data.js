@@ -107,13 +107,14 @@ export async function hydrate(rows) {
   const ids = all.map((p) => p.id);
   const bookIds = [...new Set(all.map((p) => p.book_id).filter(Boolean))];
   const polls = all.filter((p) => p.type === 'poll');
-  const [likes, reposts, shelf, ratings, myVotes, tallies] = await Promise.all([
+  const [likes, reposts, shelf, ratings, myVotes, tallies, saves] = await Promise.all([
     q(sb.from('post_likes').select('post_id').eq('user_id', me.id).in('post_id', ids)),
     q(sb.from('posts').select('repost_of').eq('user_id', me.id).in('repost_of', ids)),
     bookIds.length ? q(sb.from('user_books').select('book_id,status,current_page').eq('user_id', me.id).in('book_id', bookIds)) : [],
     bookIds.length ? q(sb.from('user_books').select('book_id,rating').in('book_id', bookIds).not('rating', 'is', null)) : [],
     polls.length ? q(sb.from('poll_votes').select('post_id,option_id').eq('user_id', me.id).in('post_id', polls.map((p) => p.id))) : [],
     Promise.all(polls.flatMap((p) => p.options.map(async (o) => [o.id, await count(sb.from('poll_votes').select('*', { count: 'exact', head: true }).eq('option_id', o.id))]))),
+    q(sb.from('post_saves').select('post_id').in('post_id', ids)),
   ]);
   const votes = Object.fromEntries(tallies);
   const avg = (id) => {
@@ -123,6 +124,7 @@ export async function hydrate(rows) {
   const enrich = (p) => ({
     ...p,
     liked: likes.some((l) => l.post_id === p.id),
+    saved: saves.some((x) => x.post_id === p.id),
     reposted: reposts.some((r) => r.repost_of === p.id),
     ub: shelf.find((u) => u.book_id === p.book_id) || null,
     rating: avg(p.book_id),
@@ -184,3 +186,11 @@ export async function removeMedia(url) {
 }
 
 export const friendly = (m) => /row-level security/i.test(m) ? 'Você não tem permissão para publicar aqui.' : m;
+
+/** Publicações favoritadas por mim, da mais recente para a mais antiga. */
+export async function fetchSaved(cursor) {
+  const marks = await q(page(sb.from('post_saves').select('created_at,post_id'), cursor && { created_at: cursor.saved_at, post_id: cursor.id }, { key: 'post_id' }));
+  if (!marks.length) return [];
+  const rows = await hydrate(await q(sb.from('posts').select(POST).in('id', marks.map((m) => m.post_id))));
+  return marks.flatMap((m) => rows.filter((p) => p.id === m.post_id).map((p) => ({ ...p, saved_at: m.created_at })));
+}

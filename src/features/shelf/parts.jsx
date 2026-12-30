@@ -1,3 +1,4 @@
+import { fail } from '../../ui/validate.js';
 import { useEffect, useState } from 'preact/hooks';
 import { sb, me, q } from '../../lib/sb.js';
 import { go } from '../../lib/router.js';
@@ -34,7 +35,7 @@ export function PageSheet({ ub, onClose, onSaved }) {
   async function save(e) {
     e.preventDefault();
     const n = Number(page);
-    if (page === '' || !Number.isInteger(n) || n < 0 || n > (total || 20000)) return toast(`Digite uma página de 0 a ${total || 20000}`);
+    if (page === '' || !Number.isInteger(n) || n < 0 || n > (total || 20000)) return fail('[data-f=pagina]', `Digite a página em que parou, de 0 a ${total || 20000}.`);
     setBusy(true);
     const ok = await run(async () => { await savePage(ub, n); return true; });
     setBusy(false);
@@ -42,9 +43,9 @@ export function PageSheet({ ub, onClose, onSaved }) {
   }
   return (
     <Sheet title="Atualizar página" onClose={onClose}>
-      <form class="st-stack" onSubmit={save} noValidate>
+      <form class="st-stack" onSubmit={save}>
         <Label label={total ? `Em que página você está? (de ${total})` : 'Em que página você está?'}>
-          <input type="number" inputMode="numeric" min="0" max={total || 20000} value={page} autoFocus onFocus={(e) => e.target.select()} onInput={(e) => setPage(e.target.value)} />
+          <input type="number" data-f="pagina" data-label="Página" required inputMode="numeric" min="0" max={total || 20000} value={page} autoFocus onFocus={(e) => e.target.select()} onInput={(e) => setPage(e.target.value)} />
         </Label>
         <button class="btn" disabled={busy}>Salvar</button>
       </form>
@@ -107,11 +108,11 @@ export function NewShelfSheet({ onClose, onCreated }) {
   async function create(e) {
     e.preventDefault();
     const n = name.trim();
-    if (!n) return toast('Dê um nome para a estante');
+    if (!n) return fail('[data-f=estante]', 'Dê um nome para a estante, como “Favoritos”.');
     setBusy(true);
     const row = await run(async () => {
       const found = await q(sb.from('shelves').select('id').eq('user_id', me.id).eq('name', n).maybeSingle());
-      if (found) throw new Error('Você já tem uma estante com esse nome');
+      if (found) return fail('[data-f=estante]', 'Você já tem uma estante com esse nome. Escolha outro.');
       return q(sb.from('shelves').insert({ user_id: me.id, name: n }).select().single());
     });
     setBusy(false);
@@ -121,7 +122,7 @@ export function NewShelfSheet({ onClose, onCreated }) {
     <Sheet title="Nova estante" onClose={onClose}>
       <div class="wrap">{SHELF_IDEAS.map((s) => <button type="button" key={s} class={'chip' + (s === name ? ' on' : '')} onClick={() => setName(s)}>{s}</button>)}</div>
       <form class="st-stack" onSubmit={create}>
-        <input value={name} maxLength={60} placeholder="Nome da estante" onInput={(e) => setName(e.target.value)} />
+        <input data-f="estante" value={name} maxLength={60} placeholder="Nome da estante" onInput={(e) => setName(e.target.value)} />
         <button class="btn" disabled={busy}>Criar estante</button>
       </form>
     </Sheet>
