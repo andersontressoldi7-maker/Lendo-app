@@ -11,14 +11,18 @@ import { pullToRefresh } from './ui/pull.js';
 import { forget } from './features/feed/data.js';
 import { sb, q, setMe, friendly, OFFLINE } from './lib/sb.js';
 import { useHash, match, go, back } from './lib/router.js';
-import { Icon, Splash, Empty, Header, closeSheet } from './ui/index.jsx';
+import { Icon, Splash, Empty, Header, closeSheet, confirmar, run } from './ui/index.jsx';
 import { Auth } from './auth.jsx';
 import { routes as feed } from './features/feed/index.jsx';
 import { routes as shelf } from './features/shelf/index.jsx';
 import { routes as groups } from './features/groups/index.jsx';
 import { routes as chat } from './features/chat/index.jsx';
+import { routes as support } from './features/support/index.jsx';
+import { routes as admin } from './features/admin/index.jsx';
+import { routes as welcome, needsTour } from './features/welcome/index.jsx';
+import { status, loadStatus } from './lib/status.js';
 
-const routes = [...feed, ...shelf, ...groups, ...chat];
+const routes = [...feed, ...shelf, ...groups, ...chat, ...support, ...admin, ...welcome];
 const TABS = [['/', 'home', 'Início'], ['/groups', 'users', 'Grupos'], ['/shelf', 'shelf', 'Estante'], ['/goals', 'target', 'Metas'], ['/me', 'user', 'Perfil']];
 const NotFound = () => <><Header title="Ops" /><Empty title="Página não encontrada" /></>;
 
@@ -28,6 +32,18 @@ if (Capacitor.isNativePlatform()) {
     if ((location.hash.slice(1) || '/') === '/') Native.exitApp(); else back();
   });
 }
+
+const Suspended = () => (
+  <div class="page">
+    <Empty title="Sua conta está suspensa">{status.until ? `Até ${new Date(status.until).toLocaleDateString('pt-BR')}. ` : ''}{status.reason ? `Motivo: ${status.reason}` : ''}</Empty>
+    <button class="btn" onClick={() => go('/support')}>Falar com o suporte</button>
+    <button class="btn ghost" onClick={async () => { await sb.auth.signOut({ scope: 'local' }); go('/'); }}>Sair</button>
+    <button class="btn danger" onClick={async () => {
+      if (!(await confirmar('Excluir sua conta e tudo que você publicou?', 'Excluir'))) return;
+      await run(async () => { await q(sb.rpc('delete_my_account')); await sb.auth.signOut({ scope: 'local' }); go('/'); });
+    }}>Excluir conta</button>
+  </div>
+);
 
 function App() {
   const [user, setUser] = useState(undefined);
@@ -52,9 +68,12 @@ function App() {
   useEffect(() => {
     setReady(false);
     if (!user) { setMe(null); return; }
-    q(sb.from('profiles').select('*').eq('id', user.id).maybeSingle()).then((p) => {
+    q(sb.from('profiles').select('*').eq('id', user.id).maybeSingle()).then(async (p) => {
       if (!p) return sb.auth.signOut({ scope: 'local' }); // conta não existe mais
-      setMe(p); setReady(true);
+      setMe(p);
+      await loadStatus().catch(() => {}); // sem isso o app abre normal; o banco continua barrando o que não pode
+      if (needsTour() && !status.suspended) go('/welcome');
+      setReady(true);
     }, (e) => setError(e.message));
   }, [user?.id, attempt]);
   const again = () => { setError(''); setAttempt(attempt + 1); };
@@ -62,13 +81,15 @@ function App() {
   if (intro || user === undefined) return <Splash />;
   if (!user) return <Auth />;
   if (!ready) return <Splash />;
+  if (status.suspended && !url.startsWith('/support')) return <Suspended />;
   const [Page, params] = match(routes, url) || [NotFound, {}];
   const path = url.split('?')[0];
+  const tabs = status.admin ? [...TABS, ['/admin', 'shield', 'Admin']] : TABS;
   return (
     <>
       <main><Page key={url + ':' + rev} {...params} /></main>
-      {TABS.some(([p]) => p === path) && (
-        <nav class="bottom">{TABS.map(([p, icon, label]) => <button key={p} class={p === path ? 'on' : ''} onClick={() => go(p)}><Icon name={icon} />{label}</button>)}</nav>
+      {tabs.some(([p]) => p === path) && (
+        <nav class="bottom">{tabs.map(([p, icon, label]) => <button key={p} class={p === path ? 'on' : ''} onClick={() => go(p)}><Icon name={icon} />{label}</button>)}</nav>
       )}
     </>
   );

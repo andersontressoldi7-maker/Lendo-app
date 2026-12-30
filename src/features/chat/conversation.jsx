@@ -1,7 +1,8 @@
+import { ReportSheet } from '../../ui/report.jsx';
 import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import { sb, me, q } from '../../lib/sb.js';
 import { go } from '../../lib/router.js';
-import { Header, Icon, Avatar, Sheet, Loading, Empty, useAsync, confirmar, toast, run } from '../../ui/index.jsx';
+import { Header, Icon, Avatar, Sheet, Loading, Empty, useAsync, confirmar, run } from '../../ui/index.jsx';
 import { fail, clearError } from '../../ui/validate.js';
 import { useLive } from './live.js';
 import { hour, dayLabel } from './time.js';
@@ -188,34 +189,7 @@ function Chat({ other }) {
             : <button class="btn ghost" onClick={() => { setReporting(selected); setSelected(null); }}>Denunciar mensagem</button>}
         </Sheet>
       )}
-      {reporting && <Report message={reporting} onClose={() => setReporting(null)} />}
+      {reporting && <ReportSheet title="Denunciar mensagem" target={{ dm_id: reporting.id }} onClose={() => setReporting(null)} />}
     </div>
-  );
-}
-
-function Report({ message, onClose }) {
-  const [reason, setReason] = useState('');
-  const [busy, act] = useBusy();
-  const field = useRef(null);
-  const submit = (e) => {
-    e.preventDefault();
-    if (!reason.trim()) return fail(field.current, 'Conte em poucas palavras qual é o problema.');
-    act(async () => {
-      try { await q(sb.from('reports').insert({ dm_id: message.id, reason: reason.trim() })); toast('Denúncia enviada'); }
-      catch (err) {
-        if (/dm_id/.test(err.message)) throw new Error('A denúncia de mensagem privada ainda não está disponível.');
-        if (!/duplicate/i.test(err.message)) throw err;
-        toast('Você já denunciou essa mensagem.');
-      }
-      onClose();
-    });
-  };
-  return (
-    <Sheet title="Denunciar mensagem" onClose={onClose}>
-      <form class="dm-form" onSubmit={submit}>
-        <label class="field">Motivo<textarea ref={field} value={reason} onInput={(e) => setReason(e.target.value)} required data-required="Conte em poucas palavras qual é o problema." maxLength={300} /></label>
-        <button class="btn" disabled={busy}>Enviar denúncia</button>
-      </form>
-    </Sheet>
   );
 }

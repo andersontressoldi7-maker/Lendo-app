@@ -1,0 +1,20 @@
+.ad-tabs{display:flex;gap:6px;overflow-x:auto;padding:10px 16px;background:var(--card);border-bottom:1px solid var(--line)}
+.ad-tabs button{flex:none;padding:7px 14px;border-radius:99px;border:1px solid var(--line);font-size:14px}
+.ad-tabs button.on{background:var(--fill);border-color:var(--fill);color:#fff}
+.ad-stats{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.ad-stats .card{display:flex;flex-direction:column;text-align:left;padding:12px}
+.ad-stats b{font-size:26px}.ad-stats span{font-size:12px;color:var(--muted)}
+.ad-stats .alerta b{color:var(--terra)}
+.ad-chart{display:flex;align-items:flex-end;gap:3px;margin-top:8px}
+.ad-chart div{flex:1;display:flex;flex-direction:column;align-items:center;gap:2px;font-size:10px;color:var(--muted)}
+.ad-chart i{width:100%;background:var(--sage);border-radius:3px 3px 0 0}
+.ad-report{display:flex;flex-direction:column;gap:8px}
+.ad-report.urgente{border-color:var(--danger)}
+.ad-report img{max-width:100%;border-radius:10px}
+.ad-content{white-space:pre-wrap;overflow-wrap:anywhere;padding:8px 10px;background:var(--cream);border-radius:8px}
+.ad-pre{white-space:pre-wrap;overflow-wrap:anywhere}
+.ad-tag{font-size:12px;font-weight:700;color:var(--danger)}.ad-tag.ok{color:var(--sage)}
+.ad-user{text-align:left;width:100%;align-items:flex-start;overflow-wrap:anywhere}
+.ad-user .grow span,.ad-line{display:block}
+.report{display:flex;flex-direction:column;gap:12px}
+.report-reasons{display:flex;flex-wrap:wrap;gap:6px}

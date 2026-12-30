@@ -11,6 +11,7 @@ const P = {
   mail: 'M3 6h18v12H3zM3 7l9 6 9-6',
   checks: 'M2 13l4.500 4.500L16 8M11.500 16.500l1 1L22 8',
   target: 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18M12 17a5 5 0 1 0 0-10 5 5 0 0 0 0 10M12 13a1 1 0 1 0 0-2 1 1 0 0 0 0 2',
+  shield: 'M12 3l8 3v6c0 4.500-3.400 8-8 9-4.600-1-8-4.500-8-9V6z',
   lock: 'M5 11h14v10H5zM8 11V7a4 4 0 0 1 8 0v4', send: 'M3 11l18-8-8 18-2-8z', trophy: 'M8 4h8v6a4 4 0 0 1-8 0zM8 6H4a4 4 0 0 0 4 5M16 6h4a4 4 0 0 1-4 5M12 14v4M8 21h8', warn: 'M12 3 2 20h20zM12 10v4M12 17h.01',
 };
 export const Icon = ({ name, size = 22, fill = false }) => (

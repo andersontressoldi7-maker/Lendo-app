@@ -1,3 +1,4 @@
+import { ReportSheet } from '../../ui/report.jsx';
 import { fail } from '../../ui/validate.js';
 import { useEffect, useState } from 'preact/hooks';
 import { sb, q, me } from '../../lib/sb.js';
@@ -68,28 +69,15 @@ function Menu({ post, ops, onDeleted, onClose }) {
       onDeleted?.(post);
     });
   };
-  const report = (e) => {
-    e.preventDefault();
-    run(async () => {
-      const { error } = await sb.from('reports').insert({ post_id: post.id, reason: reason.trim() });
-      if (error && error.code !== '23505') throw new Error(error.message);
-      toast(error ? 'Você já denunciou esta publicação.' : 'Denúncia enviada. Obrigado.');
-      onClose();
-    });
-  };
+  if (reason !== null) return <ReportSheet title="Denunciar publicação" target={{ post_id: post.id }} onClose={onClose} />;
   return (
-    <Sheet title={draft ? 'Editar publicação' : reason === null ? 'Publicação' : 'Denunciar'} onClose={onClose}>
+    <Sheet title={draft ? 'Editar publicação' : 'Publicação'} onClose={onClose}>
       {draft ? (
         <form class="fd-form" onSubmit={save}>
           <textarea class="fd-edit" aria-label="Texto" maxLength={600} value={draft.content} onInput={(e) => setDraft({ ...draft, content: e.target.value })} />
           <label class="check"><input type="checkbox" checked={draft.has_spoiler} onChange={(e) => setDraft({ ...draft, has_spoiler: e.target.checked })} />Contém spoiler?</label>
           {draft.has_spoiler && post.book_id && <label class="field">Spoiler até a página<input class="fd-edit-page" type="number" inputMode="numeric" min="0" value={draft.page} onInput={(e) => setDraft({ ...draft, page: e.target.value })} /></label>}
           <button class="btn">Salvar alterações</button>
-        </form>
-      ) : reason !== null ? (
-        <form class="fd-form" onSubmit={report}>
-          <textarea data-required="Conte em poucas palavras qual é o problema." placeholder="Qual é o problema?" maxLength={300} required value={reason} onInput={(e) => setReason(e.target.value)} />
-          <button class="btn">Enviar denúncia</button>
         </form>
       ) : mine ? <>
         {!post.repost_of && <button class="btn ghost" onClick={() => setDraft({ content: post.content || '', has_spoiler: !!post.has_spoiler, page: post.page_number ?? '' })}><Icon name="edit" size={18} />Editar publicação</button>}

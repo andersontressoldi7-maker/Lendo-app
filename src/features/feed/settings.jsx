@@ -1,7 +1,7 @@
 import { themeChoice, setTheme } from '../../ui/theme.js';
 import { fail } from '../../ui/validate.js';
 import { useState } from 'preact/hooks';
-import { sb, q, me, setMe, uploadImage, SITE, CONTATO } from '../../lib/sb.js';
+import { sb, q, me, setMe, uploadImage, SITE } from '../../lib/sb.js';
 import { go } from '../../lib/router.js';
 import { Header, Avatar, confirmar, toast, run, useAsync } from '../../ui/index.jsx';
 import { useCursor, forget, page, removeMedia, PERSON } from './data.js';
@@ -49,7 +49,6 @@ export function Settings() {
   const [file, setFile] = useState(null);
   const [preview, setPreview] = useState(me.avatar_url);
   const [busy, setBusy] = useState(false);
-  const [admin] = useAsync(() => q(sb.rpc('is_admin')), []);
   const field = (k) => ({ value: form[k], onInput: (e) => set({ ...form, [k]: e.target.value }) });
 
   const [theme, setThemeState] = useState(themeChoice());
@@ -101,12 +100,12 @@ export function Settings() {
         <Blocked />
         <section class="card fd-form legal">
           <h2>Ajuda e informações</h2>
-          <a href={`mailto:${CONTATO}?subject=Lendo%20-%20suporte`}>Falar com o suporte</a>
+          <a href="#/support">Falar com o suporte</a>
+          <a href="#/welcome">Ver o tutorial de novo</a>
           <a href={SITE + '/termos'} target="_blank" rel="noopener">Termos de uso</a>
           <a href={SITE + '/privacidade'} target="_blank" rel="noopener">Política de privacidade</a>
           <a href={SITE + '/seguranca-infantil'} target="_blank" rel="noopener">Segurança infantil</a>
         </section>
-        {admin && <button class="btn ghost" onClick={() => go('/admin')}>Analisar denúncias</button>}
         <button class="btn ghost" onClick={async () => { if (await confirmar('Sair da conta?', 'Sair')) { forget(); clearDrafts(); await sb.auth.signOut({ scope: 'local' }); go('/'); } }}>Sair</button>
         <button class="btn danger" onClick={deleteAccount}>Excluir conta</button>
       </div>

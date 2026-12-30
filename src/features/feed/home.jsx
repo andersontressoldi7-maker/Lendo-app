@@ -22,6 +22,26 @@ function useUnread() {
   return n;
 }
 
+// Último aviso da administração, até a pessoa fechar.
+function Notice() {
+  const [a, set] = useState(null);
+  useEffect(() => {
+    sb.from('announcements').select('id,title,body').order('id', { ascending: false }).limit(1).then(({ data }) => {
+      let seen = 0;
+      try { seen = Number(localStorage.getItem('lendo-aviso')) || 0; } catch { /* sem armazenamento */ }
+      if (data?.[0] && data[0].id > seen) set(data[0]);
+    });
+  }, []);
+  if (!a) return null;
+  const close = () => { try { localStorage.setItem('lendo-aviso', String(a.id)); } catch { /* sem armazenamento */ } set(null); };
+  return (
+    <div class="notice fd-announce">
+      <span class="grow"><b>{a.title}</b><br />{a.body}</span>
+      <button class="btn ghost small" onClick={close}>Ok</button>
+    </div>
+  );
+}
+
 export function Home() {
   const [tab, setTab] = useState(lastTab);
   const unread = useUnread();
@@ -40,6 +60,7 @@ export function Home() {
           <Icon name="bell" />{unread > 0 && <span class="fd-count">{unread > 99 ? '99+' : unread}</span>}
         </button>
       </header>
+      <Notice />
       <Tabs items={[['following', 'Seguindo'], ['explore', 'Explorar']]} value={tab} onChange={(t) => { forget(); lastTab = t; setTab(t); }} />
       <div class="row fd-start">
         <Avatar user={me} />

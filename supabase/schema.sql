@@ -760,3 +760,330 @@ grant select, delete on public.quotes to authenticated;
 grant insert (book_id, content, page) on public.quotes to authenticated;
 create policy a on public.reading_prefs for all to authenticated using (user_id=auth.uid()) with check (user_id=auth.uid());
 create policy a on public.quotes for all to authenticated using (user_id=auth.uid()) with check (user_id=auth.uid());
+
+-- Migração 10: painel de administração, suporte, avisos, suspensão e e-mail
+alter table app.admins add column is_owner boolean not null default false;
+alter table public.reports add column category text not null default 'other'
+  check (category in ('spam','harassment','hate','sexual','violence','child','fake','spoiler','other'));
+
+-- Suspensão de contas
+create table app.suspensions (
+  user_id uuid primary key references public.profiles(id) on delete cascade,
+  until timestamptz, reason text not null default '', created_at timestamptz not null default now());
+alter table app.suspensions enable row level security;
+create function app.suspended() returns boolean language sql stable security definer set search_path='' as
+$$ select exists(select 1 from app.suspensions where user_id=auth.uid() and (until is null or until>now())) $$;
+create function app.block_suspended() returns trigger language plpgsql security definer set search_path='' as $$
+begin
+  if app.suspended() then raise exception 'Sua conta está suspensa.'; end if;
+  return new;
+end $$;
+grant execute on function app.suspended(), app.block_suspended() to authenticated;
+-- Nas tabelas com contadores, só os campos editados por pessoas (senão a exclusão da própria conta falharia).
+create trigger suspended before insert or update of content, has_spoiler, page_number on public.posts for each row execute function app.block_suspended();
+create trigger suspended before insert on public.messages for each row execute function app.block_suspended();
+create trigger suspended before insert on public.direct_messages for each row execute function app.block_suspended();
+create trigger suspended before insert or update of name, description, cover_url, goal_text, is_closed on public.groups for each row execute function app.block_suspended();
+create trigger suspended before insert on public.group_members for each row execute function app.block_suspended();
+create trigger suspended before insert on public.follows for each row execute function app.block_suspended();
+create trigger suspended before insert on public.post_likes for each row execute function app.block_suspended();
+create trigger suspended before insert or update on public.poll_votes for each row execute function app.block_suspended();
+create trigger suspended before insert or update on public.channels for each row execute function app.block_suspended();
+create trigger suspended before update of username, display_name, bio, avatar_url on public.profiles for each row execute function app.block_suspended();
+alter policy media_insert on storage.objects with check (bucket_id='media' and (storage.foldername(name))[1]=auth.uid()::text and not app.suspended());
+
+-- Uso do app (um registro por pessoa por dia)
+create table app.activity (user_id uuid not null references public.profiles(id) on delete cascade, day date not null, primary key (user_id, day));
+create index on app.activity (day);
+alter table app.activity enable row level security;
+
+create function public.my_status() returns jsonb language plpgsql security definer set search_path='' as $$
+declare a record; s record;
+begin
+  if auth.uid() is null then return '{}'::jsonb; end if;
+  insert into app.activity(user_id, day) select id, (now() at time zone 'America/Sao_Paulo')::date from public.profiles where id=auth.uid() on conflict do nothing;
+  select is_owner into a from app.admins where user_id=auth.uid();
+  select until, reason into s from app.suspensions where user_id=auth.uid() and (until is null or until>now());
+  return jsonb_build_object('admin', exists(select 1 from app.admins where user_id=auth.uid()), 'owner', coalesce(a.is_owner,false),
+    'suspended', app.suspended(), 'until', s.until, 'reason', s.reason);
+end $$;
+
+-- Suporte
+create table public.support_tickets (
+  id bigint generated always as identity primary key,
+  user_id uuid not null default auth.uid() references public.profiles(id) on delete cascade,
+  subject text not null check (char_length(btrim(subject)) between 1 and 100),
+  status text not null default 'open' check (status in ('open','answered','closed')),
+  created_at timestamptz not null default now(), updated_at timestamptz not null default now());
+create table public.support_messages (
+  id bigint generated always as identity primary key,
+  ticket_id bigint not null references public.support_tickets(id) on delete cascade,
+  from_admin boolean not null default false,
+  content text not null check (char_length(content) <= 1000 and char_length(btrim(content)) >= 1),
+  created_at timestamptz not null default now());
+create index on public.support_tickets (user_id, updated_at desc);
+create index on public.support_tickets (status, updated_at desc);
+create index on public.support_messages (ticket_id, id);
+alter table public.support_tickets enable row level security;
+alter table public.support_messages enable row level security;
+revoke all on public.support_tickets, public.support_messages from anon, authenticated;
+grant select on public.support_tickets, public.support_messages to authenticated;
+grant insert (subject) on public.support_tickets to authenticated;
+grant insert (ticket_id, content) on public.support_messages to authenticated;
+create policy r on public.support_tickets for select to authenticated using (user_id=auth.uid() or public.is_admin());
+create policy i on public.support_tickets for insert to authenticated with check (user_id=auth.uid());
+create policy r on public.support_messages for select to authenticated using (exists(select 1 from public.support_tickets t where t.id=ticket_id));
+create policy i on public.support_messages for insert to authenticated with check (not from_admin and exists(select 1 from public.support_tickets t where t.id=ticket_id and t.user_id=auth.uid()));
+
+-- Avisos para todos
+create table public.announcements (
+  id bigint generated always as identity primary key,
+  title text not null check (char_length(btrim(title)) between 1 and 80),
+  body text not null check (char_length(btrim(body)) between 1 and 500),
+  created_at timestamptz not null default now());
+alter table public.announcements enable row level security;
+revoke all on public.announcements from anon, authenticated;
+grant select on public.announcements to authenticated;
+create policy r on public.announcements for select to authenticated using (true);
+
+-- Registro do que a administração fez
+create table app.admin_log (
+  id bigint generated always as identity primary key,
+  admin_name text not null, action text not null, target text not null default '', details text not null default '',
+  created_at timestamptz not null default now());
+alter table app.admin_log enable row level security;
+create function app.log(action text, target text, details text default '') returns void language sql security definer set search_path='' as
+$$ insert into app.admin_log(admin_name, action, target, details)
+   select coalesce((select username from public.profiles where id=auth.uid()),'?'), $1, $2, left($3,300) $$;
+create function app.require_admin() returns void language plpgsql stable security definer set search_path='' as $$
+begin
+  if not public.is_admin() then raise exception 'Acesso restrito'; end if;
+end $$;
+
+-- E-mail de aviso (só envia se o segredo resend_api_key existir no Vault; nunca leva conteúdo de mensagens)
+create extension if not exists pg_net;
+create table app.email_log (sent_at timestamptz not null default now());
+alter table app.email_log enable row level security;
+create function app.notify_email(subject text, body text) returns void language plpgsql security definer set search_path='' as $$
+declare key text;
+begin
+  select decrypted_secret into key from vault.decrypted_secrets where name='resend_api_key';
+  if key is null or (select count(*) from app.email_log where sent_at > now()-interval '1 hour') >= 30 then return; end if;
+  insert into app.email_log default values;
+  perform net.http_post(url := 'https://api.resend.com/emails',
+    headers := jsonb_build_object('Authorization','Bearer '||key,'Content-Type','application/json'),
+    body := jsonb_build_object('from','Lendo <onboarding@resend.dev>','to',jsonb_build_array('lendoaplicativo@gmail.com'),'subject',subject,'text',body));
+exception when others then raise warning 'aviso por e-mail falhou: %', sqlerrm;
+end $$;
+create function app.category_name(c text) returns text language sql immutable set search_path='' as
+$$ select case c when 'spam' then 'Spam ou propaganda' when 'harassment' then 'Assédio ou bullying' when 'hate' then 'Discurso de ódio'
+   when 'sexual' then 'Conteúdo sexual' when 'violence' then 'Violência ou ameaça' when 'child' then 'Risco a criança ou adolescente'
+   when 'fake' then 'Perfil falso ou golpe' when 'spoiler' then 'Spoiler sem aviso' else 'Outro' end $$;
+create function app.report_email() returns trigger language plpgsql security definer set search_path='' as $$
+declare what text := case when new.post_id is not null then 'uma publicação' when new.message_id is not null then 'uma mensagem de grupo' when new.dm_id is not null then 'uma mensagem privada' else 'um usuário' end;
+begin
+  perform app.notify_email('Lendo: denúncia - '||app.category_name(new.category),
+    'Nova denúncia sobre '||what||E'.\nMotivo: '||app.category_name(new.category)||E'\nDescrição: '||new.reason||
+    E'\nDenunciado por: @'||coalesce((select username from public.profiles where id=new.reporter_id),'?')||
+    E'\n\nAbra o Lendo, aba Admin, para analisar.');
+  return null;
+end $$;
+create trigger report_email after insert on public.reports for each row execute function app.report_email();
+create function app.support_message() returns trigger language plpgsql security definer set search_path='' as $$
+begin
+  if not new.from_admin then
+    if (select count(*) from public.support_messages where ticket_id=new.ticket_id and created_at > now()-interval '1 minute') > 10
+      then raise exception 'Espere um pouco antes de enviar mais mensagens.'; end if;
+    update public.support_tickets set status='open', updated_at=now() where id=new.ticket_id;
+    perform app.notify_email('Lendo: pedido de suporte', 'Há uma nova mensagem de suporte: '||
+      coalesce((select subject from public.support_tickets where id=new.ticket_id),'')||E'\n\nAbra o Lendo, aba Admin, Suporte.');
+  end if;
+  return null;
+end $$;
+create trigger support_message after insert on public.support_messages for each row execute function app.support_message();
+
+-- Denúncias
+drop function public.admin_reports();
+create function public.admin_reports() returns table (kind text, target text, author_id uuid, author text, content text, media_url text, reasons text, total int, last_at timestamptz, urgent boolean, suspended boolean)
+language plpgsql stable security definer set search_path='' as $$
+begin
+  perform app.require_admin();
+  return query
+  select case when r.post_id is not null then 'post' when r.message_id is not null then 'message' when r.dm_id is not null then 'dm' else 'user' end,
+         coalesce(r.post_id::text, r.message_id::text, r.dm_id::text, r.reported_user_id::text),
+         u.id, u.username, coalesce(p.content, m.content, d.content, u.bio, ''), coalesce(p.media_url, case when r.reported_user_id is not null then u.avatar_url end),
+         string_agg(app.category_name(r.category)||': '||r.reason, E'\n' order by r.created_at), count(*)::int, max(r.created_at),
+         bool_or(r.category in ('child','violence')),
+         exists(select 1 from app.suspensions s where s.user_id=u.id and (s.until is null or s.until>now()))
+  from public.reports r
+  left join public.posts p on p.id=r.post_id
+  left join public.messages m on m.id=r.message_id
+  left join public.direct_messages d on d.id=r.dm_id
+  join public.profiles u on u.id=coalesce(p.user_id, m.user_id, d.sender_id, r.reported_user_id)
+  group by r.post_id, r.message_id, r.dm_id, r.reported_user_id, u.id, u.username, u.bio, u.avatar_url, p.content, m.content, d.content, p.media_url
+  order by bool_or(r.category in ('child','violence')) desc, max(r.created_at) desc limit 100;
+end $$;
+
+create or replace function public.admin_moderate(kind text, target text, remove boolean) returns void language plpgsql security definer set search_path='' as $$
+declare what text;
+begin
+  perform app.require_admin();
+  select left(string_agg(app.category_name(category), ', '),300) into what from public.reports r
+   where (kind='post' and r.post_id::text=target) or (kind='message' and r.message_id::text=target)
+      or (kind='dm' and r.dm_id::text=target) or (kind='user' and r.reported_user_id::text=target);
+  perform app.log(case when remove then 'removeu' else 'manteve' end, kind||' '||target, coalesce(what,''));
+  if kind='post' then
+    if remove then delete from public.posts where id=target::bigint;
+    else delete from public.reports where post_id=target::bigint; update public.posts set is_hidden=false where id=target::bigint; end if;
+  elsif kind='message' then
+    if remove then delete from public.messages where id=target::bigint;
+    else delete from public.reports where message_id=target::bigint; end if;
+  elsif kind='dm' then
+    if remove then delete from public.direct_messages d where d.id=target::bigint and exists(select 1 from public.reports r where r.dm_id=d.id);
+    else delete from public.reports where dm_id=target::bigint; end if;
+  elsif kind='user' then
+    if remove then
+      if exists(select 1 from app.admins where user_id=target::uuid) then raise exception 'Essa conta é de administração'; end if;
+      delete from auth.users where id=target::uuid;
+    else delete from public.reports where reported_user_id=target::uuid; end if;
+  end if;
+end $$;
+
+-- Usuários e grupos
+create function public.admin_users(term text default '', max_rows int default 50) returns table (id uuid, username text, display_name text, avatar_url text, email text, created_at timestamptz, last_active date, posts int, reports int, suspended boolean, suspended_until timestamptz, is_admin boolean)
+language plpgsql stable security definer set search_path='' as $$
+begin
+  perform app.require_admin();
+  return query
+  select p.id, p.username, p.display_name, p.avatar_url, u.email::text, p.created_at,
+    (select max(a.day) from app.activity a where a.user_id=p.id),
+    (select count(*)::int from public.posts x where x.user_id=p.id),
+    (select count(*)::int from public.reports r left join public.posts x on x.id=r.post_id left join public.messages m on m.id=r.message_id left join public.direct_messages d on d.id=r.dm_id where coalesce(x.user_id,m.user_id,d.sender_id,r.reported_user_id)=p.id),
+    s.user_id is not null, s.until, exists(select 1 from app.admins a where a.user_id=p.id)
+  from public.profiles p join auth.users u on u.id=p.id
+  left join app.suspensions s on s.user_id=p.id and (s.until is null or s.until>now())
+  where term='' or strpos(lower(p.display_name), lower(term))>0 or strpos(p.username, lower(term))>0 or strpos(lower(u.email), lower(term))>0
+  order by p.created_at desc limit least(greatest(max_rows,1),500);
+end $$;
+create function public.admin_suspend(target uuid, days int, why text) returns void language plpgsql security definer set search_path='' as $$
+begin
+  perform app.require_admin();
+  if exists(select 1 from app.admins where user_id=target) then raise exception 'Essa conta é de administração'; end if;
+  if days is not null and days not between 1 and 3650 then raise exception 'Prazo inválido'; end if;
+  insert into app.suspensions(user_id, until, reason) values (target, now() + make_interval(days => days), left(coalesce(why,''),300))
+    on conflict (user_id) do update set until=excluded.until, reason=excluded.reason, created_at=now();
+  if days is null then update app.suspensions set until=null where user_id=target; end if;
+  perform app.log('suspendeu', coalesce((select '@'||username from public.profiles where id=target),target::text), coalesce(days||' dias. ','sem prazo. ')||coalesce(why,''));
+end $$;
+create function public.admin_unsuspend(target uuid) returns void language plpgsql security definer set search_path='' as $$
+begin
+  perform app.require_admin();
+  delete from app.suspensions where user_id=target;
+  perform app.log('reativou', coalesce((select '@'||username from public.profiles where id=target),target::text));
+end $$;
+create function public.admin_delete_user(target uuid, why text) returns void language plpgsql security definer set search_path='' as $$
+begin
+  perform app.require_admin();
+  if exists(select 1 from app.admins where user_id=target) then raise exception 'Essa conta é de administração'; end if;
+  perform app.log('excluiu a conta', coalesce((select '@'||username from public.profiles where id=target),target::text), coalesce(why,''));
+  delete from auth.users where id=target;
+end $$;
+create function public.admin_groups(term text default '') returns table (id bigint, name text, kind text, is_closed boolean, members int, owner text, created_at timestamptz)
+language plpgsql stable security definer set search_path='' as $$
+begin
+  perform app.require_admin();
+  return query select g.id, g.name, g.kind, g.is_closed, g.members_count, p.username, g.created_at
+  from public.groups g join public.profiles p on p.id=g.owner_id
+  where term='' or strpos(lower(g.name), lower(term))>0
+  order by g.created_at desc limit 200;
+end $$;
+create function public.admin_delete_group(gid bigint, why text) returns void language plpgsql security definer set search_path='' as $$
+begin
+  perform app.require_admin();
+  perform app.log('excluiu o grupo', coalesce((select name from public.groups where id=gid), gid::text), coalesce(why,''));
+  delete from public.groups where id=gid;
+end $$;
+
+-- Suporte, avisos, painel, equipe e registro
+create function public.admin_tickets(only_open boolean default true) returns table (id bigint, subject text, status text, updated_at timestamptz, user_id uuid, username text, email text)
+language plpgsql stable security definer set search_path='' as $$
+begin
+  perform app.require_admin();
+  return query select t.id, t.subject, t.status, t.updated_at, p.id, p.username, u.email::text
+  from public.support_tickets t join public.profiles p on p.id=t.user_id join auth.users u on u.id=p.id
+  where not only_open or t.status='open' order by t.updated_at desc limit 200;
+end $$;
+create function public.admin_reply(ticket bigint, content text, close boolean) returns void language plpgsql security definer set search_path='' as $$
+begin
+  perform app.require_admin();
+  if btrim(coalesce(content,''))<>'' then insert into public.support_messages(ticket_id, from_admin, content) values (ticket, true, btrim(content)); end if;
+  update public.support_tickets set status=case when close then 'closed' else 'answered' end, updated_at=now() where id=ticket;
+  perform app.log(case when close then 'encerrou o chamado' else 'respondeu o chamado' end, ticket::text);
+end $$;
+create function public.admin_announce(title text, body text) returns void language plpgsql security definer set search_path='' as $$
+begin
+  perform app.require_admin();
+  insert into public.announcements(title, body) values (btrim(title), btrim(body));
+  perform app.log('publicou um aviso', title);
+end $$;
+create function public.admin_remove_announcement(aid bigint) returns void language plpgsql security definer set search_path='' as $$
+begin
+  perform app.require_admin();
+  delete from public.announcements where id=aid;
+  perform app.log('removeu um aviso', aid::text);
+end $$;
+create function public.admin_dashboard() returns jsonb language plpgsql stable security definer set search_path='' as $$
+declare today date := (now() at time zone 'America/Sao_Paulo')::date;
+begin
+  perform app.require_admin();
+  return jsonb_build_object(
+    'users', (select count(*) from public.profiles),
+    'new_7d', (select count(*) from public.profiles where created_at > now()-interval '7 days'),
+    'active_today', (select count(*) from app.activity where day=today),
+    'active_7d', (select count(distinct user_id) from app.activity where day > today-7),
+    'active_30d', (select count(distinct user_id) from app.activity where day > today-30),
+    'posts', (select count(*) from public.posts),
+    'posts_7d', (select count(*) from public.posts where created_at > now()-interval '7 days'),
+    'groups', (select count(*) from public.groups),
+    'suspended', (select count(*) from app.suspensions where until is null or until>now()),
+    'reports_open', (select count(distinct (post_id, message_id, dm_id, reported_user_id)) from public.reports),
+    'reports_resolved_30d', (select count(*) from app.admin_log where action in ('removeu','manteve') and created_at > now()-interval '30 days'),
+    'support_open', (select count(*) from public.support_tickets where status='open'),
+    'categories', (select coalesce(jsonb_agg(jsonb_build_object('name', app.category_name(category), 'total', n) order by n desc),'[]') from (select category, count(*) n from public.reports group by category) c),
+    'days', (select jsonb_agg(jsonb_build_object('day', d::date,
+        'active', (select count(*) from app.activity a where a.day=d::date),
+        'new', (select count(*) from public.profiles p where (p.created_at at time zone 'America/Sao_Paulo')::date=d::date)) order by d)
+      from generate_series(today-13, today, interval '1 day') d));
+end $$;
+create function public.admin_team() returns table (id uuid, username text, display_name text, email text, is_owner boolean)
+language plpgsql stable security definer set search_path='' as $$
+begin
+  perform app.require_admin();
+  return query select p.id, p.username, p.display_name, u.email::text, a.is_owner
+  from app.admins a join public.profiles p on p.id=a.user_id join auth.users u on u.id=p.id order by a.is_owner desc, p.username;
+end $$;
+-- Só o dono define quem é administrador.
+create function public.admin_set_admin(target uuid, make boolean) returns void language plpgsql security definer set search_path='' as $$
+begin
+  if not exists(select 1 from app.admins where user_id=auth.uid() and is_owner) then raise exception 'Só o dono do app pode definir administradores'; end if;
+  if exists(select 1 from app.admins where user_id=target and is_owner) then raise exception 'O dono não pode ser alterado'; end if;
+  if make then
+    insert into app.admins(user_id) values (target) on conflict do nothing;
+    delete from app.suspensions where user_id=target;
+  else delete from app.admins where user_id=target; end if;
+  perform app.log(case when make then 'tornou administrador' else 'removeu da administração' end, coalesce((select '@'||username from public.profiles where id=target),target::text));
+end $$;
+create function public.admin_history() returns table (id bigint, admin_name text, action text, target text, details text, created_at timestamptz)
+language plpgsql stable security definer set search_path='' as $$
+begin
+  perform app.require_admin();
+  return query select l.id, l.admin_name, l.action, l.target, l.details, l.created_at from app.admin_log l order by l.id desc limit 200;
+end $$;
+
+revoke execute on function app.log(text,text,text), app.notify_email(text,text) from public, authenticated, anon;
+do $$ declare f regprocedure; begin
+  for f in select p.oid::regprocedure from pg_proc p where p.pronamespace='public'::regnamespace and (p.proname like 'admin\_%' or p.proname='my_status') loop
+    execute format('revoke execute on function %s from public, anon', f);
+    execute format('grant execute on function %s to authenticated', f);
+  end loop;
+end $$;

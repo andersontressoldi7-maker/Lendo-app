@@ -1,3 +1,4 @@
+import { ReportSheet } from '../../ui/report.jsx';
 import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import { sb, me, q } from '../../lib/sb.js';
 import { go } from '../../lib/router.js';
@@ -163,32 +164,8 @@ function Chat({ room, member, reload }) {
           {selected.user_id !== me.id && <button class="btn ghost" onClick={() => { setReporting(selected); setSelected(null); }}>Denunciar mensagem</button>}
         </Sheet>
       )}
-      {reporting && <Report message={reporting} onClose={() => setReporting(null)} />}
+      {reporting && <ReportSheet title="Denunciar mensagem" target={{ message_id: reporting.id }} onClose={() => setReporting(null)} />}
     </div>
   );
 }
 
-function Report({ message, onClose }) {
-  const [reason, setReason] = useState('');
-  const [busy, act] = useBusy();
-  const submit = (e) => {
-    e.preventDefault();
-    if (!reason.trim()) return;
-    act(async () => {
-      try { await q(sb.from('reports').insert({ message_id: message.id, reason: reason.trim() })); toast('Denúncia enviada'); }
-      catch (err) {
-        if (!/duplicate/i.test(err.message)) throw err;
-        toast('Você já denunciou essa mensagem.');
-      }
-      onClose();
-    });
-  };
-  return (
-    <Sheet title="Denunciar mensagem" onClose={onClose}>
-      <form class="g-form" onSubmit={submit}>
-        <label class="field">Motivo<textarea value={reason} onInput={(e) => setReason(e.target.value)} required data-required="Conte em poucas palavras qual é o problema." maxLength={300} /></label>
-        <button class="btn" disabled={busy}>Enviar denúncia</button>
-      </form>
-    </Sheet>
-  );
-}

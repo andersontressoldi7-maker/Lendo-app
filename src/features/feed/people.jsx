@@ -1,3 +1,4 @@
+import { ReportSheet } from '../../ui/report.jsx';
 import { canMessage } from '../chat/index.jsx';
 import { useEffect, useState } from 'preact/hooks';
 import { sb, q, me } from '../../lib/sb.js';
@@ -113,23 +114,7 @@ export function Profile({ id }) {
         <Tabs items={[['posts', 'Publicações'], ['shelf', 'Estante'], ...(own ? [['saved', 'Salvos']] : [])]} value={tab} onChange={setTab} />
         {tab === 'posts' ? <Posts key={uid} filter={{ userId: uid }} /> : tab === 'saved' ? <Saved /> : <Shelf userId={uid} />}
       </>}
-      {reporting && (
-        <Sheet title={'Denunciar @' + user.username} onClose={() => setReporting(false)}>
-          <form class="fd-form" onSubmit={(e) => {
-            e.preventDefault();
-            const reason = new FormData(e.target).get('reason').trim();
-            if (reason) run(async () => {
-              const { error } = await sb.from('reports').insert({ reported_user_id: uid, reason });
-              if (error && error.code !== '23505') throw new Error(error.message);
-              toast(error ? 'Você já denunciou essa conta.' : 'Denúncia enviada. Obrigado.');
-              setReporting(false);
-            });
-          }}>
-            <textarea name="reason" data-required="Conte em poucas palavras qual é o problema." placeholder="Qual é o problema?" maxLength={300} required />
-            <button class="btn">Enviar denúncia</button>
-          </form>
-        </Sheet>
-      )}
+      {reporting && <ReportSheet title={'Denunciar @' + user.username} target={{ reported_user_id: uid }} onClose={() => setReporting(false)} />}
       {sheet && <Follows userId={uid} kind={sheet} onClose={() => setSheet(null)} />}
     </>
   );
