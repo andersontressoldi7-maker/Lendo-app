@@ -34,3 +34,29 @@
 .st-chip.on{background:var(--fill);border-color:var(--fill);color:#fff}
 .st-update .btn{background:var(--card);color:var(--ink);border:1px solid var(--line)}
 .streak{font-weight:600;font-size:13px}
+
+/* Metas */
+.mt-stats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.mt-stats .card{display:flex;flex-direction:column;align-items:center;text-align:center;padding:12px 6px}
+.mt-stats b{font-size:24px}.mt-stats span{font-size:12px;color:var(--muted)}
+.mt-goal{display:flex;flex-direction:column;gap:6px;font-size:14px}
+.mt-ok{color:var(--sage)}
+.mt-timer{align-items:center}
+.mt-timer .grow{display:flex;flex-direction:column}
+.mt-clock{font-size:26px;font-variant-numeric:tabular-nums}
+.mt-cal{display:flex;flex-direction:column;gap:10px}
+.mt-next svg{transform:scaleX(-1)}
+.mt-next:disabled{opacity:.25}
+.mt-grid{display:grid;grid-template-columns:repeat(7,1fr);gap:4px;justify-items:center}
+.mt-week{font-size:12px;color:var(--muted)}
+.mt-day{width:36px;height:36px;border-radius:50%;padding:0;font-size:14px;border:2px solid transparent}
+.mt-day:disabled{opacity:.3}
+.mt-day.today{border-color:var(--terra)}
+.mt-day.read{background:color-mix(in srgb,var(--sage) 28%,var(--card))}
+.mt-day.full{background:var(--fill);color:#fff}
+.mt-legend{display:flex;justify-content:center;align-items:center;gap:6px;font-size:12px}
+.mt-legend i{width:12px;height:12px;border-radius:50%;margin-left:8px}
+.mt-legend i.read{background:color-mix(in srgb,var(--sage) 28%,var(--card))}
+.mt-legend i.full{background:var(--fill)}
+.mt-book{align-items:center}
+.mt-quote{white-space:pre-wrap;overflow-wrap:anywhere}

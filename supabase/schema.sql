@@ -735,3 +735,28 @@ begin
   end if;
 end $$;
 
+
+-- Migração 9: calendário de leitura, metas e citações
+alter table public.reading_log add column minutes int not null default 0 check (minutes between 0 and 1440);
+create table public.reading_prefs (
+  user_id uuid primary key default auth.uid() references public.profiles(id) on delete cascade,
+  daily_pages int not null default 20 check (daily_pages between 0 and 2000),
+  daily_minutes int not null default 15 check (daily_minutes between 0 and 1440),
+  monthly_books int not null default 1 check (monthly_books between 0 and 200));
+create table public.quotes (
+  id bigint generated always as identity primary key,
+  user_id uuid not null default auth.uid() references public.profiles(id) on delete cascade,
+  book_id bigint not null references public.books(id) on delete cascade,
+  content text not null check (char_length(content) <= 600 and char_length(btrim(content)) >= 1),
+  page int check (page between 1 and 20000),
+  created_at timestamptz not null default now());
+create index on public.quotes (user_id, created_at desc);
+create index on public.quotes (book_id);
+alter table public.reading_prefs enable row level security;
+alter table public.quotes enable row level security;
+revoke all on public.reading_prefs, public.quotes from anon, authenticated;
+grant select, insert, update on public.reading_prefs to authenticated;
+grant select, delete on public.quotes to authenticated;
+grant insert (book_id, content, page) on public.quotes to authenticated;
+create policy a on public.reading_prefs for all to authenticated using (user_id=auth.uid()) with check (user_id=auth.uid());
+create policy a on public.quotes for all to authenticated using (user_id=auth.uid()) with check (user_id=auth.uid());

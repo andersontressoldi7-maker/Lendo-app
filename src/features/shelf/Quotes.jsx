@@ -1,0 +1,74 @@
+// Citações e anotações: privadas, só o dono vê.
+import { useState } from 'preact/hooks';
+import { sb, me, q } from '../../lib/sb.js';
+import { go } from '../../lib/router.js';
+import { Header, Loading, Empty, useAsync, run, confirmar, toast } from '../../ui/index.jsx';
+import { fail } from '../../ui/validate.js';
+import { Label } from './parts.jsx';
+
+const list = (bookId) => {
+  let s = sb.from('quotes').select('id,content,page,book_id,book:books(title,author)').eq('user_id', me.id).order('created_at', { ascending: false }).limit(200);
+  if (bookId) s = s.eq('book_id', bookId);
+  return q(s);
+};
+const remove = async (id, reload) => {
+  if (!(await confirmar('Apagar esta anotação?', 'Apagar'))) return;
+  await run(() => q(sb.from('quotes').delete().eq('id', id)));
+  reload();
+};
+const Item = ({ x, reload, showBook }) => (
+  <div class="card st-stack">
+    <p class="mt-quote">{x.content}</p>
+    <div class="row">
+      <span class="grow muted">{[showBook && x.book?.title, x.page && `pág. ${x.page}`].filter(Boolean).join(' · ')}</span>
+      {showBook && <button type="button" class="btn ghost small" onClick={() => go('/book/' + x.book_id)}>Ver livro</button>}
+      <button type="button" class="btn ghost small" onClick={() => remove(x.id, reload)}>Apagar</button>
+    </div>
+  </div>
+);
+
+/** Bloco da página do livro. */
+export function BookQuotes({ bookId }) {
+  const [data, reload, error] = useAsync(() => list(bookId), [bookId]);
+  const [content, setContent] = useState('');
+  const [page, setPage] = useState('');
+  const [open, setOpen] = useState(false);
+  const [busy, setBusy] = useState(false);
+  async function save() {
+    const text = content.trim(), p = page === '' ? null : Number(page);
+    if (!text) return fail('[data-f=citacao]', 'Escreva a citação ou a anotação.');
+    if (p !== null && !(Number.isInteger(p) && p >= 1 && p <= 20000)) return fail('[data-f=cit-pag]', 'Digite o número da página ou deixe em branco.');
+    setBusy(true);
+    const ok = await run(async () => { await q(sb.from('quotes').insert({ book_id: Number(bookId), content: text, page: p })); return true; });
+    setBusy(false);
+    if (ok) { setContent(''); setPage(''); setOpen(false); toast('Anotação salva'); reload(); }
+  }
+  return (
+    <>
+      <h2>Minhas citações e anotações</h2>
+      {!data ? <Loading error={error} onRetry={reload} /> : data.map((x) => <Item key={x.id} x={x} reload={reload} />)}
+      {!open ? <button type="button" class="btn ghost" onClick={() => setOpen(true)}>Anotar um trecho</button> : (
+        <div class="card st-stack">
+          <Label label="Trecho ou anotação"><textarea data-f="citacao" maxLength={600} value={content} onInput={(e) => setContent(e.target.value)} /></Label>
+          <Label label="Página (opcional)"><input type="number" inputMode="numeric" min="1" data-f="cit-pag" value={page} onInput={(e) => setPage(e.target.value)} /></Label>
+          <button type="button" class="btn" disabled={busy} onClick={save}>Salvar anotação</button>
+        </div>
+      )}
+      <p class="muted">Só você vê.</p>
+    </>
+  );
+}
+
+export function Quotes() {
+  const [data, reload, error] = useAsync(() => list(), []);
+  return (
+    <>
+      <Header title="Minhas citações" />
+      <div class="page">
+        {!data ? <Loading error={error} onRetry={reload} />
+          : !data.length ? <Empty title="Nenhuma citação ainda">Abra um livro e toque em "Anotar um trecho".</Empty>
+          : data.map((x) => <Item key={x.id} x={x} reload={reload} showBook />)}
+      </div>
+    </>
+  );
+}

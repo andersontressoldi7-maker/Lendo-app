@@ -20,7 +20,7 @@ export const BookRow = ({ book, onClick, children }) => (
       <Cover book={book} width={48} />
       <span class="grow">
         <strong class="st-title">{book.title}</strong>
-        <span class="muted st-block">{[book.author, book.published_year].filter(Boolean).join(' · ')}</span>
+        <span class="muted st-block">{[book.author, book.published_year, book.total_pages && book.total_pages + ' pág.'].filter(Boolean).join(' · ')}</span>
       </span>
     </button>
     {children}

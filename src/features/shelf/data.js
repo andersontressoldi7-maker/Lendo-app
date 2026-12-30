@@ -36,8 +36,11 @@ export function statusFields(status, ub, book, reason) {
 /** Soma (ou corrige) páginas no registro de leitura de hoje. */
 async function logPages(delta) {
   const today = day();
-  const log = await q(sb.from('reading_log').select('pages').eq('user_id', me.id).eq('day', today).maybeSingle());
-  if (log || delta > 0) {
+  const log = await q(sb.from('reading_log').select('pages,minutes').eq('user_id', me.id).eq('day', today).maybeSingle());
+  // Correção que zera o dia (sem tempo de leitura) desmarca o dia no calendário.
+  if (log && delta < 0 && log.pages + delta <= 0 && !log.minutes) {
+    await q(sb.from('reading_log').delete().eq('user_id', me.id).eq('day', today));
+  } else if (log || delta > 0) {
     await q(sb.from('reading_log').upsert({ user_id: me.id, day: today, pages: Math.max(0, (log?.pages || 0) + delta) }, { onConflict: 'user_id,day' }));
   }
 }

@@ -106,7 +106,7 @@ export function Shelf() {
     <>
       {header}
       <div class="page">
-        <button type="button" class="card row st-goal st-lift" onClick={() => go('/goal')}>
+        <button type="button" class="card row st-goal st-lift" onClick={() => go('/goals')}>
           <span class="grow">
             <h2>Meta de Leitura {y}</h2>
             <span class="st-block st-big">{goal ? <><b>{read}</b>/{goal.target_books} livros lidos</> : <><b>{read}</b> {read === 1 ? 'livro lido' : 'livros lidos'} no ano</>}</span>

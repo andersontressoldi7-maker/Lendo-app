@@ -4,6 +4,7 @@ import { go } from '../../lib/router.js';
 import { Header, Cover, Loading, Empty, Sheet, Progress, useAsync, run, toast } from '../../ui/index.jsx';
 import { PostList } from '../feed/index.jsx';
 import { STATUS, myBook, saveMyBook, changeStatus, percent } from './data.js';
+import { BookQuotes } from './Quotes.jsx';
 import { Label, PageSheet, NewShelfSheet } from './parts.jsx';
 
 async function load(id) {
@@ -115,6 +116,7 @@ export function BookPage({ id }) {
         {ub?.status === 'read' && <button type="button" class="btn ghost" onClick={() => go('/done/' + book.id)}>Card de conclusão</button>}
         <button type="button" class="btn ghost" onClick={() => setSheet('shelves')}>Adicionar a uma estante</button>
         <button type="button" class="btn" onClick={() => go('/compose?book=' + book.id)}>Postar sobre este livro</button>
+        <BookQuotes bookId={book.id} />
         <h2>Publicações</h2>
       </div>
       <PostList bookId={book.id} />

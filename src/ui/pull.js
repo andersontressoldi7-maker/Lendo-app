@@ -1,5 +1,5 @@
 // Puxar para baixo atualiza a tela. Só em telas de leitura, para não apagar o que se está digitando.
-const SCREENS = /^\/($|groups$|shelf$|me$|notifications$|messages$|admin$|(user|post|group|book|shelves)\/)/;
+const SCREENS = /^\/($|groups$|shelf|goals$|me$|notifications$|messages$|admin$|(user|post|group|book|shelves)\/)/;
 const LIMIT = 72;
 
 export function pullToRefresh(onRefresh) {

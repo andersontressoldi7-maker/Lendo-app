@@ -19,7 +19,7 @@ import { routes as groups } from './features/groups/index.jsx';
 import { routes as chat } from './features/chat/index.jsx';
 
 const routes = [...feed, ...shelf, ...groups, ...chat];
-const TABS = [['/', 'home', 'Início'], ['/groups', 'users', 'Grupos'], ['/shelf', 'shelf', 'Estante'], ['/me', 'user', 'Perfil']];
+const TABS = [['/', 'home', 'Início'], ['/groups', 'users', 'Grupos'], ['/shelf', 'shelf', 'Estante'], ['/goals', 'target', 'Metas'], ['/me', 'user', 'Perfil']];
 const NotFound = () => <><Header title="Ops" /><Empty title="Página não encontrada" /></>;
 
 if (Capacitor.isNativePlatform()) {

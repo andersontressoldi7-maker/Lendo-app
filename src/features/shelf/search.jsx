@@ -18,8 +18,7 @@ export function BookSearch({ initial = '', onPick }) {
   const seq = useRef(0);
   const picking = useRef(false);
 
-  async function search(t = term) {
-    if (!t.trim()) return fail('[data-f=busca]', 'Digite o título, o autor ou o ISBN do livro.');
+  async function search(t) {
     const n = ++seq.current;
     setBusy(true); setError('');
     try {
@@ -30,7 +29,13 @@ export function BookSearch({ initial = '', onPick }) {
     }
     if (n === seq.current) setBusy(false);
   }
-  useEffect(() => { if (initial) { setTerm(initial); search(initial); } }, [initial]);
+  useEffect(() => { if (initial) setTerm(initial); }, [initial]);
+  // Busca sozinho enquanto a pessoa digita.
+  useEffect(() => {
+    if (term.trim().length < 3) { seq.current++; setResults(null); setBusy(false); setError(''); return; }
+    const timer = setTimeout(() => search(term), 500);
+    return () => clearTimeout(timer);
+  }, [term]);
 
   async function pick(book) {
     if (picking.current) return;
@@ -43,41 +48,33 @@ export function BookSearch({ initial = '', onPick }) {
   if (manual) return <ManualForm initial={term} onPick={pick} onCancel={() => setManual(false)} />;
   return (
     <div class="st-stack">
-      <div class="row">
-        <input class="grow" type="search" data-f="busca" value={term} placeholder="Título, autor ou ISBN" onInput={(e) => setTerm(e.target.value)} onKeyDown={onEnter(() => search())} />
-        <button type="button" class="btn" disabled={busy} onClick={() => search()}>Buscar</button>
-      </div>
+      <input type="search" value={term} placeholder="Digite o nome do livro" aria-label="Nome do livro, autor ou ISBN" autocomplete="off" autoFocus onInput={(e) => setTerm(e.target.value)} />
+      {!results && !busy && !error && <p class="muted">Capa, autor e páginas vêm preenchidos. É só tocar no livro.</p>}
       {busy && <Loading />}
-      {error && !busy && <Loading error={error} onRetry={() => search()} />}
-      {!busy && results?.length === 0 && <Empty title="Nenhum livro encontrado">Tente outro termo ou cadastre o livro.</Empty>}
-      {!busy && results?.map((b) => <BookRow key={b.external_id} book={b} onClick={() => pick(b)} />)}
-      <button type="button" class="btn ghost" onClick={() => setManual(true)}>Cadastrar manualmente</button>
+      {error && !busy && <Loading error={error} onRetry={() => search(term)} />}
+      {!busy && results?.length === 0 && <Empty title="Nenhum livro encontrado">Tente outro nome ou cadastre só o título.</Empty>}
+      {results?.map((b) => <BookRow key={b.external_id} book={b} onClick={() => pick(b)} />)}
+      {(error || results) && !busy && <button type="button" class="btn ghost" onClick={() => setManual(true)}>Não achei meu livro</button>}
     </div>
   );
 }
 
 function ManualForm({ initial, onPick, onCancel }) {
-  const digits = initial.replace(/[\s-]/g, '');
-  const isIsbn = /^\d{13}$/.test(digits);
-  const [f, set] = useState({ title: isIsbn ? '' : initial, author: '', pages: '', isbn: isIsbn ? digits : '', year: '' });
+  const [f, set] = useState({ title: initial, author: '', pages: '' });
   const field = (k) => ({ value: f[k], onInput: (e) => set({ ...f, [k]: e.target.value }), onKeyDown: onEnter(save) });
   function save() {
     const title = f.title.trim();
-    const isbn = f.isbn.replace(/[\s-]/g, '');
     const pages = f.pages ? Number(f.pages) : null;
     if (!title) return fail('[data-f=title]', 'Escreva o título do livro.');
-    if (isbn && !/^\d{13}$/.test(isbn)) return fail('[data-f=isbn]', `O ISBN precisa ter 13 números (você digitou ${isbn.replace(/\D/g, '').length}). Ou deixe em branco.`);
     if (pages !== null && !(Number.isInteger(pages) && pages >= 1 && pages <= 20000)) return fail('[data-f=pages]', 'Digite o total de páginas, de 1 a 20000, ou deixe em branco.');
-    onPick({ title, author: f.author.trim(), total_pages: pages, isbn_13: isbn || null, published_year: f.year ? parseInt(f.year, 10) || null : null });
+    onPick({ title, author: f.author.trim(), total_pages: pages });
   }
   return (
     <div class="st-stack">
       <Label label="Título"><input maxLength={300} data-f="title" {...field('title')} /></Label>
-      <Label label="Autor"><input maxLength={200} {...field('author')} /></Label>
-      <Label label="Total de páginas"><input type="number" inputMode="numeric" min="1" max="20000" data-f="pages" {...field('pages')} /></Label>
-      <Label label="ISBN (opcional)"><input inputMode="numeric" maxLength={17} data-f="isbn" {...field('isbn')} /></Label>
-      <Label label="Ano (opcional)"><input type="number" inputMode="numeric" {...field('year')} /></Label>
-      <button type="button" class="btn" onClick={save}>Salvar livro</button>
+      <Label label="Autor (opcional)"><input maxLength={200} {...field('author')} /></Label>
+      <Label label="Páginas (opcional)"><input type="number" inputMode="numeric" min="1" max="20000" data-f="pages" {...field('pages')} /></Label>
+      <button type="button" class="btn" onClick={save}>Adicionar livro</button>
       <button type="button" class="btn ghost" onClick={onCancel}>Voltar para a busca</button>
     </div>
   );
