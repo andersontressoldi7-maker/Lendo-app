@@ -1,5 +1,5 @@
 // Família: vínculo entre o menor e o responsável. O responsável vê conexões, nunca mensagens.
-import { useState } from 'preact/hooks';
+import { useEffect, useState } from 'preact/hooks';
 import { sb, q } from '../../lib/sb.js';
 import { go } from '../../lib/router.js';
 import { status, loadStatus } from '../../lib/status.js';
@@ -11,12 +11,15 @@ export const READ_ONLY = 'Seu perfil está no modo leitura: publicar e conversar
 
 function Birth() {
   const [born, setBorn] = useState('');
+  // Quem já informou a data não volta a ver esta tela (botão voltar, endereço antigo).
+  const known = status.age != null;
+  useEffect(() => { if (known) location.replace('#/'); }, [known]);
   async function save(e) {
     e.preventDefault();
     if (!born || born < '1900-01-01') return fail('[data-f=nascimento]', 'Informe sua data de nascimento.');
     if (ageFrom(born) < 13) return fail('[data-f=nascimento]', 'O Lendo é para pessoas com 13 anos ou mais.');
     if (!(await confirmar(`Nascimento em ${born.split('-').reverse().join('/')}: ${ageFrom(born)} anos. Está certo? Depois só o suporte altera.`, 'Sim, está certo'))) return;
-    await run(async () => { await q(sb.rpc('set_birth', { born })); await loadStatus(); toast('Data salva'); go('/'); });
+    await run(async () => { await q(sb.rpc('set_birth', { born })); await loadStatus(); toast('Data salva'); location.replace('#/'); });
   }
   return (
     <>

@@ -105,7 +105,7 @@ export function Profile({ id }) {
           <button class="fd-plain" onClick={() => setSheet('following')}><b>{data.following}</b> <span class="muted">seguindo</span></button>
         </div>
         {own && status.admin && <button class="btn ghost" onClick={() => go('/admin')}><Icon name="shield" size={20} />Administração</button>}
-        {own ? <><button class="btn ghost" onClick={() => go('/settings')}>Editar perfil</button><button class="btn ghost" onClick={() => go('/pro')}>Lendo Pro · sem anúncios</button></>
+        {own ? <>{!user.avatar_url && <button class="btn" onClick={() => go('/settings')}>Escolher um avatar</button>}<button class="btn ghost" onClick={() => go('/settings')}>Editar perfil</button><button class="btn ghost" onClick={() => go('/pro')}>Lendo Pro · sem anúncios</button></>
           : data.blocked ? <button class="btn ghost" disabled={busy} onClick={unblock}>Desbloquear</button>
             : <div class="actions">
               <button class={'btn grow' + (data.follows ? ' ghost' : '')} disabled={busy} onClick={toggle}>{data.follows ? 'Deixar de seguir' : 'Seguir'}</button>

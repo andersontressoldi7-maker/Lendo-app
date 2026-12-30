@@ -4,9 +4,10 @@ import { sb, me } from '../../lib/sb.js';
 import { go } from '../../lib/router.js';
 import { Icon, Avatar, Tabs, logo, ThemeButton } from '../../ui/index.jsx';
 import { Posts } from './lists.jsx';
+import { Trending } from './Trending.jsx';
 import { forget } from './data.js';
 
-let lastTab = 'following';
+let lastTab = 'explore';
 
 function useUnread() {
   const [n, set] = useState(0);
@@ -61,14 +62,14 @@ export function Home() {
         </button>
       </header>
       <Notice />
-      <Tabs items={[['following', 'Seguindo'], ['explore', 'Explorar']]} value={tab} onChange={(t) => { forget(); lastTab = t; setTab(t); }} />
+      <Tabs items={[['explore', 'Explorar'], ['following', 'Seguindo']]} value={tab} onChange={(t) => { forget(); lastTab = t; setTab(t); }} />
       <div class="row fd-start">
         <Avatar user={me} />
         <button class="fd-ask grow" onClick={() => go('/compose')}><span class="grow">O que você está lendo agora?</span><Icon name="camera" size={20} /><Icon name="book" size={20} /></button>
       </div>
       {tab === 'following'
         ? <Posts key="f" filter={{ following: true }} empty="Seu feed está quieto" hint="Siga outros leitores ou veja a aba Explorar." />
-        : <Posts key="e" filter={{}} hint="Seja a primeira pessoa a publicar." />}
+        : <><Trending /><Posts key="e" filter={{ top: true }} hint="Seja a primeira pessoa a publicar." /></>}
     </>
   );
 }

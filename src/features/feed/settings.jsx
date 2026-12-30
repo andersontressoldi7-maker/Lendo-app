@@ -2,6 +2,7 @@ import { themeChoice, setTheme } from '../../ui/theme.js';
 import { fail } from '../../ui/validate.js';
 import { useState } from 'preact/hooks';
 import { sb, q, me, setMe, uploadImage, SITE } from '../../lib/sb.js';
+import { AvatarPicker } from '../../ui/AvatarPicker.jsx';
 import { go } from '../../lib/router.js';
 import { exportLibrary } from '../../lib/export.js';
 import { Header, Avatar, confirmar, toast, run, useAsync } from '../../ui/index.jsx';
@@ -66,6 +67,7 @@ export function Settings() {
   const [form, set] = useState({ display_name: me.display_name, username: me.username, bio: me.bio || '' });
   const [file, setFile] = useState(null);
   const [preview, setPreview] = useState(me.avatar_url);
+  const [picking, setPicking] = useState(false);
   const [busy, setBusy] = useState(false);
   const field = (k) => ({ value: form[k], onInput: (e) => set({ ...form, [k]: e.target.value }) });
 
@@ -79,7 +81,7 @@ export function Settings() {
       if (!/^[a-z0-9_.]{3,30}$/.test(username)) return fail('[name=username]', 'Use de 3 a 30 caracteres: letras sem acento, números, ponto ou _. Sem espaços.');
       if (!form.display_name.trim()) return fail('[name=display_name]', 'Escreva seu nome.');
       const old = me.avatar_url;
-      const avatar_url = file ? await uploadImage(file, 512) : me.avatar_url;
+      const avatar_url = file ? await uploadImage(file, 512) : preview;
       const { data, error } = await sb.from('profiles').update({ display_name: form.display_name.trim(), username, bio: form.bio.trim() || null, avatar_url }).eq('id', me.id).select().single();
       if (error) {
         if (file) await removeMedia(avatar_url);
@@ -87,7 +89,7 @@ export function Settings() {
         throw new Error(error.message);
       }
       setMe(data);
-      if (file) await removeMedia(old);
+      if (old && old !== avatar_url && old.includes('/storage/')) await removeMedia(old);
       set({ ...form, username }); setFile(null);
       toast('Perfil salvo');
     });
@@ -105,7 +107,9 @@ export function Settings() {
               const f = e.target.files[0];
               if (f) { setFile(f); setPreview(URL.createObjectURL(f)); }
             }} /></label>
+            <button type="button" class="btn ghost small" onClick={() => setPicking(true)}>Usar avatar</button>
           </div>
+          {picking && <AvatarPicker onClose={() => setPicking(false)} onPick={(url) => { setFile(null); setPreview(url); toast('Toque em Salvar para usar este avatar'); }} />}
           <label class="field">Nome<input name="display_name" maxLength={80} required {...field('display_name')} /></label>
           <label class="field">Usuário<input name="username" maxLength={30} required autocapitalize="off" {...field('username')} /></label>
           <label class="field">Bio<textarea maxLength={280} {...field('bio')} /></label>
