@@ -1,0 +1,18 @@
+{
+  "name": "lendo",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": { "dev": "vite", "build": "vite build" },
+  "dependencies": {
+    "@capacitor/android": "^7.6.11",
+    "@capacitor/app": "^7.1.2",
+    "@capacitor/core": "^7.6.11",
+    "@capacitor/filesystem": "^7.1.9",
+    "@capacitor/share": "^7.0.4",
+    "@fontsource/figtree": "^5.3.1",
+    "@supabase/supabase-js": "^2.121.0",
+    "preact": "^11.3.0"
+  },
+  "devDependencies": { "@capacitor/cli": "^7.6.11", "vite": "^8.4.6" }
+}

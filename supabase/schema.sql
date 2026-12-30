@@ -1,0 +1,370 @@
+-- Esquema aplicado no projeto Supabase "lendo"
+
+create schema if not exists app;
+grant usage on schema app to authenticated;
+create table public.profiles (
+  id uuid primary key references auth.users(id) on delete cascade,
+  username text not null unique check (username ~ '^[a-z0-9_.]{3,30}$'),
+  display_name text not null check (char_length(display_name) between 1 and 80),
+  bio text check (char_length(bio) <= 280), avatar_url text,
+  created_at timestamptz not null default now());
+create table public.follows (
+  follower_id uuid not null default auth.uid() references public.profiles(id) on delete cascade,
+  following_id uuid not null references public.profiles(id) on delete cascade,
+  created_at timestamptz not null default now(),
+  primary key (follower_id, following_id), check (follower_id <> following_id));
+create table public.blocks (
+  blocker_id uuid not null default auth.uid() references public.profiles(id) on delete cascade,
+  blocked_id uuid not null references public.profiles(id) on delete cascade,
+  created_at timestamptz not null default now(),
+  primary key (blocker_id, blocked_id), check (blocker_id <> blocked_id));
+create table public.books (
+  id bigint generated always as identity primary key,
+  external_id text unique, isbn_13 text unique,
+  title text not null check (char_length(title) <= 300),
+  author text not null default '' check (char_length(author) <= 200),
+  cover_url text, total_pages int check (total_pages between 1 and 20000), published_year int,
+  created_by uuid default auth.uid() references public.profiles(id) on delete set null,
+  created_at timestamptz not null default now());
+create table public.user_books (
+  user_id uuid not null default auth.uid() references public.profiles(id) on delete cascade,
+  book_id bigint not null references public.books(id) on delete cascade,
+  status text not null check (status in ('reading','want_to_read','read','dnf')),
+  current_page int not null default 0 check (current_page >= 0),
+  rating numeric(3,2) check (rating between 0 and 5),
+  dnf_reason text check (char_length(dnf_reason) <= 200),
+  mood_tags text[] not null default '{}',
+  favorite_quote text check (char_length(favorite_quote) <= 400),
+  started_at date, finished_at date,
+  updated_at timestamptz not null default now(),
+  primary key (user_id, book_id));
+create table public.shelves (
+  id bigint generated always as identity primary key,
+  user_id uuid not null default auth.uid() references public.profiles(id) on delete cascade,
+  name text not null check (char_length(name) between 1 and 60),
+  created_at timestamptz not null default now(), unique (user_id, name));
+create table public.shelf_books (
+  shelf_id bigint not null references public.shelves(id) on delete cascade,
+  book_id bigint not null references public.books(id) on delete cascade,
+  primary key (shelf_id, book_id));
+create table public.reading_goals (
+  user_id uuid not null default auth.uid() references public.profiles(id) on delete cascade,
+  year int not null, target_books int not null check (target_books between 1 and 2000),
+  target_pages int check (target_pages > 0), primary key (user_id, year));
+create table public.reading_log (
+  user_id uuid not null default auth.uid() references public.profiles(id) on delete cascade,
+  day date not null, pages int not null default 0 check (pages >= 0), primary key (user_id, day));
+create table public.groups (
+  id bigint generated always as identity primary key,
+  owner_id uuid not null default auth.uid() references public.profiles(id) on delete cascade,
+  kind text not null default 'club' check (kind in ('club','marathon')),
+  name text not null check (char_length(name) between 1 and 100),
+  description text check (char_length(description) <= 400), cover_url text,
+  current_book_id bigint references public.books(id) on delete set null,
+  goal_text text check (char_length(goal_text) <= 160), goal_due date, ends_at date,
+  is_closed boolean not null default false,
+  allow_cross_post boolean not null default true,
+  members_count int not null default 0,
+  created_at timestamptz not null default now());
+create table public.group_invites (
+  group_id bigint primary key references public.groups(id) on delete cascade,
+  code text not null unique, expires_at timestamptz not null);
+create table public.group_members (
+  group_id bigint not null references public.groups(id) on delete cascade,
+  user_id uuid not null default auth.uid() references public.profiles(id) on delete cascade,
+  role text not null default 'member' check (role in ('admin','moderator','member')),
+  is_muted boolean not null default false,
+  joined_at timestamptz not null default now(), primary key (group_id, user_id));
+create table public.group_books (
+  group_id bigint not null references public.groups(id) on delete cascade,
+  book_id bigint not null references public.books(id) on delete cascade,
+  read_at date not null default current_date, primary key (group_id, book_id));
+create table public.channels (
+  id bigint generated always as identity primary key,
+  group_id bigint not null references public.groups(id) on delete cascade,
+  name text not null check (char_length(name) between 1 and 60),
+  created_at timestamptz not null default now(), unique (group_id, name));
+create table public.messages (
+  id bigint generated always as identity primary key,
+  channel_id bigint not null references public.channels(id) on delete cascade,
+  user_id uuid not null default auth.uid() references public.profiles(id) on delete cascade,
+  content text not null check (char_length(content) between 1 and 600),
+  created_at timestamptz not null default now());
+create table public.posts (
+  id bigint generated always as identity primary key,
+  user_id uuid not null default auth.uid() references public.profiles(id) on delete cascade,
+  group_id bigint references public.groups(id) on delete cascade,
+  book_id bigint references public.books(id) on delete set null,
+  parent_post_id bigint references public.posts(id) on delete cascade,
+  repost_of bigint references public.posts(id) on delete cascade,
+  type text not null default 'reaction' check (type in ('reaction','quote','review','milestone','poll')),
+  content text not null default '' check (char_length(content) <= 600),
+  media_url text, page_number int check (page_number >= 0),
+  has_spoiler boolean not null default false,
+  share_globally boolean not null default false,
+  likes_count int not null default 0, replies_count int not null default 0,
+  reposts_count int not null default 0, is_hidden boolean not null default false,
+  created_at timestamptz not null default now());
+create index on public.posts (created_at desc, id desc);
+create index on public.posts (group_id, created_at desc, id desc);
+create index on public.posts (user_id, created_at desc, id desc);
+create index on public.posts (parent_post_id, created_at);
+create unique index posts_one_repost on public.posts (user_id, repost_of) where repost_of is not null;
+create table public.post_likes (
+  post_id bigint not null references public.posts(id) on delete cascade,
+  user_id uuid not null default auth.uid() references public.profiles(id) on delete cascade,
+  created_at timestamptz not null default now(), primary key (post_id, user_id));
+create table public.poll_options (
+  id bigint generated always as identity primary key,
+  post_id bigint not null references public.posts(id) on delete cascade,
+  label text not null check (char_length(label) between 1 and 80),
+  book_id bigint references public.books(id) on delete set null);
+create table public.poll_votes (
+  post_id bigint not null references public.posts(id) on delete cascade,
+  option_id bigint not null references public.poll_options(id) on delete cascade,
+  user_id uuid not null default auth.uid() references public.profiles(id) on delete cascade,
+  primary key (post_id, user_id));
+create table public.reports (
+  id bigint generated always as identity primary key,
+  reporter_id uuid not null default auth.uid() references public.profiles(id) on delete cascade,
+  post_id bigint references public.posts(id) on delete cascade,
+  message_id bigint references public.messages(id) on delete cascade,
+  reason text not null check (char_length(reason) between 1 and 300),
+  created_at timestamptz not null default now(),
+  unique (reporter_id, post_id), unique (reporter_id, message_id),
+  check (num_nonnulls(post_id, message_id) = 1));
+create table public.notifications (
+  id bigint generated always as identity primary key,
+  user_id uuid not null references public.profiles(id) on delete cascade,
+  actor_id uuid not null references public.profiles(id) on delete cascade,
+  kind text not null check (kind in ('follow','like','reply','repost')),
+  post_id bigint references public.posts(id) on delete cascade,
+  read_at timestamptz, created_at timestamptz not null default now());
+create index on public.notifications (user_id, created_at desc);
+
+create function app.blocked(other uuid) returns boolean language sql stable security definer set search_path='' as
+$$ select exists(select 1 from public.blocks where (blocker_id=auth.uid() and blocked_id=other) or (blocker_id=other and blocked_id=auth.uid())) $$;
+create function app.role_in(gid bigint) returns text language sql stable security definer set search_path='' as
+$$ select role from public.group_members where group_id=gid and user_id=auth.uid() $$;
+create function app.can_see_group(gid bigint) returns boolean language sql stable security definer set search_path='' as
+$$ select exists(select 1 from public.groups g where g.id=gid and (not g.is_closed or g.owner_id=auth.uid() or app.role_in(g.id) is not null)) $$;
+create function app.can_see_post(pid bigint) returns boolean language sql stable security definer set search_path='' as
+$$ select exists(select 1 from public.posts p where p.id=pid and (p.user_id=auth.uid() or (not p.is_hidden and not app.blocked(p.user_id))) and (p.group_id is null or app.can_see_group(p.group_id))) $$;
+grant execute on all functions in schema app to authenticated;
+
+create function app.new_user() returns trigger language plpgsql security definer set search_path='' as $$
+declare u text; n text;
+begin
+  u := lower(coalesce(new.raw_user_meta_data->>'username',''));
+  if u !~ '^[a-z0-9_.]{3,30}$' or exists(select 1 from public.profiles where username=u) then
+    u := 'leitor_' || substr(replace(new.id::text,'-',''),1,10);
+  end if;
+  n := left(coalesce(nullif(trim(new.raw_user_meta_data->>'display_name'),''), u), 80);
+  insert into public.profiles(id, username, display_name) values (new.id, u, n);
+  return new;
+end $$;
+create trigger on_auth_user_created after insert on auth.users for each row execute function app.new_user();
+
+create function app.group_created() returns trigger language plpgsql security definer set search_path='' as $$
+begin
+  insert into public.group_members(group_id,user_id,role) values (new.id,new.owner_id,'admin');
+  insert into public.channels(group_id,name) values (new.id,'Discussão geral'),(new.id,'Teorias'),(new.id,'Memes do livro');
+  return new;
+end $$;
+create trigger group_created after insert on public.groups for each row execute function app.group_created();
+
+create function app.group_guard() returns trigger language plpgsql security definer set search_path='' as $$
+begin
+  if tg_op='INSERT' then new.members_count := 0;
+  else
+    if new.current_book_id is distinct from old.current_book_id and old.current_book_id is not null then
+      insert into public.group_books(group_id,book_id) values (old.id,old.current_book_id) on conflict do nothing;
+    end if;
+    if pg_trigger_depth() = 1 then new.members_count := old.members_count; new.owner_id := old.owner_id; end if;
+  end if;
+  return new;
+end $$;
+create trigger group_guard before insert or update on public.groups for each row execute function app.group_guard();
+
+create function app.count_members() returns trigger language plpgsql security definer set search_path='' as $$
+begin
+  update public.groups set members_count = (select count(*) from public.group_members where group_id=coalesce(new.group_id,old.group_id))
+  where id=coalesce(new.group_id,old.group_id);
+  return null;
+end $$;
+create trigger count_members after insert or delete on public.group_members for each row execute function app.count_members();
+
+create function app.post_guard() returns trigger language plpgsql security definer set search_path='' as $$
+declare p public.posts; g public.groups; per_minute int;
+begin
+  per_minute := 3;
+  if new.parent_post_id is not null then per_minute := 10; end if;
+  if (select count(*) from public.posts where user_id=new.user_id and created_at > now()-interval '1 minute') >= per_minute
+    then raise exception 'Você está postando rápido demais. Espere um minuto.'; end if;
+  if (select count(*) from public.posts where user_id=new.user_id and created_at > now()-interval '1 hour') >= 30
+    then raise exception 'Limite de 30 publicações por hora.'; end if;
+  new.likes_count:=0; new.replies_count:=0; new.reposts_count:=0; new.is_hidden:=false; new.created_at:=now();
+  if new.parent_post_id is not null then
+    select * into p from public.posts where id=new.parent_post_id;
+    if not app.can_see_post(p.id) then raise exception 'Publicação indisponível'; end if;
+    new.group_id := p.group_id; new.share_globally := false; new.repost_of := null;
+  end if;
+  if new.repost_of is not null then
+    select * into p from public.posts where id=new.repost_of;
+    if not app.can_see_post(p.id) or exists(select 1 from public.groups where id=p.group_id and is_closed)
+      then raise exception 'Essa publicação não pode ser repostada'; end if;
+    new.group_id := null;
+  end if;
+  if new.group_id is not null then
+    select * into g from public.groups where id=new.group_id;
+    if g.is_closed or not g.allow_cross_post then new.share_globally := false; end if;
+  end if;
+  if new.repost_of is null and new.content = '' and new.media_url is null then raise exception 'Escreva algo ou adicione uma foto'; end if;
+  return new;
+end $$;
+create trigger post_guard before insert on public.posts for each row execute function app.post_guard();
+
+create function app.after_post() returns trigger language plpgsql security definer set search_path='' as $$
+declare r public.posts; owner uuid; d int;
+begin
+  if tg_op='INSERT' then r := new; d := 1; else r := old; d := -1; end if;
+  if r.parent_post_id is not null then
+    update public.posts set replies_count = replies_count + d where id=r.parent_post_id returning user_id into owner;
+    if tg_op='INSERT' and owner <> r.user_id then insert into public.notifications(user_id,actor_id,kind,post_id) values (owner,r.user_id,'reply',r.parent_post_id); end if;
+  end if;
+  if r.repost_of is not null then
+    update public.posts set reposts_count = reposts_count + d where id=r.repost_of returning user_id into owner;
+    if tg_op='INSERT' and owner <> r.user_id then insert into public.notifications(user_id,actor_id,kind,post_id) values (owner,r.user_id,'repost',r.repost_of); end if;
+  end if;
+  return null;
+end $$;
+create trigger after_post after insert or delete on public.posts for each row execute function app.after_post();
+
+create function app.after_like() returns trigger language plpgsql security definer set search_path='' as $$
+declare owner uuid;
+begin
+  if tg_op='INSERT' then
+    update public.posts set likes_count=likes_count+1 where id=new.post_id returning user_id into owner;
+    if owner <> new.user_id and not exists(select 1 from public.notifications where actor_id=new.user_id and post_id=new.post_id and kind='like')
+      then insert into public.notifications(user_id,actor_id,kind,post_id) values (owner,new.user_id,'like',new.post_id); end if;
+  else update public.posts set likes_count=likes_count-1 where id=old.post_id; end if;
+  return null;
+end $$;
+create trigger after_like after insert or delete on public.post_likes for each row execute function app.after_like();
+
+create function app.after_follow() returns trigger language plpgsql security definer set search_path='' as $$
+begin
+  if not exists(select 1 from public.notifications where actor_id=new.follower_id and user_id=new.following_id and kind='follow')
+    then insert into public.notifications(user_id,actor_id,kind) values (new.following_id,new.follower_id,'follow'); end if;
+  return null;
+end $$;
+create trigger after_follow after insert on public.follows for each row execute function app.after_follow();
+
+create function app.after_block() returns trigger language plpgsql security definer set search_path='' as $$
+begin
+  delete from public.follows where (follower_id=new.blocker_id and following_id=new.blocked_id) or (follower_id=new.blocked_id and following_id=new.blocker_id);
+  return null;
+end $$;
+create trigger after_block after insert on public.blocks for each row execute function app.after_block();
+
+create function app.after_report() returns trigger language plpgsql security definer set search_path='' as $$
+begin
+  if new.post_id is not null and (select count(*) from public.reports where post_id=new.post_id) >= 5
+    then update public.posts set is_hidden=true where id=new.post_id; end if;
+  return null;
+end $$;
+create trigger after_report after insert on public.reports for each row execute function app.after_report();
+
+create function public.join_group(invite text) returns bigint language plpgsql security definer set search_path='' as $$
+declare gid bigint;
+begin
+  if auth.uid() is null then raise exception 'Faça login'; end if;
+  select group_id into gid from public.group_invites where code=upper(trim(invite)) and expires_at>now();
+  if gid is null then raise exception 'Convite inválido ou vencido'; end if;
+  insert into public.group_members(group_id,user_id) values (gid,auth.uid()) on conflict do nothing;
+  return gid;
+end $$;
+create function public.create_invite(gid bigint) returns text language plpgsql security definer set search_path='' as $$
+declare c text := upper(substr(replace(gen_random_uuid()::text,'-',''),1,12)); my_role text;
+begin
+  my_role := app.role_in(gid);
+  if my_role is null then raise exception 'Só membros podem convidar'; end if;
+  if my_role='member' and exists(select 1 from public.groups where id=gid and is_closed) then raise exception 'Só a moderação convida em grupo fechado'; end if;
+  insert into public.group_invites(group_id,code,expires_at) values (gid,c,now()+interval '7 days')
+  on conflict (group_id) do update set code=excluded.code, expires_at=excluded.expires_at;
+  return c;
+end $$;
+create function public.group_progress(gid bigint) returns int language sql stable security definer set search_path='' as $$
+  select coalesce(round(avg(case when ub.status='read' then 100 else least(100, coalesce(ub.current_page,0)*100.0/nullif(b.total_pages,0)) end)),0)::int
+  from public.group_members m join public.groups g on g.id=m.group_id
+  left join public.books b on b.id=g.current_book_id
+  left join public.user_books ub on ub.user_id=m.user_id and ub.book_id=g.current_book_id
+  where m.group_id=gid and app.can_see_group(gid)
+$$;
+create function public.delete_my_account() returns void language sql security definer set search_path='' as
+$$ delete from auth.users where id = auth.uid() $$;
+revoke execute on function public.join_group(text), public.create_invite(bigint), public.group_progress(bigint), public.delete_my_account() from public, anon;
+grant execute on function public.join_group(text), public.create_invite(bigint), public.group_progress(bigint), public.delete_my_account() to authenticated;
+
+do $$ declare t text; begin
+  foreach t in array array['profiles','follows','blocks','books','user_books','shelves','shelf_books','reading_goals','reading_log','groups','group_invites','group_members','group_books','channels','messages','posts','post_likes','poll_options','poll_votes','reports','notifications']
+  loop execute format('alter table public.%I enable row level security', t); execute format('revoke all on public.%I from anon', t); end loop;
+end $$;
+
+create policy r on public.profiles for select to authenticated using (true);
+create policy u on public.profiles for update to authenticated using (id=auth.uid()) with check (id=auth.uid());
+create policy r on public.follows for select to authenticated using (true);
+create policy i on public.follows for insert to authenticated with check (follower_id=auth.uid() and not app.blocked(following_id));
+create policy d on public.follows for delete to authenticated using (follower_id=auth.uid());
+create policy a on public.blocks for all to authenticated using (blocker_id=auth.uid()) with check (blocker_id=auth.uid());
+create policy r on public.books for select to authenticated using (true);
+create policy i on public.books for insert to authenticated with check (created_by=auth.uid());
+create policy r on public.user_books for select to authenticated using (user_id=auth.uid() or not app.blocked(user_id));
+create policy i on public.user_books for insert to authenticated with check (user_id=auth.uid());
+create policy u on public.user_books for update to authenticated using (user_id=auth.uid()) with check (user_id=auth.uid());
+create policy d on public.user_books for delete to authenticated using (user_id=auth.uid());
+create policy r on public.shelves for select to authenticated using (user_id=auth.uid() or not app.blocked(user_id));
+create policy w on public.shelves for all to authenticated using (user_id=auth.uid()) with check (user_id=auth.uid());
+create policy r on public.shelf_books for select to authenticated using (exists(select 1 from public.shelves s where s.id=shelf_id));
+create policy w on public.shelf_books for all to authenticated using (exists(select 1 from public.shelves s where s.id=shelf_id and s.user_id=auth.uid())) with check (exists(select 1 from public.shelves s where s.id=shelf_id and s.user_id=auth.uid()));
+create policy a on public.reading_goals for all to authenticated using (user_id=auth.uid()) with check (user_id=auth.uid());
+create policy a on public.reading_log for all to authenticated using (user_id=auth.uid()) with check (user_id=auth.uid());
+create policy r on public.groups for select to authenticated using (not is_closed or owner_id=auth.uid() or app.role_in(id) is not null);
+create policy i on public.groups for insert to authenticated with check (owner_id=auth.uid());
+create policy u on public.groups for update to authenticated using (app.role_in(id) in ('admin','moderator')) with check (app.role_in(id) in ('admin','moderator'));
+create policy d on public.groups for delete to authenticated using (owner_id=auth.uid());
+create policy r on public.group_invites for select to authenticated using (app.role_in(group_id) in ('admin','moderator'));
+create policy r on public.group_members for select to authenticated using (app.can_see_group(group_id));
+create policy i on public.group_members for insert to authenticated with check (user_id=auth.uid() and role='member' and not is_muted and exists(select 1 from public.groups g where g.id=group_id and not g.is_closed));
+create policy u on public.group_members for update to authenticated using (app.role_in(group_id)='admin') with check (app.role_in(group_id)='admin');
+create policy d on public.group_members for delete to authenticated using (user_id=auth.uid() or app.role_in(group_id)='admin');
+create policy r on public.group_books for select to authenticated using (app.can_see_group(group_id));
+create policy w on public.group_books for all to authenticated using (app.role_in(group_id) in ('admin','moderator')) with check (app.role_in(group_id) in ('admin','moderator'));
+create policy r on public.channels for select to authenticated using (app.can_see_group(group_id));
+create policy w on public.channels for all to authenticated using (app.role_in(group_id) in ('admin','moderator')) with check (app.role_in(group_id) in ('admin','moderator'));
+create policy r on public.messages for select to authenticated using (not app.blocked(user_id) and exists(select 1 from public.channels c where c.id=channel_id and app.role_in(c.group_id) is not null));
+create policy i on public.messages for insert to authenticated with check (user_id=auth.uid() and exists(select 1 from public.channels c join public.group_members m on m.group_id=c.group_id and m.user_id=auth.uid() where c.id=channel_id and not m.is_muted));
+create policy d on public.messages for delete to authenticated using (user_id=auth.uid() or exists(select 1 from public.channels c where c.id=channel_id and app.role_in(c.group_id) in ('admin','moderator')));
+create policy r on public.posts for select to authenticated using ((user_id=auth.uid() or (not is_hidden and not app.blocked(user_id))) and (group_id is null or app.can_see_group(group_id)));
+create policy i on public.posts for insert to authenticated with check (user_id=auth.uid() and (group_id is null or exists(select 1 from public.group_members m where m.group_id=posts.group_id and m.user_id=auth.uid() and not m.is_muted)));
+create policy d on public.posts for delete to authenticated using (user_id=auth.uid() or app.role_in(group_id) in ('admin','moderator'));
+create policy r on public.post_likes for select to authenticated using (app.can_see_post(post_id));
+create policy i on public.post_likes for insert to authenticated with check (user_id=auth.uid() and app.can_see_post(post_id));
+create policy d on public.post_likes for delete to authenticated using (user_id=auth.uid());
+create policy r on public.poll_options for select to authenticated using (app.can_see_post(post_id));
+create policy i on public.poll_options for insert to authenticated with check (exists(select 1 from public.posts p where p.id=post_id and p.user_id=auth.uid()));
+create policy r on public.poll_votes for select to authenticated using (app.can_see_post(post_id));
+create policy i on public.poll_votes for insert to authenticated with check (user_id=auth.uid() and app.can_see_post(post_id) and exists(select 1 from public.poll_options o where o.id=option_id and o.post_id=poll_votes.post_id));
+create policy u on public.poll_votes for update to authenticated using (user_id=auth.uid()) with check (user_id=auth.uid() and exists(select 1 from public.poll_options o where o.id=option_id and o.post_id=poll_votes.post_id));
+create policy i on public.reports for insert to authenticated with check (reporter_id=auth.uid() and (post_id is null or app.can_see_post(post_id)) and (message_id is null or exists(select 1 from public.messages m where m.id=message_id)));
+create policy r on public.notifications for select to authenticated using (user_id=auth.uid() and not app.blocked(actor_id));
+create policy u on public.notifications for update to authenticated using (user_id=auth.uid()) with check (user_id=auth.uid());
+revoke update on public.notifications from authenticated;
+grant update (read_at) on public.notifications to authenticated;
+
+insert into storage.buckets(id,name,public,file_size_limit,allowed_mime_types) values ('media','media',true,5242880,array['image/jpeg','image/png','image/webp']);
+create policy media_insert on storage.objects for insert to authenticated with check (bucket_id='media' and (storage.foldername(name))[1]=auth.uid()::text);
+create policy media_select on storage.objects for select to authenticated using (bucket_id='media' and (storage.foldername(name))[1]=auth.uid()::text);
+create policy media_delete on storage.objects for delete to authenticated using (bucket_id='media' and (storage.foldername(name))[1]=auth.uid()::text);
+alter publication supabase_realtime add table public.messages, public.notifications;
+;

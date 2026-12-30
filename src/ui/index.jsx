@@ -1,0 +1,63 @@
+// Componentes compartilhados. Só o coordenador edita.
+import { render } from 'preact';
+import { useEffect, useState, useCallback } from 'preact/hooks';
+import { back, go } from '../lib/router.js';
+import { Icon } from './icons.jsx';
+import logo from './logo.svg';
+export { Icon, logo };
+
+let timer;
+export function toast(msg) {
+  let el = document.getElementById('toast');
+  if (!el) { el = document.createElement('div'); el.id = 'toast'; el.setAttribute('role', 'status'); document.body.append(el); }
+  el.textContent = msg; el.className = 'on';
+  clearTimeout(timer); timer = setTimeout(() => (el.className = ''), 3200);
+}
+/** Executa uma ação assíncrona e mostra o erro em toast. */
+export const run = async (fn) => { try { return await fn(); } catch (e) { toast(e.message); } };
+
+/** const [data, reload, error] = useAsync(() => q(...), [id]); data === undefined enquanto carrega. */
+export function useAsync(fn, deps = []) {
+  const [state, set] = useState({});
+  const load = useCallback(() => fn().then((data) => set({ data }), (e) => set({ error: e.message })), deps);
+  useEffect(() => { set({}); load(); }, deps);
+  return [state.data, load, state.error];
+}
+export const Loading = ({ error }) => <p class="muted center">{error || 'Carregando…'}</p>;
+export const Empty = ({ title, children }) => <div class="empty"><h3>{title}</h3><p class="muted">{children}</p></div>;
+
+export const Header = ({ title, noBack, right }) => (
+  <header class="top">
+    {!noBack && <button class="icon" onClick={back} aria-label="Voltar"><Icon name="back" /></button>}
+    <h1>{title}</h1><div class="right">{right}</div>
+  </header>
+);
+export const Avatar = ({ user, size = 40 }) => (
+  <span class="avatar" style={{ width: size, height: size, fontSize: size * 0.42 }} onClick={(e) => { e.stopPropagation(); user?.id && go('/user/' + user.id); }}>
+    {user?.avatar_url ? <img src={user.avatar_url} alt="" /> : (user?.display_name || '?')[0].toUpperCase()}
+  </span>
+);
+export const Cover = ({ book, width = 56 }) => (
+  <span class="cover" style={{ width, height: width * 1.5 }}>{book?.cover_url ? <img src={book.cover_url} alt="" /> : <em>{book?.title}</em>}</span>
+);
+export const Progress = ({ value }) => <div class="bar"><i style={{ width: Math.min(100, Math.max(0, value || 0)) + '%' }} /></div>;
+export const Tabs = ({ items, value, onChange }) => (
+  <nav class="tabs">{items.map(([k, label]) => <button key={k} class={k === value ? 'on' : ''} onClick={() => onChange(k)}>{label}</button>)}</nav>
+);
+/** Painel inferior. Uso: {open && <Sheet title="..." onClose={...}>...</Sheet>} */
+export const Sheet = ({ title, onClose, children }) => (
+  <div class="veil" onClick={(e) => e.target === e.currentTarget && onClose()}>
+    <div class="sheet" role="dialog" aria-label={title}>
+      <header><h2>{title}</h2><button class="icon" onClick={onClose} aria-label="Fechar"><Icon name="close" /></button></header>
+      {children}
+    </div>
+  </div>
+);
+/** await confirmar('Excluir?') -> boolean (nunca use confirm() do navegador) */
+export function confirmar(msg, ok = 'Confirmar') {
+  return new Promise((res) => {
+    const host = document.createElement('div'); document.body.append(host);
+    const end = (v) => { render(null, host); host.remove(); res(v); };
+    render(<Sheet title={msg} onClose={() => end(false)}><button class="btn" onClick={() => end(true)}>{ok}</button><button class="btn ghost" onClick={() => end(false)}>Cancelar</button></Sheet>, host);
+  });
+}

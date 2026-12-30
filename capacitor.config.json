@@ -1,0 +1,2 @@
+{ "appId": "br.com.lendo.app", "appName": "Lendo", "webDir": "dist",
+  "android": { "adjustMarginsForEdgeToEdge": "auto", "backgroundColor": "#F5F2EB" } }
