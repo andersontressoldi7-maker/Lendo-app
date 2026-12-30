@@ -21,8 +21,10 @@ import { routes as support } from './features/support/index.jsx';
 import { routes as admin } from './features/admin/index.jsx';
 import { routes as welcome, needsTour } from './features/welcome/index.jsx';
 import { status, loadStatus } from './lib/status.js';
+import { routes as pro } from './features/pro/index.jsx';
+import { startAds } from './lib/ads.js';
 
-const routes = [...feed, ...shelf, ...groups, ...chat, ...support, ...admin, ...welcome];
+const routes = [...feed, ...shelf, ...groups, ...chat, ...support, ...admin, ...welcome, ...pro];
 const TABS = [['/', 'home', 'Início'], ['/groups', 'users', 'Grupos'], ['/shelf', 'shelf', 'Estante'], ['/goals', 'target', 'Metas'], ['/me', 'user', 'Perfil']];
 // Telas com o botão "Registrar leitura".
 const FAB = ['/', '/shelf', '/goals'];
@@ -76,6 +78,7 @@ function App() {
       await loadStatus().catch(() => {}); // sem isso o app abre normal; o banco continua barrando o que não pode
       if (needsTour() && !status.suspended) go('/welcome');
       setReady(true);
+      if (!status.suspended) startAds();
     }, (e) => setError(e.message));
   }, [user?.id, attempt]);
   const again = () => { setError(''); setAttempt(attempt + 1); };

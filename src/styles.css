@@ -220,3 +220,8 @@ main.has-fab{padding-bottom:calc(var(--nav) + 88px)}
 /* Com um painel aberto, o aviso sobe para não cobrir os botões */
 body:has(.veil) #toast{top:calc(var(--sat) + 12px);bottom:auto}
 .top .right>.btn,.top .right>.avatar,.top .right>.g-members{margin-right:8px}
+/* espaço da faixa de anúncio (0 quando não há) */
+main{padding-bottom:calc(var(--nav) + 16px + var(--ad,0px))}
+main.has-fab{padding-bottom:calc(var(--nav) + 88px + var(--ad,0px))}
+.fab{bottom:calc(var(--nav) + 12px + var(--ad,0px))}
+#toast{bottom:calc(var(--nav) + 80px + var(--ad,0px))}

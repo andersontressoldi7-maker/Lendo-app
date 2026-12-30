@@ -6,6 +6,7 @@ import { Icon, Sheet, Loading, useAsync, run, toast, confirmar } from '../../ui/
 import { fail } from '../../ui/validate.js';
 import { day, updatePage, changeStatus } from './data.js';
 import { addMinutes, markToday } from './goals-data.js';
+import { maybeFullAd } from '../../lib/ads.js';
 
 const START = 'lendo-timer', STOPPED = 'lendo-timer-min', BOOK = 'lendo-timer-book';
 const read = (k) => { try { return Number(localStorage.getItem(k)) || 0; } catch { return 0; } };
@@ -126,7 +127,7 @@ function Form({ data, bookId, onClose }) {
     // Pergunta só depois de fechar o painel, para não empilhar um sobre o outro.
     if (total && p !== null && p >= total && await confirmar('Você terminou o livro?', 'Sim, terminei!')) {
       await run(async () => { await changeStatus('read', row, row.book); go('/done/' + row.book_id); });
-    }
+    } else maybeFullAd();
   }
   async function onlyMark() {
     setBusy(true);

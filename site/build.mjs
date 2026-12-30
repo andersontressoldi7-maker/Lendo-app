@@ -13,7 +13,8 @@ const pages = {
   '/privacidade': html('Política de privacidade', `
 <p>Esta política explica o que o aplicativo Lendo coleta e como usa. O responsável pelos dados é ${DEV}.</p>
 <h2>O que coletamos</h2><ul><li>Conta: e-mail, senha (guardada apenas como código protegido), nome e nome de usuário.</li><li>Perfil: foto e bio, se você quiser.</li><li>O que você publica: posts, comentários, fotos, mensagens nos grupos, curtidas, quem você segue ou bloqueia e denúncias.</li><li>Leitura: livros da estante, páginas, notas, metas e dias de leitura.</li></ul>
-<p>O Lendo não coleta localização nem contatos, não exibe anúncios e não vende dados.</p>
+<p>O Lendo não coleta localização nem contatos, e não vende seus dados.</p>
+<h2>Anúncios</h2><p>O app Android exibe anúncios do Google AdMob. Para mostrar, medir e evitar fraude, o Google pode coletar o identificador de publicidade do aparelho, o endereço IP (que indica a região aproximada), dados do aparelho e interações com os anúncios. O Lendo não envia ao AdMob suas mensagens, publicações ou leituras. Você pode redefinir ou apagar o identificador nas configurações do Android. Veja <a href="https://policies.google.com/technologies/partner-sites">como o Google usa esses dados</a>.</p>
 <h2>Para que usamos</h2><p>Para o app funcionar: entrar na conta, mostrar seu perfil e publicações, grupos, notificações dentro do app e moderação.</p>
 <h2>Quem vê</h2><p>Perfil, estante e publicações no feed são visíveis a outras pessoas com conta. Publicações de grupos fechados aparecem para os membros. Fotos enviadas ficam em um endereço que pode ser aberto por quem tiver o link. A moderação pode ver conteúdo denunciado.</p>
 <h2>Serviços usados</h2><p>Supabase (banco de dados e arquivos, em São Paulo). A busca de livros envia o termo pesquisado ao Google Books ou à Open Library, e as capas são carregadas desses serviços.</p>
@@ -43,5 +44,6 @@ const pages = {
 };
 writeFileSync(new URL('./worker.js', import.meta.url), `const P=${JSON.stringify(pages)};
 export default { fetch(req) { const p = new URL(req.url).pathname.replace(/(.)\\/+$/, '$1'); const h = P[p];
+  if (p === '/app-ads.txt') return new Response('google.com, pub-5753156078335111, DIRECT, f08c47fec0942fa0', { headers: { 'content-type': 'text/plain; charset=utf-8' } });
   return new Response(h || P['/'], { status: h ? 200 : 404, headers: { 'content-type': 'text/html; charset=utf-8', 'x-content-type-options': 'nosniff' } }); } };
 `);
