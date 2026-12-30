@@ -1119,3 +1119,28 @@ create index on public.posts (repost_of);
 create index on public.post_likes (user_id);
 create index on public.notifications (actor_id);
 create index on public.notifications (post_id);
+
+-- Migração: aviso de capacidade por e-mail (60%, 80% e 90%)
+create extension if not exists pg_cron;
+create table app.capacity_alerts (resource text primary key, level int not null);
+alter table app.capacity_alerts enable row level security;
+create function app.check_capacity() returns void language plpgsql security definer set search_path='' as $$
+declare r record; lvl int; last int;
+begin
+  for r in
+    select 'banco de dados' as name, pg_database_size(current_database())::numeric as used, 500000000::numeric as lim
+    union all
+    select 'fotos e arquivos', coalesce(sum((metadata->>'size')::bigint),0)::numeric, 1000000000 from storage.objects
+  loop
+    lvl := case when r.used >= r.lim*0.9 then 90 when r.used >= r.lim*0.8 then 80 when r.used >= r.lim*0.6 then 60 else 0 end;
+    select level into last from app.capacity_alerts where resource=r.name;
+    if lvl > coalesce(last,0) then
+      perform app.notify_email('Lendo: '||r.name||' passou de '||lvl||'%',
+        'O uso de '||r.name||' chegou a '||round(r.used*100/r.lim)||'% do plano grátis do Supabase ('||round(r.used/1000000)||' MB de '||round(r.lim/1000000)||' MB).'||
+        E'\n\nVeja em supabase.com, projeto lendo, se é hora de limpar dados antigos ou mudar de plano.');
+    end if;
+    insert into app.capacity_alerts values (r.name, lvl) on conflict (resource) do update set level=excluded.level;
+  end loop;
+end $$;
+revoke all on function app.check_capacity() from public, anon, authenticated;
+select cron.schedule('lendo-capacidade', '0 12 * * *', 'select app.check_capacity()');
