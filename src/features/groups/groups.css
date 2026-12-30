@@ -1,0 +1,40 @@
+.g-item{width:100%;text-align:left}
+.g-item .grow,.g-item .grow>*{display:block}
+.g-clip{display:block;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.g-block{display:block}
+.g-text{white-space:pre-wrap;overflow-wrap:anywhere}
+.g-members{color:inherit;font:inherit}
+.g-thumb{display:grid;place-items:center;flex:none;width:56px;height:56px;border-radius:12px;overflow:hidden;background:var(--forest);color:var(--card)}
+.g-thumb img,.g-avatar img,.g-banner img,.g-upload img{width:100%;height:100%;object-fit:cover}
+.g-code{text-align:center;font-weight:700;font-size:22px;letter-spacing:2px;user-select:all}
+.g-upload{display:grid;place-items:center;height:140px;overflow:hidden;border:1px dashed var(--line);border-radius:16px;background:var(--card);color:var(--forest);font-weight:600;cursor:pointer}
+.g-upload span{display:flex;align-items:center;gap:8px}
+.g-banner{position:relative;height:170px;background:var(--forest)}
+.g-float{position:absolute;top:12px;background:var(--card);border-radius:50%}
+.g-left{left:16px}.g-right{right:16px}
+.g-group{padding-top:0}
+.g-group h1{overflow-wrap:anywhere}
+.g-avatar{position:relative;display:grid;place-items:center;width:76px;height:76px;margin-top:-42px;overflow:hidden;border:3px solid var(--card);border-radius:14px;background:var(--sage);color:var(--card);box-shadow:0 2px 8px var(--line)}
+.g-current .bar{margin:6px 0}
+.g-current b{font-size:14px;overflow-wrap:anywhere}
+.g-actions{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+.g-actions button{display:flex;flex-direction:column;align-items:center;gap:6px;min-width:0;padding:10px 2px;border:1px solid var(--line);border-radius:12px;background:var(--card);font-size:12px;line-height:1.2;color:var(--ink)}
+.g-actions svg{color:var(--sage)}
+.g-actions button.on{border-color:var(--sage);font-weight:700}
+.g-bleed{margin:0 -16px;min-width:0}
+.g-warn{color:var(--ink);font-size:13px}
+.g-warn svg{vertical-align:text-bottom;color:var(--terra)}
+.g-bar{position:fixed;left:0;right:0;bottom:0;z-index:6;max-width:640px;margin:0 auto;padding:8px 16px calc(8px + env(safe-area-inset-bottom));background:var(--card);border-top:1px solid var(--line)}
+.g-post{display:flex;align-items:center;gap:10px;width:100%;min-height:44px;padding:0 14px;border:1px solid var(--line);border-radius:12px;background:var(--cream);font-weight:600;text-align:left}
+.g-manage{display:flex;flex-direction:column;gap:8px;margin-top:10px}
+.g-form{display:flex;flex-direction:column;gap:12px}
+.g-group-name{max-width:42vw;font-size:13px;color:var(--forest);font-weight:600}
+.g-chat{gap:8px}
+.g-msg{display:flex;align-items:flex-end;gap:8px}
+.g-msg.mine{justify-content:flex-end}
+.g-bubble{max-width:82%;min-width:150px;padding:8px 12px;border:1px solid var(--line);border-radius:14px;background:var(--card)}
+.g-msg.mine .g-bubble{background:var(--cream);border-color:var(--sage)}
+.g-bubble time{display:block;font-size:11px;text-align:right}
+.g-dots{display:grid;place-items:center;width:28px;height:24px;color:var(--muted)}
+.g-channel .top h1{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:17px}
+.g-channel .top .right{flex:none}

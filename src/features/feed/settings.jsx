@@ -1,0 +1,93 @@
+import { useState } from 'preact/hooks';
+import { sb, q, me, setMe, uploadImage } from '../../lib/sb.js';
+import { go } from '../../lib/router.js';
+import { Header, Avatar, confirmar, toast, run } from '../../ui/index.jsx';
+import { useCursor, page, removeMedia, PERSON } from './data.js';
+import { Person } from './people.jsx';
+import { More } from './lists.jsx';
+
+function Blocked() {
+  const list = useCursor((c) => q(page(sb.from('blocks').select(`created_at,blocked_id,user:profiles!blocks_blocked_id_fkey(${PERSON})`).eq('blocker_id', me.id), c, { key: 'blocked_id' })), []);
+  const unblock = (id) => run(async () => {
+    await q(sb.from('blocks').delete().eq('blocker_id', me.id).eq('blocked_id', id));
+    list.update((items) => items.filter((b) => b.blocked_id !== id));
+  });
+  return (
+    <section class="card fd-form">
+      <h2>Usuários bloqueados</h2>
+      {list.items.map((b) => <Person key={b.blocked_id} user={b.user}><button class="btn ghost small" onClick={() => unblock(b.blocked_id)}>Desbloquear</button></Person>)}
+      {!list.busy && !list.error && !list.items.length && <p class="muted">Você não bloqueou ninguém.</p>}
+      <More list={list} />
+    </section>
+  );
+}
+
+async function deleteAccount() {
+  if (!(await confirmar('Excluir sua conta? Seus posts, estante e grupos que você criou serão apagados.', 'Continuar'))) return;
+  if (!(await confirmar('Tem certeza? Não dá para desfazer.', 'Excluir minha conta'))) return;
+  await run(async () => {
+    for (;;) {
+      const files = await q(sb.storage.from('media').list(me.id, { limit: 100 }));
+      if (!files.length) break;
+      const removed = await q(sb.storage.from('media').remove(files.map((f) => `${me.id}/${f.name}`)));
+      if (!removed.length) throw new Error('Não foi possível apagar seus arquivos.');
+    }
+    await q(sb.rpc('delete_my_account'));
+    await sb.auth.signOut({ scope: 'local' });
+    go('/');
+    toast('Conta excluída');
+  });
+}
+
+export function Settings() {
+  const [form, set] = useState({ display_name: me.display_name, username: me.username, bio: me.bio || '' });
+  const [file, setFile] = useState(null);
+  const [preview, setPreview] = useState(me.avatar_url);
+  const [busy, setBusy] = useState(false);
+  const field = (k) => ({ value: form[k], onInput: (e) => set({ ...form, [k]: e.target.value }) });
+
+  async function save(e) {
+    e.preventDefault(); setBusy(true);
+    const username = form.username.trim().toLowerCase();
+    await run(async () => {
+      if (!/^[a-z0-9_.]{3,30}$/.test(username)) throw new Error('Usuário: de 3 a 30 letras sem acento, números, ponto ou _.');
+      if (!form.display_name.trim()) throw new Error('Escreva seu nome.');
+      const old = me.avatar_url;
+      const avatar_url = file ? await uploadImage(file, 512) : me.avatar_url;
+      const { data, error } = await sb.from('profiles').update({ display_name: form.display_name.trim(), username, bio: form.bio.trim() || null, avatar_url }).eq('id', me.id).select().single();
+      if (error) {
+        if (file) await removeMedia(avatar_url);
+        throw new Error(error.code === '23505' ? 'Esse nome de usuário já está em uso.' : error.message);
+      }
+      setMe(data);
+      if (file) await removeMedia(old);
+      set({ ...form, username }); setFile(null);
+      toast('Perfil salvo');
+    });
+    setBusy(false);
+  }
+
+  return (
+    <>
+      <Header title="Configurações" />
+      <div class="page">
+        <form class="card fd-form" onSubmit={save}>
+          <div class="row">
+            <Avatar user={{ display_name: form.display_name, avatar_url: preview }} size={72} />
+            <label class="btn ghost small">Trocar foto<input type="file" accept="image/*" hidden onChange={(e) => {
+              const f = e.target.files[0];
+              if (f) { setFile(f); setPreview(URL.createObjectURL(f)); }
+            }} /></label>
+          </div>
+          <label class="field">Nome<input maxLength={80} required {...field('display_name')} /></label>
+          <label class="field">Usuário<input maxLength={30} required autocapitalize="off" {...field('username')} /></label>
+          <label class="field">Bio<textarea maxLength={280} {...field('bio')} /></label>
+          <button class="btn" disabled={busy}>{busy ? 'Salvando…' : 'Salvar'}</button>
+        </form>
+        <Blocked />
+        <button class="btn ghost" onClick={async () => { if (await confirmar('Sair da conta?', 'Sair')) { await sb.auth.signOut(); go('/'); } }}>Sair</button>
+        <button class="btn danger" onClick={deleteAccount}>Excluir conta</button>
+      </div>
+    </>
+  );
+}

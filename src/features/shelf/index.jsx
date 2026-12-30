@@ -1,5 +1,13 @@
-import { Empty } from '../../ui/index.jsx';
-const Todo = () => <Empty title="Em construção" />;
-/** Contrato: modal de busca de livro. onPick recebe a linha de `books` (já salva). */
-export const BookPicker = ({ onPick, onClose }) => null;
-export const routes = [['/shelf', Todo]];
+import './shelf.css';
+import { Shelf } from './Shelf.jsx';
+import { CustomShelf } from './CustomShelf.jsx';
+import { BookPage } from './BookPage.jsx';
+import { AddBook } from './AddBook.jsx';
+import { Goal } from './Goal.jsx';
+import { Done } from './Done.jsx';
+
+export { BookPicker } from './search.jsx';
+export const routes = [
+  ['/shelf', Shelf], ['/shelves/:id', CustomShelf], ['/book/:id', BookPage],
+  ['/add-book', AddBook], ['/goal', Goal], ['/done/:id', Done],
+];

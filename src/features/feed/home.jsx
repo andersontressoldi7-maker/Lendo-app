@@ -1,0 +1,45 @@
+import { useEffect, useState } from 'preact/hooks';
+import { sb, me } from '../../lib/sb.js';
+import { go } from '../../lib/router.js';
+import { Icon, Avatar, Tabs, logo } from '../../ui/index.jsx';
+import { Posts } from './lists.jsx';
+
+let lastTab = 'following';
+
+function useUnread() {
+  const [n, set] = useState(0);
+  useEffect(() => {
+    const load = () => sb.from('notifications').select('id', { count: 'exact', head: true }).eq('user_id', me.id).is('read_at', null)
+      .then(({ count }) => set(count || 0));
+    load();
+    const ch = sb.channel('unread-' + crypto.randomUUID())
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'notifications', filter: 'user_id=eq.' + me.id }, load)
+      .subscribe();
+    return () => { sb.removeChannel(ch); };
+  }, []);
+  return n;
+}
+
+export function Home() {
+  const [tab, setTab] = useState(lastTab);
+  const unread = useUnread();
+  return (
+    <>
+      <header class="top">
+        <img src={logo} alt="" width="30" /><h1 class="fd-brand">Lendo</h1>
+        <button class="fd-search" onClick={() => go('/search')} aria-label="Buscar"><Icon name="search" size={18} /></button>
+        <button class="icon" onClick={() => go('/notifications')} aria-label={unread ? `Notificações, ${unread} não lidas` : 'Notificações'}>
+          <Icon name="bell" />{unread > 0 && <span class="fd-count">{unread > 99 ? '99+' : unread}</span>}
+        </button>
+      </header>
+      <Tabs items={[['following', 'Seguindo'], ['explore', 'Explorar']]} value={tab} onChange={(t) => { lastTab = t; setTab(t); }} />
+      <div class="row fd-start">
+        <Avatar user={me} />
+        <button class="fd-ask grow" onClick={() => go('/compose')}><span class="grow">O que você está lendo agora?</span><Icon name="camera" size={20} /><Icon name="book" size={20} /></button>
+      </div>
+      {tab === 'following'
+        ? <Posts key="f" filter={{ following: true }} empty="Seu feed está quieto" hint="Siga outros leitores ou veja a aba Explorar." />
+        : <Posts key="e" filter={{}} hint="Seja a primeira pessoa a publicar." />}
+    </>
+  );
+}

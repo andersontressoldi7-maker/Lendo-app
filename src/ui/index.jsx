@@ -33,12 +33,12 @@ export const Header = ({ title, noBack, right }) => (
   </header>
 );
 export const Avatar = ({ user, size = 40 }) => (
-  <span class="avatar" style={{ width: size, height: size, fontSize: size * 0.42 }} onClick={(e) => { e.stopPropagation(); user?.id && go('/user/' + user.id); }}>
+  <span class="avatar" style={{ width: size + 'px', height: size + 'px', fontSize: size * 0.42 + 'px' }} onClick={(e) => { e.stopPropagation(); user?.id && go('/user/' + user.id); }}>
     {user?.avatar_url ? <img src={user.avatar_url} alt="" /> : (user?.display_name || '?')[0].toUpperCase()}
   </span>
 );
 export const Cover = ({ book, width = 56 }) => (
-  <span class="cover" style={{ width, height: width * 1.5 }}>{book?.cover_url ? <img src={book.cover_url} alt="" /> : <em>{book?.title}</em>}</span>
+  <span class="cover" style={{ width: width + 'px', height: width * 1.5 + 'px' }}>{book?.cover_url ? <img src={book.cover_url} alt="" /> : <em>{book?.title}</em>}</span>
 );
 export const Progress = ({ value }) => <div class="bar"><i style={{ width: Math.min(100, Math.max(0, value || 0)) + '%' }} /></div>;
 export const Tabs = ({ items, value, onChange }) => (
@@ -48,7 +48,7 @@ export const Tabs = ({ items, value, onChange }) => (
 export const Sheet = ({ title, onClose, children }) => (
   <div class="veil" onClick={(e) => e.target === e.currentTarget && onClose()}>
     <div class="sheet" role="dialog" aria-label={title}>
-      <header><h2>{title}</h2><button class="icon" onClick={onClose} aria-label="Fechar"><Icon name="close" /></button></header>
+      <header><h2>{title}</h2><button type="button" class="icon" onClick={onClose} aria-label="Fechar"><Icon name="close" /></button></header>
       {children}
     </div>
   </div>
@@ -58,6 +58,6 @@ export function confirmar(msg, ok = 'Confirmar') {
   return new Promise((res) => {
     const host = document.createElement('div'); document.body.append(host);
     const end = (v) => { render(null, host); host.remove(); res(v); };
-    render(<Sheet title={msg} onClose={() => end(false)}><button class="btn" onClick={() => end(true)}>{ok}</button><button class="btn ghost" onClick={() => end(false)}>Cancelar</button></Sheet>, host);
+    render(<Sheet title={msg} onClose={() => end(false)}><button type="button" class="btn" onClick={() => end(true)}>{ok}</button><button type="button" class="btn ghost" onClick={() => end(false)}>Cancelar</button></Sheet>, host);
   });
 }

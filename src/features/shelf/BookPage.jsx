@@ -1,0 +1,126 @@
+import { useState } from 'preact/hooks';
+import { sb, me, q } from '../../lib/sb.js';
+import { go } from '../../lib/router.js';
+import { Header, Cover, Loading, Empty, Sheet, Progress, useAsync, run, toast } from '../../ui/index.jsx';
+import { PostList } from '../feed/index.jsx';
+import { STATUS, myBook, saveMyBook, statusFields, percent } from './data.js';
+import { Label, PageSheet, NewShelfSheet } from './parts.jsx';
+
+async function load(id) {
+  const book = await q(sb.from('books').select('*').eq('id', id).maybeSingle());
+  if (!book) return { book: null };
+  const [ub, ratings] = await Promise.all([
+    myBook(id),
+    q(sb.from('user_books').select('rating').eq('book_id', id).not('rating', 'is', null).order('updated_at', { ascending: false }).limit(1000)),
+  ]);
+  const avg = ratings.length ? ratings.reduce((s, r) => s + Number(r.rating), 0) / ratings.length : null;
+  return { book, ub, avg, votes: ratings.length };
+}
+
+function ShelvesSheet({ bookId, onClose }) {
+  const [data, reload, error] = useAsync(async () => {
+    const shelves = await q(sb.from('shelves').select('id, name').eq('user_id', me.id).order('created_at'));
+    const inside = shelves.length ? await q(sb.from('shelf_books').select('shelf_id').eq('book_id', bookId).in('shelf_id', shelves.map((s) => s.id))) : [];
+    return { shelves, inside: new Set(inside.map((r) => r.shelf_id)) };
+  }, [bookId]);
+  const [creating, setCreating] = useState(false);
+  const add = (shelf_id) => q(sb.from('shelf_books').upsert({ shelf_id, book_id: bookId }, { onConflict: 'shelf_id,book_id', ignoreDuplicates: true }));
+  const toggle = (s, on) => run(async () => {
+    if (on) await add(s.id);
+    else await q(sb.from('shelf_books').delete().eq('shelf_id', s.id).eq('book_id', bookId));
+  }).then(reload);
+  if (creating) return <NewShelfSheet onClose={() => setCreating(false)} onCreated={(s) => run(() => add(s.id)).then(reload)} />;
+  return (
+    <Sheet title="Minhas estantes" onClose={onClose}>
+      {!data ? <Loading error={error} /> : !data.shelves.length ? <Empty title="Sem estantes">Crie a primeira.</Empty>
+        : data.shelves.map((s) => <label class="check" key={s.id}><input type="checkbox" checked={data.inside.has(s.id)} onChange={(e) => toggle(s, e.target.checked)} />{s.name}</label>)}
+      <button type="button" class="btn ghost" onClick={() => setCreating(true)}>Nova estante</button>
+    </Sheet>
+  );
+}
+
+function DnfSheet({ initial, onClose, onSave }) {
+  const [reason, setReason] = useState(initial || '');
+  return (
+    <Sheet title="Abandonar leitura" onClose={onClose}>
+      <form class="st-stack" onSubmit={(e) => { e.preventDefault(); onSave(reason.trim()); }}>
+        <Label label="Por quê? (opcional)"><textarea maxLength={200} value={reason} onInput={(e) => setReason(e.target.value)} /></Label>
+        <button class="btn">Marcar como abandonado</button>
+      </form>
+    </Sheet>
+  );
+}
+
+export function BookPage({ id }) {
+  const [data, reload, error] = useAsync(() => load(id), [id]);
+  const [sheet, setSheet] = useState(null);
+  const [busy, setBusy] = useState(false);
+  if (!data) return <><Header title="Livro" /><div class="page"><Loading error={error} /></div></>;
+  const { book, ub, avg, votes } = data;
+  if (!book) return <><Header title="Livro" /><Empty title="Livro não encontrado" /></>;
+
+  async function setStatus(status, reason) {
+    setBusy(true);
+    await run(async () => {
+      await saveMyBook(book.id, statusFields(status, ub, book, reason));
+      setSheet(null);
+      if (status === 'read' && ub?.status !== 'read') return go('/done/' + book.id);
+      toast('Estante atualizada');
+      await reload();
+    });
+    setBusy(false);
+  }
+  const rate = (n) => run(async () => {
+    await saveMyBook(book.id, { status: ub.status, rating: Number(ub.rating) === n ? null : n });
+    await reload();
+  });
+  const pct = ub && percent(ub);
+
+  return (
+    <>
+      <Header title="Livro" />
+      <div class="page">
+        <div class="row st-head">
+          <Cover book={book} width={104} />
+          <div class="grow">
+            <h2>{book.title}</h2>
+            <p>{book.author}</p>
+            <p class="muted">{[book.total_pages && `${book.total_pages} páginas`, book.published_year, book.isbn_13 && `ISBN ${book.isbn_13}`].filter(Boolean).join(' · ')}</p>
+            <p class="context">{avg !== null ? `★ ${avg.toFixed(1).replace('.', ',')} · ${votes} ${votes === 1 ? 'nota' : 'notas'}` : 'Sem notas ainda'}</p>
+          </div>
+        </div>
+
+        <div class="st-status">
+          {STATUS.map(([k, label]) => (
+            <button type="button" key={k} disabled={busy} aria-pressed={ub?.status === k} class={'btn' + (ub?.status === k ? '' : ' ghost')}
+              onClick={() => (k === 'dnf' ? setSheet('dnf') : ub?.status !== k && setStatus(k))}>{label}</button>
+          ))}
+        </div>
+        {ub?.status === 'dnf' && ub.dnf_reason && <p class="muted">Motivo: {ub.dnf_reason}</p>}
+
+        {ub?.status === 'reading' && (
+          <div class="card st-stack">
+            {pct !== null && <Progress value={pct} />}
+            <p class="muted">{pct !== null ? `${pct}% • Pág. ${ub.current_page} de ${book.total_pages}` : `Pág. ${ub.current_page}`}</p>
+            <button type="button" class="btn ghost" onClick={() => setSheet('page')}>Atualizar Pág.</button>
+          </div>
+        )}
+
+        {ub && (
+          <div class="row">
+            <strong>Sua nota</strong>
+            <span class="st-stars">{[1, 2, 3, 4, 5].map((n) => <button type="button" key={n} class={n <= Math.round(ub.rating || 0) ? 'on' : ''} aria-label={`${n} de 5`} onClick={() => rate(n)}>★</button>)}</span>
+          </div>
+        )}
+        {ub?.status === 'read' && <button type="button" class="btn ghost" onClick={() => go('/done/' + book.id)}>Card de conclusão</button>}
+        <button type="button" class="btn ghost" onClick={() => setSheet('shelves')}>Adicionar a uma estante</button>
+        <button type="button" class="btn" onClick={() => go('/compose?book=' + book.id)}>Postar sobre este livro</button>
+        <h2>Publicações</h2>
+      </div>
+      <PostList bookId={book.id} />
+      {sheet === 'shelves' && <ShelvesSheet bookId={book.id} onClose={() => setSheet(null)} />}
+      {sheet === 'dnf' && <DnfSheet initial={ub?.dnf_reason} onClose={() => setSheet(null)} onSave={(r) => setStatus('dnf', r)} />}
+      {sheet === 'page' && <PageSheet ub={ub} onClose={() => setSheet(null)} onSaved={reload} />}
+    </>
+  );
+}

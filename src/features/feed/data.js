@@ -1,0 +1,126 @@
+// Consultas do feed: paginação por cursor (created_at, id) e dados que cada card precisa.
+import { useEffect, useRef, useState } from 'preact/hooks';
+import { sb, q, me } from '../../lib/sb.js';
+
+export const SIZE = 20;
+export const PERSON = 'id,username,display_name,avatar_url';
+const POST = `*, author:profiles!posts_user_id_fkey(${PERSON}), book:books!posts_book_id_fkey(*),
+  options:poll_options!poll_options_post_id_fkey(id,label,book_id,book:books!poll_options_book_id_fkey(id,title,cover_url))`;
+
+/** Filtra o que vem depois do cursor e ordena. `key` desempata linhas com o mesmo created_at. */
+export function page(query, cursor, { key = 'id', asc = false, size = SIZE } = {}) {
+  if (cursor) {
+    const op = asc ? 'gt' : 'lt';
+    const at = `"${cursor.created_at}"`;
+    query = query.or(`created_at.${op}.${at},and(created_at.eq.${at},${key}.${op}.${cursor[key]})`);
+  }
+  return query.order('created_at', { ascending: asc }).order(key, { ascending: asc }).limit(size);
+}
+
+/** Lista paginada. `fetchPage(cursor)` devolve as linhas; o cursor é a última linha recebida. */
+export function useCursor(fetchPage, deps, size = SIZE) {
+  const [state, set] = useState({ items: [], busy: true, more: false });
+  const run = useRef(0);
+  const cursor = useRef(null);
+  async function load(reset) {
+    if (reset) { run.current++; cursor.current = null; }
+    const mine = run.current;
+    set((s) => ({ ...s, items: reset ? [] : s.items, busy: true, error: null }));
+    try {
+      const rows = await fetchPage(cursor.current);
+      if (mine !== run.current) return;
+      if (rows.length) cursor.current = rows[rows.length - 1];
+      set((s) => ({ items: [...s.items, ...rows], busy: false, more: rows.length === size }));
+    } catch (e) {
+      if (mine === run.current) set((s) => ({ ...s, busy: false, error: e.message }));
+    }
+  }
+  useEffect(() => { load(true); return () => { run.current++; }; }, deps);
+  return { ...state, loadMore: () => load(false), update: (fn) => set((s) => ({ ...s, items: fn(s.items) })) };
+}
+
+const count = async (query) => {
+  const { count: n, error } = await query;
+  if (error) throw new Error(error.message);
+  return n || 0;
+};
+
+/** Acrescenta a cada post: original (repost), curtida, repost, minha estante, nota média e votos. */
+export async function hydrate(rows) {
+  if (!rows.length) return rows;
+  const wanted = rows.map((p) => p.repost_of).filter(Boolean);
+  const originals = wanted.length ? await q(sb.from('posts').select(POST).in('id', wanted)) : [];
+  const all = [...rows, ...originals];
+  const ids = all.map((p) => p.id);
+  const bookIds = [...new Set(all.map((p) => p.book_id).filter(Boolean))];
+  const polls = all.filter((p) => p.type === 'poll');
+  const [likes, reposts, shelf, ratings, myVotes, tallies] = await Promise.all([
+    q(sb.from('post_likes').select('post_id').eq('user_id', me.id).in('post_id', ids)),
+    q(sb.from('posts').select('repost_of').eq('user_id', me.id).in('repost_of', ids)),
+    bookIds.length ? q(sb.from('user_books').select('book_id,status,current_page').eq('user_id', me.id).in('book_id', bookIds)) : [],
+    bookIds.length ? q(sb.from('user_books').select('book_id,rating').in('book_id', bookIds).not('rating', 'is', null)) : [],
+    polls.length ? q(sb.from('poll_votes').select('post_id,option_id').eq('user_id', me.id).in('post_id', polls.map((p) => p.id))) : [],
+    Promise.all(polls.flatMap((p) => p.options.map(async (o) => [o.id, await count(sb.from('poll_votes').select('*', { count: 'exact', head: true }).eq('option_id', o.id))]))),
+  ]);
+  const votes = Object.fromEntries(tallies);
+  const avg = (id) => {
+    const r = ratings.filter((x) => x.book_id === id);
+    return r.length ? r.reduce((s, x) => s + Number(x.rating), 0) / r.length : null;
+  };
+  const enrich = (p) => ({
+    ...p,
+    liked: likes.some((l) => l.post_id === p.id),
+    reposted: reposts.some((r) => r.repost_of === p.id),
+    ub: shelf.find((u) => u.book_id === p.book_id) || null,
+    rating: avg(p.book_id),
+    myVote: myVotes.find((v) => v.post_id === p.id)?.option_id || null,
+    options: (p.options || []).slice().sort((a, b) => a.id - b.id).map((o) => ({ ...o, votes: votes[o.id] || 0 })),
+  });
+  const done = originals.map(enrich);
+  return rows.map((p) => ({ ...enrich(p), original: p.repost_of ? done.find((o) => o.id === p.repost_of) || null : null }));
+}
+
+export const onlyPublic = (query) => query.or('group_id.is.null,share_globally.eq.true');
+
+/** Uma página de posts (sem respostas) para o filtro pedido. */
+export async function fetchPosts({ groupId, userId, bookId, following }, cursor) {
+  // "Seguindo": junta autor -> follows no próprio banco, sem mandar a lista de seguidos na URL.
+  const select = following
+    ? POST.replace(`author:profiles!posts_user_id_fkey(${PERSON})`, `author:profiles!posts_user_id_fkey!inner(${PERSON}, f:follows!follows_following_id_fkey!inner(follower_id))`)
+    : POST;
+  let query = sb.from('posts').select(select).is('parent_post_id', null);
+  if (following) query = query.eq('author.f.follower_id', me.id);
+  if (groupId) query = query.eq('group_id', groupId);
+  if (userId) query = query.eq('user_id', userId);
+  if (bookId) query = query.eq('book_id', bookId);
+  if (!groupId && !userId) query = onlyPublic(query);
+  return hydrate(await q(page(query, cursor)));
+}
+
+export const fetchReplies = async (postId, cursor) =>
+  hydrate(await q(page(sb.from('posts').select(POST).eq('parent_post_id', postId), cursor, { asc: true })));
+
+export const fetchPost = async (id) => {
+  const row = await q(sb.from('posts').select(POST).eq('id', id).maybeSingle());
+  return row ? (await hydrate([row]))[0] : null;
+};
+
+/** Operações sobre uma lista de posts já carregada. */
+export const listOps = (update) => ({
+  patch: (id, changes) => update((items) => items.map((p) =>
+    p.id === id ? { ...p, ...changes(p) } : p.original?.id === id ? { ...p, original: { ...p.original, ...changes(p.original) } } : p)),
+  patchBook: (bookId, ub) => update((items) => items.map((p) => ({
+    ...p,
+    ...(p.book_id === bookId && { ub }),
+    ...(p.original?.book_id === bookId && { original: { ...p.original, ub } }),
+  }))),
+  remove: (test) => update((items) => items.filter((p) => !test(p))),
+});
+
+/** Apaga o arquivo do bucket `media` a partir da URL pública (só funciona para os meus). */
+export async function removeMedia(url) {
+  const path = url?.split('/object/public/media/')[1];
+  if (path?.startsWith(me.id + '/')) await sb.storage.from('media').remove([path]);
+}
+
+export const friendly = (m) => /row-level security/i.test(m) ? 'Você não tem permissão para publicar aqui.' : m;

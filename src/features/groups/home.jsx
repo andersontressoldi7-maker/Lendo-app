@@ -1,0 +1,102 @@
+import { useEffect, useState } from 'preact/hooks';
+import { sb, me, q } from '../../lib/sb.js';
+import { go } from '../../lib/router.js';
+import { Header, Icon, Cover, Tabs, Loading, Empty } from '../../ui/index.jsx';
+import { PAGE, usePaged, More, useBusy, replace, hoje, dataBR, membros, rotulo } from './util.jsx';
+
+const FIELDS = '*, books!groups_current_book_id_fkey(id,title,author,cover_url)';
+let lastTab = 'mine';
+
+const GroupCard = ({ g }) => (
+  <button class="card row g-item" onClick={() => go('/group/' + g.id)}>
+    <span class="g-thumb">{g.cover_url ? <img src={g.cover_url} alt="" loading="lazy" /> : <Icon name={g.kind === 'marathon' ? 'trophy' : 'users'} />}</span>
+    <span class="grow">
+      <b class="g-clip">{g.name}</b>
+      <span class="muted g-clip">{g.is_closed && <Icon name="lock" size={13} />} {rotulo(g)} • {membros(g.members_count)}</span>
+      {g.books && <span class="context g-clip">Lendo: {g.books.title}</span>}
+      {g.ends_at && <span class="muted g-clip">{g.ends_at < hoje() ? 'Encerrada em' : 'Termina em'} {dataBR(g.ends_at)}</span>}
+    </span>
+    {g.books && <Cover book={g.books} width={38} />}
+  </button>
+);
+
+const List = ({ list, map = (x) => x, title, children }) => {
+  if (!list.items) return <Loading error={list.error} />;
+  if (!list.items.length) return <Empty title={title}>{children}</Empty>;
+  return <>{list.items.map(map).filter(Boolean).map((g) => <GroupCard key={g.id} g={g} />)}<More list={list} /></>;
+};
+
+function Mine() {
+  const list = usePaged(async (last) => {
+    let s = sb.from('group_members').select(`group_id, joined_at, groups(${FIELDS})`).eq('user_id', me.id)
+      .order('joined_at', { ascending: false }).order('group_id', { ascending: false }).limit(PAGE);
+    if (last) s = s.or(`joined_at.lt."${last.joined_at}",and(joined_at.eq."${last.joined_at}",group_id.lt.${last.group_id})`);
+    return q(s);
+  });
+  return <List list={list} map={(r) => r.groups} title="Você ainda não está em um grupo">Descubra um grupo aberto, crie o seu ou entre com um código.</List>;
+}
+
+/** Grupos abertos (ou maratonas em andamento), do maior para o menor. */
+function Discover({ kind }) {
+  const [text, setText] = useState('');
+  const [term, setTerm] = useState('');
+  useEffect(() => { const t = setTimeout(() => setTerm(text.trim()), 350); return () => clearTimeout(t); }, [text]);
+  const list = usePaged(async (last) => {
+    let s = sb.from('groups').select(FIELDS).eq('kind', kind).eq('is_closed', false)
+      .order('members_count', { ascending: false }).order('id', { ascending: false }).limit(PAGE);
+    if (kind === 'marathon') s = s.gte('ends_at', hoje());
+    if (term) s = s.ilike('name', `%${term.replace(/[\\%_]/g, '\\$&')}%`);
+    if (last) s = s.or(`members_count.lt.${last.members_count},and(members_count.eq.${last.members_count},id.lt.${last.id})`);
+    return q(s);
+  }, [kind, term]);
+  return (
+    <>
+      <input type="search" placeholder="Buscar por nome" aria-label="Buscar por nome" value={text} onInput={(e) => setText(e.target.value)} />
+      <List list={list} title={term ? 'Nada encontrado' : kind === 'marathon' ? 'Nenhuma maratona aberta agora' : 'Nenhum grupo aberto ainda'}>
+        {term ? 'Tente outro nome.' : 'Que tal criar a primeira?'}
+      </List>
+    </>
+  );
+}
+
+export function GroupsHome() {
+  const [tab, setTab] = useState(lastTab);
+  const change = (t) => { lastTab = t; setTab(t); };
+  return (
+    <>
+      <Header title="Grupos" noBack right={<button class="btn small ghost" onClick={() => go('/join')}>Tenho um código</button>} />
+      <Tabs items={[['mine', 'Meus grupos'], ['find', 'Descobrir'], ['marathon', 'Maratonas']]} value={tab} onChange={change} />
+      <div class="page">
+        <button class="btn" onClick={() => go('/group-new?kind=' + (tab === 'marathon' ? 'marathon' : 'club'))}>
+          <Icon name="plus" size={18} />{tab === 'marathon' ? 'Criar maratona' : 'Criar clube'}
+        </button>
+        {tab === 'mine' ? <Mine /> : <Discover key={tab} kind={tab === 'find' ? 'club' : 'marathon'} />}
+      </div>
+    </>
+  );
+}
+
+export function Join({ code = '' }) {
+  const [value, setValue] = useState(code.toUpperCase());
+  const [busy, act] = useBusy();
+  const submit = (e) => {
+    e.preventDefault();
+    act(async () => {
+      const id = await q(sb.rpc('join_group', { invite: value.trim() }));
+      replace('/group/' + id);
+    });
+  };
+  return (
+    <>
+      <Header title="Tenho um código" />
+      <form class="page" onSubmit={submit}>
+        <label class="field">Código do convite
+          <input class="g-code" value={value} required maxLength={20} autocapitalize="characters" autocomplete="off" spellcheck={false}
+            onInput={(e) => setValue(e.target.value.toUpperCase().replace(/\s/g, ''))} />
+        </label>
+        <p class="muted">O convite vale por 7 dias. Peça um novo se este não funcionar.</p>
+        <button class="btn" disabled={busy || !value}>Entrar no grupo</button>
+      </form>
+    </>
+  );
+}

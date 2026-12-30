@@ -1,0 +1,192 @@
+import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
+import { sb, me, q } from '../../lib/sb.js';
+import { go } from '../../lib/router.js';
+import { Header, Icon, Avatar, Sheet, Loading, Empty, useAsync, confirmar, toast, run } from '../../ui/index.jsx';
+import { useBusy, ehModeracao } from './util.jsx';
+
+const SIZE = 30;
+const FIELDS = 'id,user_id,content,created_at,profiles!messages_user_id_fkey(id,username,display_name,avatar_url)';
+const order = (a, b) => new Date(a.created_at) - new Date(b.created_at) || a.id - b.id;
+const merge = (a, b) => [...new Map([...a, ...b].map((m) => [m.id, m])).values()].sort(order);
+const page = (channelId, before) => {
+  let s = sb.from('messages').select(FIELDS).eq('channel_id', channelId)
+    .order('created_at', { ascending: false }).order('id', { ascending: false }).limit(SIZE);
+  if (before) s = s.or(`created_at.lt."${before.created_at}",and(created_at.eq."${before.created_at}",id.lt.${before.id})`);
+  return q(s);
+};
+
+export function ChannelPage({ id }) {
+  const cid = Number(id);
+  const [data, reload, error] = useAsync(async () => {
+    const room = await q(sb.from('channels').select('id,name,group_id,groups(name)').eq('id', cid).maybeSingle());
+    const member = room && await q(sb.from('group_members').select('role,is_muted').eq('group_id', room.group_id).eq('user_id', me.id).maybeSingle());
+    return { room, member };
+  }, [cid]);
+  if (!data) return <><Header title="Sala" /><Loading error={error} /></>;
+  if (!data.room) return <><Header title="Sala" /><Empty title="Sala indisponível" /></>;
+  if (!data.member) return (
+    <>
+      <Header title={'#' + data.room.name} />
+      <Empty title="Só para membros">Entre no grupo para ler e enviar mensagens.</Empty>
+      <div class="page"><button class="btn" onClick={() => go('/group/' + data.room.group_id)}>Ver o grupo</button></div>
+    </>
+  );
+  return <Chat room={data.room} member={data.member} reload={reload} />;
+}
+
+function Chat({ room, member, reload }) {
+  const [list, setList] = useState(); // em ordem cronológica
+  const [more, setMore] = useState(false);
+  const [error, setError] = useState('');
+  const [text, setText] = useState('');
+  const [selected, setSelected] = useState(null);
+  const [reporting, setReporting] = useState(null);
+  const [busy, act] = useBusy();
+  const [loadingOld, actOld] = useBusy();
+  const current = useRef([]);
+  const scroll = useRef(null); // 'bottom' ou a distância até o fim, aplicada após desenhar
+
+  const nearBottom = () => innerHeight + scrollY >= document.documentElement.scrollHeight - 120;
+  const update = (fn) => setList((old) => (current.current = fn(old || [])));
+
+  useLayoutEffect(() => {
+    const target = scroll.current;
+    if (target === null) return;
+    scroll.current = null;
+    const h = document.documentElement.scrollHeight;
+    scrollTo(0, target === 'bottom' ? h : h - target);
+  }, [list]);
+
+  useEffect(() => {
+    let alive = true;
+    // Roda ao abrir e a cada (re)conexão, para não perder mensagens.
+    const sync = () => page(room.id).then((rows) => {
+      if (!alive) return;
+      const overlaps = rows.some((r) => current.current.some((m) => m.id === r.id));
+      if (!current.current.length || nearBottom()) scroll.current = 'bottom';
+      if (!overlaps) setMore(rows.length === SIZE);
+      update((old) => merge(overlaps ? old : [], rows));
+      setError('');
+    }, (e) => alive && setError(e.message));
+    sync();
+    const live = sb.channel(`messages:${room.id}:${Date.now()}`)
+      .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'messages', filter: 'channel_id=eq.' + room.id }, ({ new: row }) => run(async () => {
+        // O evento não traz o autor; a consulta também respeita bloqueios.
+        const full = await q(sb.from('messages').select(FIELDS).eq('id', row.id).maybeSingle());
+        if (!alive || !full) return;
+        if (nearBottom()) scroll.current = 'bottom';
+        update((old) => merge(old, [full]));
+      }))
+      // Exclusões não aceitam filtro no realtime; chega só o id.
+      .on('postgres_changes', { event: 'DELETE', schema: 'public', table: 'messages' }, ({ old: row }) => alive && update((old) => old.filter((m) => m.id !== row.id)))
+      .subscribe((status) => status === 'SUBSCRIBED' && sync());
+    return () => { alive = false; sb.removeChannel(live); };
+  }, [room.id]);
+
+  const older = () => actOld(async () => {
+    const rows = await page(room.id, current.current[0]);
+    scroll.current = document.documentElement.scrollHeight - scrollY;
+    setMore(rows.length === SIZE);
+    update((old) => merge(rows, old));
+  });
+
+  const send = (e) => {
+    e.preventDefault();
+    const content = text.trim();
+    if (!content) return;
+    act(async () => {
+      let row;
+      try { row = await q(sb.from('messages').insert({ channel_id: room.id, content }).select(FIELDS).single()); }
+      catch (err) {
+        if (!/row-level security/i.test(err.message)) throw err;
+        await reload(); // foi silenciado ou removido com a sala aberta
+        throw new Error('Você não pode enviar mensagens nesta sala.');
+      }
+      setText('');
+      scroll.current = 'bottom';
+      update((old) => merge(old, [row]));
+    });
+  };
+
+  const remove = async (m) => {
+    setSelected(null);
+    if (!(await confirmar('Apagar esta mensagem?', 'Apagar'))) return;
+    run(async () => {
+      await q(sb.from('messages').delete().eq('id', m.id).select('id').single());
+      update((old) => old.filter((x) => x.id !== m.id));
+    });
+  };
+
+  return (
+    <div class="g-channel">
+      <Header title={'#' + room.name} right={<button class="g-members g-clip g-group-name" onClick={() => go('/group/' + room.group_id)}>{room.groups?.name}</button>} />
+      <div class="page g-chat">
+        {!list ? <Loading error={error} /> : (
+          <>
+            {error && <p class="muted center">{error}</p>}
+            {more && <button class="btn small ghost" disabled={loadingOld} onClick={older}>{loadingOld ? 'Carregando…' : 'Mensagens anteriores'}</button>}
+            {!list.length && <Empty title="Nenhuma mensagem ainda">Comece a conversa.</Empty>}
+            {list.map((m) => {
+              const mine = m.user_id === me.id;
+              return (
+                <div key={m.id} class={'g-msg' + (mine ? ' mine' : '')}>
+                  {!mine && <Avatar user={m.profiles} size={30} />}
+                  <div class="g-bubble">
+                    <div class="row">
+                      <b class="context grow g-clip">{mine ? 'Você' : m.profiles?.display_name}</b>
+                      <button class="g-dots" aria-label="Opções da mensagem" onClick={() => setSelected(m)}><Icon name="more" size={18} /></button>
+                    </div>
+                    <p class="g-text">{m.content}</p>
+                    <time class="muted">{new Date(m.created_at).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })}</time>
+                  </div>
+                </div>
+              );
+            })}
+          </>
+        )}
+      </div>
+
+      <div class="g-bar">
+        {member.is_muted ? <p class="g-warn"><Icon name="warn" size={18} /> Você está silenciado neste grupo e não pode enviar mensagens.</p> : (
+          <form class="row" onSubmit={send}>
+            <input class="grow" value={text} onInput={(e) => setText(e.target.value)} maxLength={600} placeholder="Escreva uma mensagem" aria-label="Mensagem" enterkeyhint="send" />
+            <button class="btn" disabled={busy || !text.trim()} aria-label="Enviar"><Icon name="send" size={20} /></button>
+          </form>
+        )}
+      </div>
+
+      {selected && (
+        <Sheet title="Mensagem" onClose={() => setSelected(null)}>
+          {(selected.user_id === me.id || ehModeracao(member)) && <button class="btn danger" onClick={() => remove(selected)}>Apagar mensagem</button>}
+          {selected.user_id !== me.id && <button class="btn ghost" onClick={() => { setReporting(selected); setSelected(null); }}>Denunciar mensagem</button>}
+        </Sheet>
+      )}
+      {reporting && <Report message={reporting} onClose={() => setReporting(null)} />}
+    </div>
+  );
+}
+
+function Report({ message, onClose }) {
+  const [reason, setReason] = useState('');
+  const [busy, act] = useBusy();
+  const submit = (e) => {
+    e.preventDefault();
+    if (!reason.trim()) return;
+    act(async () => {
+      try { await q(sb.from('reports').insert({ message_id: message.id, reason: reason.trim() })); toast('Denúncia enviada'); }
+      catch (err) {
+        if (!/duplicate/i.test(err.message)) throw err;
+        toast('Você já denunciou essa mensagem.');
+      }
+      onClose();
+    });
+  };
+  return (
+    <Sheet title="Denunciar mensagem" onClose={onClose}>
+      <form class="g-form" onSubmit={submit}>
+        <label class="field">Motivo<textarea value={reason} onInput={(e) => setReason(e.target.value)} required maxLength={300} /></label>
+        <button class="btn" disabled={busy || !reason.trim()}>Enviar denúncia</button>
+      </form>
+    </Sheet>
+  );
+}

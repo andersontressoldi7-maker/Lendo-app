@@ -1,0 +1,22 @@
+import { Loading, Empty } from '../../ui/index.jsx';
+import { useCursor, fetchPosts, listOps } from './data.js';
+import { PostCard } from './PostCard.jsx';
+
+/** Rodapé comum: carregando, erro, vazio e "Carregar mais". */
+export function More({ list, empty, hint }) {
+  if (list.busy) return <Loading />;
+  if (list.error) return <div class="center"><p class="muted">{list.error}</p><button class="btn ghost small" onClick={list.loadMore}>Tentar de novo</button></div>;
+  if (!list.items.length && !list.more && empty) return <Empty title={empty}>{hint}</Empty>;
+  return list.more ? <div class="center"><button class="btn ghost" onClick={list.loadMore}>Carregar mais</button></div> : null;
+}
+
+export function Posts({ filter, empty = 'Nenhuma publicação ainda', hint }) {
+  const list = useCursor((c) => fetchPosts(filter, c), [filter.groupId, filter.userId, filter.bookId, filter.following]);
+  const ops = listOps(list.update);
+  return (
+    <div>
+      {list.items.map((p) => <PostCard key={p.id} item={p} ops={ops} />)}
+      <More list={list} empty={empty} hint={hint} />
+    </div>
+  );
+}

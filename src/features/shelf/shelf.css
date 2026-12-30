@@ -1,0 +1,31 @@
+.st-stack{display:flex;flex-direction:column;gap:10px}
+.st-block{display:block}
+.st-big{font-size:18px;margin:2px 0}
+.st-big b{font-weight:700}
+.st-hit{display:flex;padding:0;text-align:left}
+.st-title{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;line-height:1.3}
+.st-lift{box-shadow:0 3px 10px color-mix(in srgb,var(--ink) 8%,transparent)}
+.st-goal{text-align:left;width:100%}
+.st-ring{width:92px;height:92px;flex:none}
+.st-ring circle{fill:none;stroke:var(--line);stroke-width:8}
+.st-ring .fill{stroke:var(--sage);stroke-linecap:round;transform:rotate(-90deg);transform-origin:50% 50%;transition:stroke-dashoffset 1s ease-out}
+.st-ring text{text-anchor:middle;font-size:23px;font-weight:700;fill:var(--sage)}
+.st-chip{display:inline-flex;align-items:center;gap:6px;min-height:40px}
+.st-chip.on{background:var(--sage);border-color:var(--sage)}
+.st-now{align-items:flex-start;gap:14px}
+.st-now .st-stack{gap:7px}
+.st-now-head{align-items:flex-start;gap:4px;overflow-wrap:anywhere}
+.st-dots{margin:-8px -10px 0 0;transform:rotate(90deg);color:var(--muted)}
+.st-update{display:flex;flex-wrap:wrap;align-items:center;gap:6px}
+.st-update .btn{background:var(--card);color:var(--ink);padding:0 9px;gap:4px}
+.st-range{flex:1;min-width:48px;width:0;padding:0;border:0;background:transparent;accent-color:var(--sage);min-height:30px}
+.st-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.st-tile{display:flex;flex-direction:column;gap:4px;text-align:left;overflow-wrap:anywhere;padding:12px}
+.st-art{display:flex;justify-content:center;padding-bottom:6px}
+.st-head{align-items:flex-start;overflow-wrap:anywhere}
+.st-status{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.st-stars button{font-size:30px;line-height:1;padding:4px;color:var(--line)}
+.st-stars button.on{color:var(--terra)}
+.st-video{width:100%;aspect-ratio:3/4;object-fit:cover;border-radius:16px;background:var(--ink)}
+.st-card{width:100%;max-width:320px;height:auto;margin:0 auto;border-radius:16px;border:1px solid var(--line)}
+@media (prefers-reduced-motion:reduce){.st-ring .fill{transition:none}}

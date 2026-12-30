@@ -368,3 +368,55 @@ create policy media_select on storage.objects for select to authenticated using 
 create policy media_delete on storage.objects for delete to authenticated using (bucket_id='media' and (storage.foldername(name))[1]=auth.uid()::text);
 alter publication supabase_realtime add table public.messages, public.notifications;
 ;
+
+-- 2ª migração: group_sanctions_and_invite_reuse (removido não volta, silêncio persiste, dono protegido, convite reaproveitado)
+
+create table public.group_sanctions (
+  group_id bigint not null references public.groups(id) on delete cascade,
+  user_id uuid not null references public.profiles(id) on delete cascade,
+  muted boolean not null default false, banned boolean not null default false,
+  primary key (group_id, user_id));
+alter table public.group_sanctions enable row level security;
+revoke all on public.group_sanctions from anon, authenticated;
+
+create function app.member_guard() returns trigger language plpgsql security definer set search_path='' as $$
+declare s public.group_sanctions; owner uuid; r public.group_members;
+begin
+  if tg_op = 'DELETE' then r := old; else r := new; end if;
+  if tg_op = 'INSERT' then
+    select * into s from public.group_sanctions where group_id=r.group_id and user_id=r.user_id;
+    if s.banned then raise exception 'Você foi removido deste grupo'; end if;
+    if s.muted then new.is_muted := true; end if;
+    return new;
+  end if;
+  if pg_trigger_depth() > 1 then return r; end if;
+  select owner_id into owner from public.groups where id=r.group_id;
+  if tg_op = 'UPDATE' then
+    if r.user_id = owner and (new.role <> 'admin' or new.is_muted) then raise exception 'O dono do grupo não pode ser alterado'; end if;
+    insert into public.group_sanctions(group_id,user_id,muted) values (r.group_id,r.user_id,new.is_muted)
+      on conflict (group_id,user_id) do update set muted=excluded.muted;
+    return new;
+  end if;
+  if r.user_id = owner then raise exception 'O dono não pode sair; apague o grupo'; end if;
+  if auth.uid() is distinct from r.user_id then
+    insert into public.group_sanctions(group_id,user_id,banned) values (r.group_id,r.user_id,true)
+      on conflict (group_id,user_id) do update set banned=true;
+  end if;
+  return old;
+end $$;
+create trigger member_guard before insert or update or delete on public.group_members for each row execute function app.member_guard();
+
+create or replace function public.create_invite(gid bigint) returns text language plpgsql security definer set search_path='' as $$
+declare c text; my_role text;
+begin
+  my_role := app.role_in(gid);
+  if my_role is null then raise exception 'Só membros podem convidar'; end if;
+  if my_role='member' and exists(select 1 from public.groups where id=gid and is_closed) then raise exception 'Só a moderação convida em grupo fechado'; end if;
+  select code into c from public.group_invites where group_id=gid and expires_at > now() + interval '1 day';
+  if c is not null then return c; end if;
+  c := upper(substr(replace(gen_random_uuid()::text,'-',''),1,12));
+  insert into public.group_invites(group_id,code,expires_at) values (gid,c,now()+interval '7 days')
+  on conflict (group_id) do update set code=excluded.code, expires_at=excluded.expires_at;
+  return c;
+end $$;
+;
