@@ -2,6 +2,7 @@
 // Sem <form>: o BookPicker pode ser aberto dentro do formulário de outra tela.
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { searchBooks, ensureBook } from '../../lib/books.js';
+import { friendly } from '../../lib/sb.js';
 import { Sheet, Empty, Loading, toast, run } from '../../ui/index.jsx';
 import { BookRow, Label } from './parts.jsx';
 
@@ -24,7 +25,7 @@ export function BookSearch({ initial = '', onPick }) {
       const r = await searchBooks(t);
       if (n === seq.current) setResults(r);
     } catch (e) {
-      if (n === seq.current) { setResults(null); setError(e.message === 'Failed to fetch' ? 'Sem conexão para buscar livros.' : e.message); }
+      if (n === seq.current) { setResults(null); setError(friendly(e.message)); }
     }
     if (n === seq.current) setBusy(false);
   }
@@ -46,7 +47,7 @@ export function BookSearch({ initial = '', onPick }) {
         <button type="button" class="btn" disabled={busy} onClick={() => search()}>Buscar</button>
       </div>
       {busy && <Loading />}
-      {error && <p class="muted center">{error}</p>}
+      {error && !busy && <Loading error={error} onRetry={() => search()} />}
       {!busy && results?.length === 0 && <Empty title="Nenhum livro encontrado">Tente outro termo ou cadastre o livro.</Empty>}
       {!busy && results?.map((b) => <BookRow key={b.external_id} book={b} onClick={() => pick(b)} />)}
       <button type="button" class="btn ghost" onClick={() => setManual(true)}>Cadastrar manualmente</button>

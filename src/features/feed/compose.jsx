@@ -1,9 +1,11 @@
 import { useEffect, useState } from 'preact/hooks';
 import { sb, q, me, uploadImage } from '../../lib/sb.js';
 import { back } from '../../lib/router.js';
-import { Header, Icon, Cover, Loading, Sheet, toast, run, useAsync } from '../../ui/index.jsx';
+import { Header, Icon, Cover, Loading, Empty, Sheet, toast, run, useAsync } from '../../ui/index.jsx';
 import { BookPicker } from '../shelf/index.jsx';
-import { removeMedia, friendly } from './data.js';
+import { removeMedia, friendly, forget } from './data.js';
+import { draftKey, readDraft, saveDraft } from './draft.js';
+import { syncPage } from '../shelf/data.js';
 
 const TYPES = ['reaction', 'quote', 'review', 'milestone', 'poll'];
 const HINT = { reaction: 'O que está achando da leitura agora, NOME?', quote: 'Copie o trecho que marcou você', review: 'Escreva sua resenha', milestone: 'Qual marco você alcançou?', poll: 'Faça sua pergunta' };
@@ -13,21 +15,33 @@ const PollIcon = () => (
 
 export function Compose({ group: groupParam, book: bookParam, type: typeParam }) {
   const groupId = Number(groupParam) || null;
-  const [type, setType] = useState(TYPES.includes(typeParam) ? typeParam : 'reaction');
-  const [text, setText] = useState('');
-  const [book, setBook] = useState(null);
-  const [pageNo, setPage] = useState('');
-  const [spoiler, setSpoiler] = useState(false);
-  const [file, setFile] = useState(null);
+  const key = draftKey(groupId);
+  const [draft] = useState(() => readDraft(key));
+  // Um livro vindo na rota vale mais que o do rascunho.
+  const draftBook = draft && (!bookParam || String(draft.book?.id) === String(bookParam));
+  const startType = TYPES.includes(typeParam) ? typeParam : draft?.type || 'reaction';
+  const startDest = groupId ? 'g:' + groupId : 'feed';
+  const [type, setType] = useState(startType);
+  const [text, setText] = useState(draft?.text || '');
+  const [book, setBook] = useState(draftBook ? draft.book : null);
+  const [pageNo, setPage] = useState(draftBook ? draft.pageNo : '');
+  const [spoiler, setSpoiler] = useState(!!draft?.spoiler);
+  const [file, setFile] = useState(draft?.file || null);
   const [preview, setPreview] = useState('');
-  const [dest, setDest] = useState('group');
-  const [options, setOptions] = useState([{ label: '' }, { label: '' }]);
+  const [dest, setDest] = useState(draft?.dest || startDest);
+  const [options, setOptions] = useState(draft?.options || [{ label: '' }, { label: '' }]);
   const [picker, setPicker] = useState(null); // 'post' ou índice da opção
   const [editing, setEditing] = useState(false);
   const [busy, setBusy] = useState(false);
-  const [group, , groupError] = useAsync(async () => groupId ? q(sb.from('groups').select('id,name,is_closed,allow_cross_post').eq('id', groupId).single()) : null, [groupId]);
+  const [groups, reloadGroups, groupsError] = useAsync(async () => (await q(sb.from('group_members')
+    .select('group:groups(id,name,is_closed,allow_cross_post)').eq('user_id', me.id).eq('is_muted', false)))
+    .map((m) => m.group).filter(Boolean).sort((a, b) => a.name.localeCompare(b.name)), []);
+  const dirty = !!(text || file || spoiler || options.some((o) => o.label));
 
+  useEffect(() => { saveDraft(key, dirty ? { type, text, book, pageNo, spoiler, file, dest, options } : null); },
+    [type, text, book, pageNo, spoiler, file, dest, options]);
   useEffect(() => {
+    if (draftBook) return;
     run(async () => {
       let found = null;
       if (bookParam) found = await q(sb.from('books').select('*').eq('id', bookParam).maybeSingle());
@@ -50,8 +64,25 @@ export function Compose({ group: groupParam, book: bookParam, type: typeParam })
   const toggle = (t) => setType(type === t ? 'reaction' : t);
   const chooseFile = (e) => { setFile(e.target.files[0] || null); e.target.value = ''; };
 
-  if (groupId && !group) return <><Header title="Novo Check-in" /><Loading error={groupError} /></>;
-  const canCross = group && !group.is_closed && group.allow_cross_post;
+  const routeGroup = groups?.find((g) => g.id === groupId);
+  if (groupId && !routeGroup) {
+    return <><Header title="Novo Check-in" />{groups
+      ? <Empty title="Você não pode publicar neste grupo">Entre no grupo ou peça à moderação para liberar.</Empty>
+      : <Loading error={groupsError} onRetry={reloadGroups} />}</>;
+  }
+  // Aberto a partir de um grupo fechado: o texto só pode ficar nele.
+  const locked = !!routeGroup?.is_closed;
+  const places = locked ? [] : [['feed', 'Feed Global']];
+  for (const g of locked ? [routeGroup] : groups || []) {
+    places.push(['g:' + g.id, 'Grupo ' + g.name]);
+    if (!g.is_closed && g.allow_cross_post) places.push(['b:' + g.id, `Feed Global & Grupo ${g.name}`]);
+  }
+  const target = places.some(([v]) => v === dest) ? dest : places.some(([v]) => v === startDest) ? startDest : places[0][0];
+  const [kind, targetId] = target.split(':');
+  const toGroup = kind === 'feed' ? null : Number(targetId);
+  const clear = () => {
+    setText(''); setSpoiler(false); setFile(null); setDest(startDest); setOptions([{ label: '' }, { label: '' }]);
+  };
   const filled = options.filter((o) => o.label.trim());
   const ready = !busy && (text.trim() || (file && type !== 'poll')) && (type !== 'poll' || filled.length >= 2);
   const pageInput = book && (
@@ -59,6 +90,8 @@ export function Compose({ group: groupParam, book: bookParam, type: typeParam })
   );
 
   async function publish() {
+    // Grupos ainda carregando: não publica no lugar errado.
+    if (dest !== 'feed' && !groups) return toast(groupsError || 'Carregando seus grupos…');
     if (spoiler && book && pageNo === '') return toast('Informe até qual página vai o spoiler.');
     if (book && pageNo !== '' && (!Number.isInteger(+pageNo) || +pageNo < 0 || (book.total_pages && +pageNo > book.total_pages))) return toast('Página inválida.');
     setBusy(true);
@@ -67,14 +100,17 @@ export function Compose({ group: groupParam, book: bookParam, type: typeParam })
     await run(async () => {
       try {
         if (file) media = await uploadImage(file);
-        const toGroup = groupId && dest !== 'feed';
         post = await q(sb.from('posts').insert({
           type, content: text.trim(), media_url: media, book_id: book?.id || null,
           page_number: book && pageNo !== '' ? +pageNo : null, has_spoiler: spoiler,
-          group_id: toGroup ? groupId : null, share_globally: !!toGroup && dest === 'both' && canCross,
+          group_id: toGroup, share_globally: kind === 'b',
         }).select('id').single());
         if (type === 'poll') await q(sb.from('poll_options').insert(filled.map((o) => ({ post_id: post.id, label: o.label.trim(), book_id: o.book_id || null }))));
+        saveDraft(key, null);
+        forget();
         toast('Publicado');
+        // O check-in avança minha página na estante; se falhar, a publicação continua.
+        if (book && pageNo !== '') await syncPage(book.id, +pageNo).catch(() => toast('Publicado, mas sua página não foi atualizada.'));
         // No feed, abre a publicação (a aba Seguindo não mostra os próprios posts); no grupo, volta para ele.
         if (groupId) back(); else location.replace('#/post/' + post.id);
       } catch (e) {
@@ -91,7 +127,10 @@ export function Compose({ group: groupParam, book: bookParam, type: typeParam })
       <Header title="Novo Check-in" right={<button class="btn small" disabled={!ready} onClick={publish}>{busy ? 'Enviando…' : 'Postar'}</button>} />
       <textarea class="fd-write" autofocus placeholder={HINT[type].replace('NOME', me.display_name.split(' ')[0])} maxLength={400} value={text} onInput={(e) => setText(e.target.value)} aria-label="Texto" />
       <div class="page">
-        <p class="muted fd-right">{text.length}/400</p>
+        <div class="row">
+          <span class="grow">{dirty && <button class="fd-link" onClick={clear}>Limpar rascunho</button>}</span>
+          <span class="muted">{text.length}/400</span>
+        </div>
 
         {type === 'poll' && (
           <div class="card fd-form">
@@ -100,7 +139,7 @@ export function Compose({ group: groupParam, book: bookParam, type: typeParam })
               <div class="row" key={i}>
                 {o.book && <Cover book={o.book} width={28} />}
                 <input placeholder={'Opção ' + (i + 1)} maxLength={80} value={o.label} onInput={(e) => setOption(i, { ...o, label: e.target.value })} />
-                {groupId && <button class="icon" onClick={() => setPicker(i)} aria-label="Escolher livro"><Icon name="book" /></button>}
+                {toGroup && <button class="icon" onClick={() => setPicker(i)} aria-label="Escolher livro"><Icon name="book" /></button>}
                 {options.length > 2 && <button class="icon" onClick={() => setOptions(options.filter((_, j) => j !== i))} aria-label="Remover opção"><Icon name="close" /></button>}
               </div>
             ))}
@@ -137,18 +176,15 @@ export function Compose({ group: groupParam, book: bookParam, type: typeParam })
 
         <label class="card row fd-item">
           <span>Postar em:</span>
-          <select class="fd-select grow" value={dest} disabled={!group} onChange={(e) => setDest(e.target.value)}>
-            {!group ? <option value="group">Feed Global</option> : <>
-              <option value="group">Grupo {group.name}</option>
-              {canCross && <option value="both">Feed Global & Grupo {group.name}</option>}
-              {!group.is_closed && <option value="feed">Feed Global</option>}
-            </>}
+          <select class="fd-select grow" value={target} onChange={(e) => setDest(e.target.value)}>
+            {places.map(([v, label]) => <option key={v} value={v}>{label}</option>)}
           </select>
         </label>
+        {groupsError && !groups && <Loading error={groupsError} onRetry={reloadGroups} />}
       </div>
 
       <div class="fd-toolbar">
-        <label class="icon" aria-label="Foto"><Icon name="camera" /><input type="file" accept="image/*" hidden onChange={chooseFile} /></label>
+        <label class="icon" aria-label="Tirar foto"><Icon name="camera" /><input type="file" accept="image/*" capture="environment" hidden onChange={chooseFile} /></label>
         <button class={'icon fd-quote' + (type === 'quote' ? ' on' : '')} onClick={() => toggle('quote')} aria-label="Citação" aria-pressed={type === 'quote'}>99</button>
         <button class={'icon' + (type === 'poll' ? ' on' : '')} onClick={() => toggle('poll')} aria-label="Enquete" aria-pressed={type === 'poll'}><PollIcon /></button>
         <button class={'chip' + (spoiler ? ' on' : '')} onClick={() => setSpoiler(!spoiler)} aria-pressed={spoiler}>Spoiler</button>

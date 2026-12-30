@@ -1,11 +1,11 @@
 import { useState } from 'preact/hooks';
-import { sb } from './lib/sb.js';
+import { sb, friendly } from './lib/sb.js';
 import { logo, toast } from './ui/index.jsx';
 
 const msg = (m) => /invalid login/i.test(m) ? 'E-mail ou senha incorretos.'
   : /not confirmed/i.test(m) ? 'Falta confirmar o e-mail. Toque no link que enviamos.'
   : /already registered/i.test(m) ? 'Esse e-mail já tem conta.'
-  : /rate limit/i.test(m) ? 'Muitas tentativas. Espere alguns minutos.' : m;
+  : /rate limit/i.test(m) ? 'Muitas tentativas. Espere alguns minutos.' : friendly(m);
 
 export function Auth() {
   const [mode, setMode] = useState('login');
@@ -14,6 +14,10 @@ export function Auth() {
   async function submit(e) {
     e.preventDefault(); setBusy(true); setInfo('');
     const f = Object.fromEntries(new FormData(e.target));
+    if (mode === 'signup') {
+      const { data: free } = await sb.rpc('username_free', { u: f.username.trim() });
+      if (free === false) { setBusy(false); return toast('Esse nome de usuário já existe. Escolha outro.'); }
+    }
     const { data, error } = mode === 'login'
       ? await sb.auth.signInWithPassword({ email: f.email.trim(), password: f.password })
       : await sb.auth.signUp({ email: f.email.trim(), password: f.password, options: { data: { username: f.username.trim().toLowerCase(), display_name: f.name.trim() } } });

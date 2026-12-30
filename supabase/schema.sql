@@ -430,3 +430,96 @@ begin
   return new;
 end $$;
 create trigger repost_guard before insert on public.posts for each row execute function app.repost_guard();
+
+-- 4ª migração: bug_hunt_fixes
+
+revoke update on public.group_members from authenticated;
+grant update (role, is_muted) on public.group_members to authenticated;
+revoke insert on public.group_members from authenticated;
+grant insert (group_id, user_id) on public.group_members to authenticated;
+revoke insert on public.messages from authenticated;
+grant insert (channel_id, content) on public.messages to authenticated;
+
+alter policy r on public.posts using (user_id=auth.uid() or ((app.role_in(group_id) in ('admin','moderator') or (not is_hidden and not app.blocked(user_id))) and (group_id is null or app.can_see_group(group_id))));
+alter policy r on public.messages using (user_id=auth.uid() or exists(select 1 from public.channels c where c.id=channel_id and app.role_in(c.group_id) is not null and (not app.blocked(messages.user_id) or app.role_in(c.group_id) in ('admin','moderator'))));
+
+create function app.message_guard() returns trigger language plpgsql security definer set search_path='' as $$
+begin
+  if (select count(*) from public.messages where user_id=new.user_id and created_at>now()-interval '1 minute')>=20
+    then raise exception 'Você está enviando rápido demais. Espere um minuto.'; end if;
+  new.created_at := now(); return new;
+end $$;
+create trigger message_guard before insert on public.messages for each row execute function app.message_guard();
+
+create or replace function app.post_guard() returns trigger language plpgsql security definer set search_path='' as $$
+declare p public.posts; g public.groups; per_minute int;
+begin
+  per_minute := 3;
+  if new.parent_post_id is not null then per_minute := 10; end if;
+  if (select count(*) from public.posts where user_id=new.user_id and created_at > now()-interval '1 minute' and (parent_post_id is null) = (new.parent_post_id is null)) >= per_minute
+    then raise exception 'Você está postando rápido demais. Espere um minuto.'; end if;
+  if (select count(*) from public.posts where user_id=new.user_id and created_at > now()-interval '1 hour') >= 60
+    then raise exception 'Limite de publicações por hora. Tente mais tarde.'; end if;
+  new.likes_count:=0; new.replies_count:=0; new.reposts_count:=0; new.is_hidden:=false; new.created_at:=now();
+  if new.parent_post_id is not null then
+    select * into p from public.posts where id=new.parent_post_id;
+    if not app.can_see_post(p.id) then raise exception 'Publicação indisponível'; end if;
+    new.group_id := p.group_id; new.share_globally := false; new.repost_of := null;
+  end if;
+  if new.repost_of is not null then
+    select * into p from public.posts where id=new.repost_of;
+    if not app.can_see_post(p.id) or exists(select 1 from public.groups where id=p.group_id and is_closed)
+      then raise exception 'Essa publicação não pode ser repostada'; end if;
+    new.group_id := null;
+  end if;
+  if new.group_id is not null then
+    select * into g from public.groups where id=new.group_id;
+    if g.is_closed or not g.allow_cross_post then new.share_globally := false; end if;
+  end if;
+  if new.repost_of is null and new.content = '' and new.media_url is null then raise exception 'Escreva algo ou adicione uma foto'; end if;
+  return new;
+end $$;
+
+create function app.option_guard() returns trigger language plpgsql security definer set search_path='' as $$
+begin
+  if not exists(select 1 from public.posts where id=new.post_id and type='poll' and created_at>now()-interval '1 minute')
+     or (select count(*) from public.poll_options where post_id=new.post_id)>=4
+    then raise exception 'Opção de enquete inválida'; end if;
+  return new;
+end $$;
+create trigger option_guard before insert on public.poll_options for each row execute function app.option_guard();
+
+alter table public.profiles add constraint avatar_from_storage check (avatar_url is null or avatar_url like 'https://asxqattaemdmponblgxn.supabase.co/storage/v1/object/public/media/'||id||'/%');
+alter table public.posts add constraint media_from_storage check (media_url is null or media_url like 'https://asxqattaemdmponblgxn.supabase.co/storage/v1/object/public/media/'||user_id||'/%');
+alter table public.groups add constraint cover_from_storage check (cover_url is null or cover_url like 'https://asxqattaemdmponblgxn.supabase.co/storage/v1/object/public/media/%');
+alter table public.books add constraint cover_known_source check (cover_url is null or cover_url ~ '^https://(books\.google\.com|books\.google\.com\.br|covers\.openlibrary\.org)/');
+
+create or replace function public.group_progress(gid bigint) returns int language sql stable security definer set search_path='' as $$
+  select coalesce(round(avg(case when ub.status='read' then 100 when b.total_pages is null then 0 else least(100, coalesce(ub.current_page,0)*100.0/b.total_pages) end)),0)::int
+  from public.group_members m join public.groups g on g.id=m.group_id
+  left join public.books b on b.id=g.current_book_id
+  left join public.user_books ub on ub.user_id=m.user_id and ub.book_id=g.current_book_id
+  where m.group_id=gid and app.can_see_group(gid)
+$$;
+alter table public.group_books alter column read_at set default (now() at time zone 'America/Sao_Paulo')::date;
+
+create or replace function app.group_created() returns trigger language plpgsql security definer set search_path='' as $$
+begin
+  insert into public.group_members(group_id,user_id,role) values (new.id,new.owner_id,'admin');
+  insert into public.channels(group_id,name) values (new.id,'Discussão geral'),(new.id,'Capítulos 1 a 5'),(new.id,'Teorias'),(new.id,'Memes do livro');
+  return new;
+end $$;
+
+create function app.privacy_guard() returns trigger language plpgsql security definer set search_path='' as $$
+begin
+  if (new.is_closed is distinct from old.is_closed or new.kind is distinct from old.kind) and app.role_in(old.id) is distinct from 'admin'
+    then raise exception 'Só a administração muda a privacidade do grupo'; end if;
+  return new;
+end $$;
+create trigger privacy_guard before update on public.groups for each row execute function app.privacy_guard();
+
+create function public.username_free(u text) returns boolean language sql stable security definer set search_path='' as
+$$ select not exists(select 1 from public.profiles where username=lower(u)) $$;
+revoke execute on function public.username_free(text) from public;
+grant execute on function public.username_free(text) to anon, authenticated;
+;

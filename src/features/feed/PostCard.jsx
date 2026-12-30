@@ -3,7 +3,7 @@ import { sb, q, me } from '../../lib/sb.js';
 import { go } from '../../lib/router.js';
 import { shareText } from '../../lib/share.js';
 import { Icon, Avatar, Cover, Sheet, confirmar, toast, run } from '../../ui/index.jsx';
-import { removeMedia, friendly } from './data.js';
+import { removeMedia, friendly, forget } from './data.js';
 
 export function ago(iso) {
   const s = (Date.now() - new Date(iso)) / 1000;
@@ -27,7 +27,7 @@ const spoilerText = (p) => {
 
 export async function block(user) {
   if (!(await confirmar(`Bloquear @${user.username}? Vocês deixam de se ver e de se seguir.`, 'Bloquear'))) return false;
-  return run(async () => { await q(sb.from('blocks').insert({ blocked_id: user.id })); toast('Usuário bloqueado'); return true; });
+  return run(async () => { await q(sb.from('blocks').insert({ blocked_id: user.id })); forget(); toast('Usuário bloqueado'); return true; });
 }
 
 function Menu({ post, ops, onDeleted, onClose }) {
@@ -181,14 +181,14 @@ export function PostCard({ item, ops, onDeleted, reply, full }) {
           <div class="fd-main">
             <div class="fd-head">
               <div class="grow">
-                <button class="fd-plain" onClick={() => go('/user/' + post.user_id)}>
-                  <b>{post.author?.display_name}</b> <span class="muted">@{post.author?.username} · {ago(post.created_at)}</span>
+                <button class="fd-plain fd-who" onClick={() => go('/user/' + post.user_id)}>
+                  <b>{post.author?.display_name}</b><span class="muted fd-handle">@{post.author?.username}</span><span class="muted fd-time">· {ago(post.created_at)}</span>
                 </button>
                 {hidden ? <p class="fd-context">{spoilerText(post)}</p> : context && <p class="fd-context">{context}</p>}
               </div>
               <button class="icon fd-more" onClick={() => setMenu(true)} aria-label="Mais opções"><Icon name="more" /></button>
             </div>
-            {post.is_hidden && <p class="muted">Oculta por denúncias. Só você está vendo.</p>}
+            {post.is_hidden && <p class="fd-flag">Oculto por denúncias</p>}
 
             <div class={'fd-body' + (hidden ? ' hidden' : '')}>
               <div class="fd-content" inert={hidden} aria-hidden={hidden}>

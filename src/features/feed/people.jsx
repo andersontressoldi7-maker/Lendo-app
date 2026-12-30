@@ -2,7 +2,7 @@ import { useEffect, useState } from 'preact/hooks';
 import { sb, q, me } from '../../lib/sb.js';
 import { go } from '../../lib/router.js';
 import { Header, Icon, Avatar, Cover, Tabs, Sheet, Loading, Empty, run, useAsync } from '../../ui/index.jsx';
-import { useCursor, page, PERSON } from './data.js';
+import { useCursor, useKept, forget, page, PERSON } from './data.js';
 import { block } from './PostCard.jsx';
 import { Posts, More } from './lists.jsx';
 
@@ -27,13 +27,13 @@ function Follows({ userId, kind, onClose }) {
 }
 
 function Shelf({ userId }) {
-  const [data, , error] = useAsync(() => Promise.all(['reading', 'read'].map(async (status) => {
+  const [data, reload, error] = useAsync(() => Promise.all(['reading', 'read'].map(async (status) => {
     const { data: rows, count, error: e } = await sb.from('user_books').select('current_page,book:books(*)', { count: 'exact' })
       .eq('user_id', userId).eq('status', status).order('updated_at', { ascending: false }).limit(30);
     if (e) throw new Error(e.message);
     return { rows, count };
   })), [userId]);
-  if (!data) return <Loading error={error} />;
+  if (!data) return <Loading error={error} onRetry={reload} />;
   return (
     <div class="page">
       {['Lendo agora', 'Lidos'].map((title, i) => (
@@ -73,11 +73,11 @@ export function Profile({ id }) {
 
   const header = <Header title={own ? 'Perfil' : data?.user ? '@' + data.user.username : 'Perfil'} noBack={!id}
     right={own && <button class="icon" onClick={() => go('/settings')} aria-label="Configurações"><Icon name="gear" /></button>} />;
-  if (!data) return <>{header}<Loading error={error} /></>;
+  if (!data) return <>{header}<Loading error={error} onRetry={reload} /></>;
   const { user } = data;
   if (!user) return <>{header}<Empty title="Perfil não encontrado" /></>;
 
-  const act = async (fn) => { setBusy(true); await run(fn); await reload(); setBusy(false); };
+  const act = async (fn) => { setBusy(true); await run(fn); forget(); await reload(); setBusy(false); };
   const toggle = () => act(() => q(data.follows
     ? sb.from('follows').delete().eq('follower_id', me.id).eq('following_id', uid)
     : sb.from('follows').insert({ following_id: uid })));
@@ -115,9 +115,9 @@ export function Profile({ id }) {
 const clean = (s) => s.replace(/["\\%*]/g, '').trim();
 
 export function Search() {
-  const [tab, setTab] = useState('people');
-  const [input, setInput] = useState('');
-  const [term, setTerm] = useState('');
+  const [tab, setTab] = useKept('search-tab', 'people');
+  const [input, setInput] = useKept('search-input', '');
+  const [term, setTerm] = useState(() => clean(input));
   useEffect(() => { const t = setTimeout(() => setTerm(clean(input)), 350); return () => clearTimeout(t); }, [input]);
   const people = tab === 'people';
   const list = useCursor(async (c) => {
@@ -126,11 +126,11 @@ export function Search() {
     if (!people) return q(page(sb.from('books').select('*').or(`title.ilike.${like},author.ilike.${like}`), c));
     const name = `"%${term.replace(/^@/, '')}%"`;
     return q(page(sb.from('profiles').select(PERSON + ',created_at').or(`username.ilike.${name},display_name.ilike.${name}`), c));
-  }, [term, tab]);
+  }, [term, tab], { keep: `search:${tab}:${term}` });
   return (
     <>
       <Header title="Buscar" />
-      <div class="page"><input type="search" autofocus placeholder="Pessoas ou livros" value={input} onInput={(e) => setInput(e.target.value)} aria-label="Buscar" /></div>
+      <div class="page"><input type="search" autofocus={!input} placeholder="Pessoas ou livros" value={input} onInput={(e) => setInput(e.target.value)} aria-label="Buscar" /></div>
       <Tabs items={[['people', 'Pessoas'], ['books', 'Livros']]} value={tab} onChange={setTab} />
       {!term ? <Empty title="O que você procura?">Digite um nome, usuário, título ou autor.</Empty> : (
         <div class="page">

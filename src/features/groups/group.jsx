@@ -1,4 +1,4 @@
-import { useState } from 'preact/hooks';
+import { useRef, useState } from 'preact/hooks';
 import { sb, me, q } from '../../lib/sb.js';
 import { go, back } from '../../lib/router.js';
 import { shareText } from '../../lib/share.js';
@@ -22,8 +22,9 @@ export function GroupPage({ id }) {
   const [tab, setTab] = useState(tabs.get(gid) || 'feed');
   const [sheet, setSheet] = useState(null); // 'manage' | 'members' | 'goal' | { code, until }
   const [busy, act] = useBusy();
+  const tabsTop = useRef(null);
 
-  if (!data) return <><Header title="Grupo" /><Loading error={error} /></>;
+  if (!data) return <><Header title="Grupo" /><Loading error={error} onRetry={reload} /></>;
   const { g, member, progress } = data;
   if (!g) return (
     <>
@@ -38,6 +39,8 @@ export function GroupPage({ id }) {
   const canPost = member && !member.is_muted;
   const canInvite = member && (mod || !g.is_closed);
   const change = (t) => { tabs.set(gid, t); setTab(t); };
+  // Os atalhos levam a tela até a aba, para o toque ter efeito visível.
+  const show = (t) => { change(t); requestAnimationFrame(() => tabsTop.current?.scrollIntoView({ behavior: 'smooth' })); };
 
   const join = () => act(async () => {
     try { await q(sb.from('group_members').insert({ group_id: gid, user_id: me.id })); }
@@ -106,17 +109,19 @@ export function GroupPage({ id }) {
 
         <div class="g-actions">
           <button disabled={busy} class={member ? 'on' : ''} onClick={member ? leave : join}><Icon name="users" />{member ? 'Membro' : 'Entrar'}</button>
-          <button onClick={() => change('feed')}><Icon name="book" />Mural</button>
-          <button onClick={() => change('chat')}><Icon name="comment" />Chats por Cap.</button>
+          <button onClick={() => show('feed')}><Icon name="book" />Mural</button>
+          <button onClick={() => show('chat')}><Icon name="comment" />Chats por Cap.</button>
           <button onClick={() => setSheet('goal')}><Icon name="trophy" />Metas do Grupo</button>
         </div>
         {canInvite && <button class="btn small ghost" disabled={busy} onClick={invite}><Icon name="share" size={16} />Convidar</button>}
         {member?.is_muted && <p class="card g-warn"><Icon name="warn" size={18} /> Você está silenciado neste grupo: pode ler, mas não publicar.</p>}
 
-        <div class="g-bleed"><Tabs items={[['feed', 'Feed do Grupo'], ['chat', 'Salas de Chat'], ['shelf', 'Estante']]} value={tab} onChange={change} /></div>
-        {tab === 'feed' && <div class="g-bleed"><PostList groupId={gid} /></div>}
-        {tab === 'chat' && <Rooms gid={gid} member={member} mod={mod} />}
-        {tab === 'shelf' && <GroupShelf g={g} canPost={canPost} />}
+        <div class="g-bleed" ref={tabsTop}><Tabs items={[['feed', 'Feed do Grupo'], ['chat', 'Salas de Chat'], ['shelf', 'Estante']]} value={tab} onChange={change} /></div>
+        <div class="g-content">
+          {tab === 'feed' && <div class="g-bleed"><PostList groupId={gid} /></div>}
+          {tab === 'chat' && <Rooms gid={gid} member={member} mod={mod} />}
+          {tab === 'shelf' && <GroupShelf g={g} canPost={canPost} />}
+        </div>
       </div>
 
       {canPost && <div class="g-bar"><button class="g-post" onClick={() => go('/compose?group=' + gid)}><Icon name="send" size={20} />Adicionar post no grupo</button></div>}
@@ -125,7 +130,7 @@ export function GroupPage({ id }) {
         <Sheet title="Gerenciar grupo" onClose={() => setSheet(null)}>
           <button class="btn ghost" onClick={() => go('/group-new?id=' + gid)}>Editar grupo, livro e meta</button>
           <button class="btn ghost" onClick={() => setSheet('members')}>Membros</button>
-          <button class="btn ghost" onClick={() => { setSheet(null); change('chat'); }}>Salas de chat</button>
+          <button class="btn ghost" onClick={() => { setSheet(null); show('chat'); }}>Salas de chat</button>
           {owner && <button class="btn danger" onClick={remove}>Apagar grupo</button>}
         </Sheet>
       )}
@@ -164,7 +169,7 @@ function Rooms({ gid, member, mod }) {
       await reload();
     });
   };
-  if (!rooms) return <Loading error={error} />;
+  if (!rooms) return <Loading error={error} onRetry={reload} />;
   return (
     <>
       {!member && <p class="muted">Entre no grupo para conversar nas salas.</p>}
@@ -194,7 +199,7 @@ function GroupShelf({ g, canPost }) {
   return (
     <>
       {canPost && <button class="btn ghost" onClick={() => go(`/compose?group=${g.id}&type=poll`)}><Icon name="plus" size={18} />Enquete do próximo livro</button>}
-      {!list.items ? <Loading error={list.error} /> : !list.items.length ? <Empty title="Nenhum livro lido ainda">Quando o grupo trocar o livro da vez, o anterior aparece aqui.</Empty> : (
+      {!list.items ? <Loading error={list.error} onRetry={list.reload} /> : !list.items.length ? <Empty title="Nenhum livro lido ainda">Quando o grupo trocar o livro da vez, o anterior aparece aqui.</Empty> : (
         <>
           {list.items.map((r) => (
             <button key={r.book_id} class="card row g-item" onClick={() => go('/book/' + r.book_id)}>

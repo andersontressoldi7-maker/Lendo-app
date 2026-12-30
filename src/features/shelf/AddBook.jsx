@@ -2,35 +2,38 @@ import { useEffect, useRef, useState } from 'preact/hooks';
 import { Header, Icon, toast } from '../../ui/index.jsx';
 import { BookSearch } from './search.jsx';
 
-const canScan = () => 'BarcodeDetector' in window && !!navigator.mediaDevices?.getUserMedia;
+const canScan = () => !!navigator.mediaDevices?.getUserMedia;
 
 function Scanner({ onCode, onClose }) {
   const video = useRef(null);
   useEffect(() => {
-    let stream, timer, over = false;
+    let stream, controls, over = false;
+    const stop = () => {
+      over = true;
+      controls?.stop();
+      stream?.getTracks().forEach((t) => t.stop());
+    };
     (async () => {
       try {
-        const detector = new window.BarcodeDetector({ formats: ['ean_13'] });
-        stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' } });
-        if (over) return stream.getTracks().forEach((t) => t.stop());
-        video.current.srcObject = stream;
-        await video.current.play();
-        const tick = async () => {
-          if (over) return;
-          const found = await detector.detect(video.current).catch(() => []);
-          const code = found.find((c) => /^97[89]\d{10}$/.test(c.rawValue));
-          if (over) return;
-          if (code) onCode(code.rawValue);
-          else timer = setTimeout(tick, 250);
-        };
-        tick();
-      } catch {
+        const { BrowserMultiFormatOneDReader } = await import('@zxing/browser');
         if (over) return;
-        toast('Não foi possível usar a câmera. Digite o ISBN.');
+        stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' } });
+        if (over) return stop(); // fechou enquanto a câmera abria
+        controls = await new BrowserMultiFormatOneDReader().decodeFromStream(stream, video.current, (result) => {
+          const code = result?.getText();
+          if (over || !/^97[89]\d{10}$/.test(code || '')) return;
+          stop();
+          onCode(code);
+        });
+        if (over) stop();
+      } catch (e) {
+        if (over) return;
+        stop();
+        toast(e?.name === 'NotAllowedError' ? 'Permita o uso da câmera ou digite o ISBN.' : 'Não foi possível usar a câmera. Digite o ISBN.');
         onClose();
       }
     })();
-    return () => { over = true; clearTimeout(timer); stream?.getTracks().forEach((t) => t.stop()); };
+    return stop;
   }, []);
   return (
     <div class="st-stack">

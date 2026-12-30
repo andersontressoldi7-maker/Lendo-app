@@ -6,7 +6,7 @@ import { useBusy, replace, hoje, ehModeracao } from './util.jsx';
 
 /** /group-new?kind=club|marathon cria; /group-new?id=N edita (moderação). */
 export function GroupForm({ kind = 'club', id }) {
-  const [data, , error] = useAsync(async () => {
+  const [data, reload, error] = useAsync(async () => {
     if (!id) return {};
     const [group, member] = await Promise.all([
       q(sb.from('groups').select('*, books!groups_current_book_id_fkey(*)').eq('id', id).maybeSingle()),
@@ -14,12 +14,12 @@ export function GroupForm({ kind = 'club', id }) {
     ]);
     return { group, member };
   }, [id]);
-  if (!data) return <><Header title="Grupo" /><Loading error={error} /></>;
+  if (!data) return <><Header title="Grupo" /><Loading error={error} onRetry={reload} /></>;
   if (id && (!data.group || !ehModeracao(data.member))) return <><Header title="Grupo" /><Empty title="Sem permissão">Só a moderação edita o grupo.</Empty></>;
-  return <Fields group={data.group} kind={data.group?.kind || (kind === 'marathon' ? 'marathon' : 'club')} />;
+  return <Fields group={data.group} isAdmin={!id || data.member.role === 'admin'} kind={data.group?.kind || (kind === 'marathon' ? 'marathon' : 'club')} />;
 }
 
-function Fields({ group, kind }) {
+function Fields({ group, kind, isAdmin }) {
   const marathon = kind === 'marathon';
   const [f, set] = useState({
     name: group?.name || '', description: group?.description || '', is_closed: group?.is_closed || false,
@@ -75,7 +75,8 @@ function Fields({ group, kind }) {
         </div>
         <label class="field">Meta atual<input {...bind('goal_text')} maxLength={160} placeholder="Ex.: Ler até o capítulo 12" /></label>
         <label class="field">Prazo da meta<input type="date" {...bind('goal_due')} /></label>
-        <label class="check"><input type="checkbox" {...tick('is_closed')} />Grupo fechado (entra só por convite)</label>
+        <label class="check"><input type="checkbox" {...tick('is_closed')} disabled={!isAdmin} />Grupo fechado (entra só por convite)</label>
+        {!isAdmin && <p class="muted">Só a administração muda a privacidade do grupo.</p>}
         {!f.is_closed && <label class="check"><input type="checkbox" {...tick('allow_cross_post')} />Permitir compartilhar posts no feed geral</label>}
         <button class="btn" disabled={busy}>{busy ? 'Salvando…' : group ? 'Salvar' : `Criar ${what}`}</button>
       </form>

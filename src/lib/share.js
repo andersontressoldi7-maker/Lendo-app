@@ -10,6 +10,7 @@ export async function shareText(text) {
     else { await navigator.clipboard.writeText(text); toast('Copiado'); }
   } catch { /* usuário cancelou */ }
 }
+const report = (e) => { if (!/cancel|abort/i.test(e?.message || e?.name || '')) toast('Não foi possível compartilhar.'); };
 
 /** Compartilha um PNG desenhado em <canvas>. */
 export async function shareCanvas(canvas, name = 'lendo.png') {
@@ -20,5 +21,5 @@ export async function shareCanvas(canvas, name = 'lendo.png') {
     } else {
       const a = document.createElement('a'); a.href = canvas.toDataURL('image/png'); a.download = name; a.click();
     }
-  } catch { /* usuário cancelou */ }
+  } catch (e) { report(e); }
 }

@@ -22,7 +22,7 @@ export function ChannelPage({ id }) {
     const member = room && await q(sb.from('group_members').select('role,is_muted').eq('group_id', room.group_id).eq('user_id', me.id).maybeSingle());
     return { room, member };
   }, [cid]);
-  if (!data) return <><Header title="Sala" /><Loading error={error} /></>;
+  if (!data) return <><Header title="Sala" /><Loading error={error} onRetry={reload} /></>;
   if (!data.room) return <><Header title="Sala" /><Empty title="Sala indisponível" /></>;
   if (!data.member) return (
     <>
@@ -45,6 +45,7 @@ function Chat({ room, member, reload }) {
   const [loadingOld, actOld] = useBusy();
   const current = useRef([]);
   const scroll = useRef(null); // 'bottom' ou a distância até o fim, aplicada após desenhar
+  const resync = useRef(null);
 
   const nearBottom = () => innerHeight + scrollY >= document.documentElement.scrollHeight - 120;
   const update = (fn) => setList((old) => (current.current = fn(old || [])));
@@ -68,6 +69,7 @@ function Chat({ room, member, reload }) {
       update((old) => merge(overlaps ? old : [], rows));
       setError('');
     }, (e) => alive && setError(e.message));
+    resync.current = () => { setError(''); sync(); };
     sync();
     const live = sb.channel(`messages:${room.id}:${Date.now()}`)
       .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'messages', filter: 'channel_id=eq.' + room.id }, ({ new: row }) => run(async () => {
@@ -121,9 +123,9 @@ function Chat({ room, member, reload }) {
     <div class="g-channel">
       <Header title={'#' + room.name} right={<button class="g-members g-clip g-group-name" onClick={() => go('/group/' + room.group_id)}>{room.groups?.name}</button>} />
       <div class="page g-chat">
-        {!list ? <Loading error={error} /> : (
+        {!list ? <Loading error={error} onRetry={() => resync.current()} /> : (
           <>
-            {error && <p class="muted center">{error}</p>}
+            {error && <Loading error={error} onRetry={() => resync.current()} />}
             {more && <button class="btn small ghost" disabled={loadingOld} onClick={older}>{loadingOld ? 'Carregando…' : 'Mensagens anteriores'}</button>}
             {!list.length && <Empty title="Nenhuma mensagem ainda">Comece a conversa.</Empty>}
             {list.map((m) => {

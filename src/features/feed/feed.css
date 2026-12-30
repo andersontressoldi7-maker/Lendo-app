@@ -11,7 +11,7 @@
 .fd-by{display:flex;align-items:center;gap:6px}
 .fd-plain{padding:0;text-align:left;max-width:100%;overflow-wrap:anywhere}
 .fd-title{font-weight:700;display:block}
-.fd-context{font-size:13px;color:var(--muted);overflow-wrap:anywhere}.fd-context b{color:var(--sage)}
+.fd-context{font-size:13px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.fd-context b{color:var(--sage)}
 .fd-body{position:relative}
 .fd-content{display:flex;flex-direction:column;gap:8px;transition:filter .45s ease,opacity .45s ease}
 .fd-body.hidden{overflow:hidden;border:1px solid var(--line);border-radius:12px;min-height:84px;padding:10px;background:var(--card)}
@@ -19,7 +19,7 @@
 .fd-reveal{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);white-space:nowrap;padding:8px 16px;border:1px solid var(--line);border-radius:99px;background:var(--card);font-size:13px;font-weight:600;box-shadow:0 2px 8px color-mix(in srgb,var(--ink) 14%,transparent)}
 .fd-text{white-space:pre-wrap;overflow-wrap:anywhere}
 .fd-text.quote{padding-left:12px;border-left:3px solid var(--terra);font-style:italic}
-.fd-photo{width:100%;max-height:420px;object-fit:cover;border-radius:12px}
+.fd-photo{width:100%;aspect-ratio:4/3;max-height:420px;object-fit:cover;border-radius:12px}
 .fd-book{align-items:flex-start;padding:10px;border:1px solid var(--line);border-radius:12px;background:var(--card)}
 .btn.fd-want{width:100%;margin-top:6px;background:var(--sage);border-color:var(--sage)}
 .fd-actions{display:flex;gap:14px;color:var(--muted)}
@@ -59,3 +59,7 @@ input.fd-page{width:120px}
 .fd-ask{gap:8px;padding:0 10px;font-size:13.5px}.fd-ask svg{flex:none}
 .fd-toolbar{gap:2px;padding-left:6px;padding-right:6px}
 .fd-toolbar .icon{min-width:36px}.fd-toolbar .chip{padding:7px 10px}
+.fd-who{display:flex;align-items:baseline;gap:4px;white-space:nowrap}
+.fd-who>b,.fd-handle{overflow:hidden;text-overflow:ellipsis;min-width:0}
+.fd-who>b{flex:0 1 auto;max-width:60%}.fd-handle{flex:0 1 auto}.fd-time{flex:none}
+.fd-flag{font-size:13px;font-weight:600;color:var(--terra)}

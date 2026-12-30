@@ -7,7 +7,7 @@ import { BookRow, More } from './parts.jsx';
 import { BookPicker } from './search.jsx';
 
 export function CustomShelf({ id }) {
-  const [shelf, , error] = useAsync(() => q(sb.from('shelves').select('*').eq('id', id).maybeSingle()), [id]);
+  const [shelf, reload, error] = useAsync(() => q(sb.from('shelves').select('*').eq('id', id).maybeSingle()), [id]);
   const [picking, setPicking] = useState(false);
   const list = usePages((last) => {
     let query = sb.from('shelf_books').select('book_id, book:books(*)').eq('shelf_id', id).order('book_id', { ascending: false }).limit(SIZE);
@@ -34,10 +34,10 @@ export function CustomShelf({ id }) {
     <>
       <Header title={shelf?.name || 'Estante'} />
       <div class="page">
-        {!shelf ? (shelf === null ? <Empty title="Estante não encontrada" /> : <Loading error={error} />) : (
+        {!shelf ? (shelf === null ? <Empty title="Estante não encontrada" /> : <Loading error={error} onRetry={reload} />) : (
           <>
             {mine && <button type="button" class="btn" onClick={() => setPicking(true)}><Icon name="plus" size={18} />Adicionar livro</button>}
-            {!list.items ? <Loading error={list.error} /> : !list.items.length ? <Empty title="Estante vazia">Nenhum livro aqui ainda.</Empty>
+            {!list.items ? <Loading error={list.error} onRetry={list.reload} /> : !list.items.length ? <Empty title="Estante vazia">Nenhum livro aqui ainda.</Empty>
               : list.items.map(({ book }) => (
                 <BookRow key={book.id} book={book} onClick={() => go('/book/' + book.id)}>
                   {mine && <button type="button" class="icon" aria-label="Tirar da estante" onClick={() => remove(book)}><Icon name="close" size={18} /></button>}

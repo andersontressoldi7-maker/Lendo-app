@@ -3,6 +3,7 @@ import { sb, me } from '../../lib/sb.js';
 import { go } from '../../lib/router.js';
 import { Icon, Avatar, Tabs, logo } from '../../ui/index.jsx';
 import { Posts } from './lists.jsx';
+import { forget } from './data.js';
 
 let lastTab = 'following';
 
@@ -32,7 +33,7 @@ export function Home() {
           <Icon name="bell" />{unread > 0 && <span class="fd-count">{unread > 99 ? '99+' : unread}</span>}
         </button>
       </header>
-      <Tabs items={[['following', 'Seguindo'], ['explore', 'Explorar']]} value={tab} onChange={(t) => { lastTab = t; setTab(t); }} />
+      <Tabs items={[['following', 'Seguindo'], ['explore', 'Explorar']]} value={tab} onChange={(t) => { forget(); lastTab = t; setTab(t); }} />
       <div class="row fd-start">
         <Avatar user={me} />
         <button class="fd-ask grow" onClick={() => go('/compose')}><span class="grow">O que você está lendo agora?</span><Icon name="camera" size={20} /><Icon name="book" size={20} /></button>

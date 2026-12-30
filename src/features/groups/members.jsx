@@ -21,7 +21,7 @@ export function Members({ group, isAdmin, onClose }) {
     await list.reload();
   });
   const remove = async (m) => {
-    if (!(await confirmar(`Remover ${m.profiles.display_name} do grupo?`, 'Remover'))) return;
+    if (!(await confirmar(`Remover ${m.profiles.display_name} do grupo? A pessoa não poderá voltar.`, 'Remover'))) return;
     act(async () => {
       await q(row(sb.from('group_members').delete(), m).select('user_id').single());
       await list.reload();
@@ -29,7 +29,7 @@ export function Members({ group, isAdmin, onClose }) {
   };
   return (
     <Sheet title="Membros" onClose={onClose}>
-      {!list.items ? <Loading error={list.error} /> : !list.items.length ? <Empty title="Nenhum membro" /> : list.items.map((m) => {
+      {!list.items ? <Loading error={list.error} onRetry={list.reload} /> : !list.items.length ? <Empty title="Nenhum membro" /> : list.items.map((m) => {
         const manage = isAdmin && m.user_id !== me.id && m.user_id !== group.owner_id;
         return (
           <div key={m.user_id} class="card">

@@ -33,11 +33,11 @@ function GoalForm({ goal, y }) {
 
 export function Goal() {
   const y = year();
-  const [data, , error] = useAsync(async () => ({ goal: await q(sb.from('reading_goals').select('*').eq('user_id', me.id).eq('year', y).maybeSingle()) }), []);
+  const [data, reload, error] = useAsync(async () => ({ goal: await q(sb.from('reading_goals').select('*').eq('user_id', me.id).eq('year', y).maybeSingle()) }), []);
   return (
     <>
       <Header title={`Meta de ${y}`} />
-      {data ? <GoalForm goal={data.goal} y={y} /> : <div class="page"><Loading error={error} /></div>}
+      {data ? <GoalForm goal={data.goal} y={y} /> : <div class="page"><Loading error={error} onRetry={reload} /></div>}
     </>
   );
 }

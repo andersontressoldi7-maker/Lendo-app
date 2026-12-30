@@ -1,14 +1,14 @@
 import { useEffect, useState } from 'preact/hooks';
 import { sb, me, q } from '../../lib/sb.js';
 import { go } from '../../lib/router.js';
-import { Sheet, Progress, Cover, Icon, toast, run, confirmar } from '../../ui/index.jsx';
-import { percent, updatePage, saveMyBook, statusFields, SHELF_IDEAS } from './data.js';
+import { Sheet, Loading, Progress, Cover, Icon, toast, run, confirmar } from '../../ui/index.jsx';
+import { percent, updatePage, changeStatus, SHELF_IDEAS } from './data.js';
 
 export const Label = ({ label, children }) => <label class="field">{label}{children}</label>;
 
 export const More = ({ list }) => (
   <>
-    {list.error && <p class="muted center">{list.error}</p>}
+    {list.error && <Loading error={list.error} onRetry={list.more ? undefined : list.reload} />}
     {list.more && <button type="button" class="btn ghost" disabled={list.busy} onClick={list.next}>Carregar mais</button>}
   </>
 );
@@ -52,12 +52,15 @@ export function PageSheet({ ub, onClose, onSaved }) {
   );
 }
 
+/** Só rejeita se a página não foi salva. */
 export async function savePage(ub, page) {
   await updatePage(ub, page);
   const total = ub.book.total_pages;
   if (total && page >= total && ub.status === 'reading' && await confirmar('Você terminou o livro?', 'Sim, terminei!')) {
-    await saveMyBook(ub.book_id, statusFields('read', ub, ub.book));
-    go('/done/' + ub.book_id);
+    await run(async () => {
+      await changeStatus('read', { ...ub, current_page: page }, ub.book);
+      go('/done/' + ub.book_id);
+    });
   } else toast('Progresso salvo');
 }
 
@@ -72,9 +75,10 @@ export function ReadingCard({ ub, onSaved }) {
   const open = () => go('/book/' + ub.book_id);
   async function slide(e) {
     setBusy(true);
-    await run(() => savePage(ub, Number(e.target.value)));
+    const ok = await run(async () => { await savePage(ub, Number(e.target.value)); return true; });
     setBusy(false);
-    onSaved();
+    if (ok) onSaved();
+    else setPage(ub.current_page); // falhou: o controle volta para a página salva
   }
   return (
     <div class="card row st-now st-lift">

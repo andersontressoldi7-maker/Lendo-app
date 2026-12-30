@@ -22,6 +22,7 @@
 .g-actions svg{color:var(--sage)}
 .g-actions button.on{border-color:var(--sage);font-weight:700}
 .g-bleed{margin:0 -16px;min-width:0}
+.g-content{display:flex;flex-direction:column;gap:12px;min-height:75dvh}
 .g-warn{color:var(--ink);font-size:13px}
 .g-warn svg{vertical-align:text-bottom;color:var(--terra)}
 .g-bar{position:fixed;left:0;right:0;bottom:0;z-index:6;max-width:640px;margin:0 auto;padding:8px 16px calc(8px + env(safe-area-inset-bottom));background:var(--card);border-top:1px solid var(--line)}

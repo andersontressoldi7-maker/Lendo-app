@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'preact/hooks';
-import { sb, me, q } from '../../lib/sb.js';
+import { sb, me, q, friendly } from '../../lib/sb.js';
 import { go } from '../../lib/router.js';
 import { Header, Icon, Cover, Progress, Loading, Empty, useAsync } from '../../ui/index.jsx';
 import { STATUS, SIZE, percent, streak, readInYear, year, usePages } from './data.js';
@@ -37,7 +37,7 @@ async function summary() {
   const y = year();
   const count = async (status) => {
     const { count, error } = await sb.from('user_books').select('book_id', { count: 'exact', head: true }).eq('user_id', me.id).eq('status', status);
-    if (error) throw new Error(error.message);
+    if (error) throw new Error(friendly(error.message));
     return count || 0;
   };
   const [goal, read, days, counts, now, wanted, shelves] = await Promise.all([
@@ -77,7 +77,7 @@ function Grid({ status, skip, extra = [], version }) {
     if (last) query = query.or(`updated_at.lt."${last.updated_at}",and(updated_at.eq."${last.updated_at}",book_id.lt.${last.book_id})`);
     return q(query);
   }, [status, version]);
-  if (!list.items) return <Loading error={list.error} />;
+  if (!list.items) return <Loading error={list.error} onRetry={list.reload} />;
   const items = [...list.items.filter((ub) => ub.book_id !== skip), ...(list.more ? [] : extra)];
   if (!items.length) return list.items.length ? null : <Empty title="Nada por aqui ainda">Adicione um livro para começar.</Empty>;
   return (
@@ -99,7 +99,7 @@ export function Shelf() {
       <button class="icon" onClick={() => go('/add-book?scan=1')} aria-label="Adicionar livro por código de barras ou busca"><Glyph name="barcode" size={22} /></button>
     </>} />
   );
-  if (!data) return <>{header}<div class="page"><Loading error={error} /></div></>;
+  if (!data) return <>{header}<div class="page"><Loading error={error} onRetry={reload} /></div></>;
   const { y, goal, read, days, pages, now, wanted, counts, shelves } = data;
   const saved = () => { setVersion((v) => v + 1); reload(); };
   return (

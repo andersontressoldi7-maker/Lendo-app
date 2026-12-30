@@ -1,5 +1,5 @@
 import { Loading, Empty } from '../../ui/index.jsx';
-import { useCursor, fetchPosts, listOps } from './data.js';
+import { useCursor, fetchPosts, refreshPosts, listOps } from './data.js';
 import { PostCard } from './PostCard.jsx';
 
 /** Rodapé comum: carregando, erro, vazio e "Carregar mais". */
@@ -11,7 +11,10 @@ export function More({ list, empty, hint }) {
 }
 
 export function Posts({ filter, empty = 'Nenhuma publicação ainda', hint }) {
-  const list = useCursor((c) => fetchPosts(filter, c), [filter.groupId, filter.userId, filter.bookId, filter.following]);
+  const list = useCursor((c) => fetchPosts(filter, c), [filter.groupId, filter.userId, filter.bookId, filter.following], {
+    keep: `posts:${filter.groupId || ''}:${filter.userId || ''}:${filter.bookId || ''}:${filter.following ? 1 : 0}`,
+    refresh: refreshPosts,
+  });
   const ops = listOps(list.update);
   return (
     <div>

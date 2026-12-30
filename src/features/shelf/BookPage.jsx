@@ -3,7 +3,7 @@ import { sb, me, q } from '../../lib/sb.js';
 import { go } from '../../lib/router.js';
 import { Header, Cover, Loading, Empty, Sheet, Progress, useAsync, run, toast } from '../../ui/index.jsx';
 import { PostList } from '../feed/index.jsx';
-import { STATUS, myBook, saveMyBook, statusFields, percent } from './data.js';
+import { STATUS, myBook, saveMyBook, changeStatus, percent } from './data.js';
 import { Label, PageSheet, NewShelfSheet } from './parts.jsx';
 
 async function load(id) {
@@ -32,7 +32,7 @@ function ShelvesSheet({ bookId, onClose }) {
   if (creating) return <NewShelfSheet onClose={() => setCreating(false)} onCreated={(s) => run(() => add(s.id)).then(reload)} />;
   return (
     <Sheet title="Minhas estantes" onClose={onClose}>
-      {!data ? <Loading error={error} /> : !data.shelves.length ? <Empty title="Sem estantes">Crie a primeira.</Empty>
+      {!data ? <Loading error={error} onRetry={reload} /> : !data.shelves.length ? <Empty title="Sem estantes">Crie a primeira.</Empty>
         : data.shelves.map((s) => <label class="check" key={s.id}><input type="checkbox" checked={data.inside.has(s.id)} onChange={(e) => toggle(s, e.target.checked)} />{s.name}</label>)}
       <button type="button" class="btn ghost" onClick={() => setCreating(true)}>Nova estante</button>
     </Sheet>
@@ -55,14 +55,14 @@ export function BookPage({ id }) {
   const [data, reload, error] = useAsync(() => load(id), [id]);
   const [sheet, setSheet] = useState(null);
   const [busy, setBusy] = useState(false);
-  if (!data) return <><Header title="Livro" /><div class="page"><Loading error={error} /></div></>;
+  if (!data) return <><Header title="Livro" /><div class="page"><Loading error={error} onRetry={reload} /></div></>;
   const { book, ub, avg, votes } = data;
   if (!book) return <><Header title="Livro" /><Empty title="Livro não encontrado" /></>;
 
   async function setStatus(status, reason) {
     setBusy(true);
     await run(async () => {
-      await saveMyBook(book.id, statusFields(status, ub, book, reason));
+      await changeStatus(status, ub, book, { reason });
       setSheet(null);
       if (status === 'read' && ub?.status !== 'read') return go('/done/' + book.id);
       toast('Estante atualizada');

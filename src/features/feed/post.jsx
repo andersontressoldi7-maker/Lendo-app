@@ -72,7 +72,7 @@ export function PostPage({ id }) {
   return (
     <>
       <Header title="Conversa" />
-      {!post ? (main.busy || main.error ? <Loading error={main.error} /> : <Empty title="Publicação indisponível">Ela pode ter sido apagada ou ser de um grupo fechado.</Empty>) : <>
+      {!post ? (main.busy || main.error ? <Loading error={main.error} onRetry={main.loadMore} /> : <Empty title="Publicação indisponível">Ela pode ter sido apagada ou ser de um grupo fechado.</Empty>) : <>
         {post.parent_post_id && <button class="btn ghost small fd-parent" onClick={() => go('/post/' + post.parent_post_id)}>Ver publicação anterior</button>}
         <PostCard item={post} ops={{ ...mainOps, patchBook }} onDeleted={back} full />
         <ReplyForm parent={post} onSent={onSent} />

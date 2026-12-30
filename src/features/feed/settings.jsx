@@ -2,7 +2,8 @@ import { useState } from 'preact/hooks';
 import { sb, q, me, setMe, uploadImage } from '../../lib/sb.js';
 import { go } from '../../lib/router.js';
 import { Header, Avatar, confirmar, toast, run } from '../../ui/index.jsx';
-import { useCursor, page, removeMedia, PERSON } from './data.js';
+import { useCursor, forget, page, removeMedia, PERSON } from './data.js';
+import { clearDrafts } from './draft.js';
 import { Person } from './people.jsx';
 import { More } from './lists.jsx';
 
@@ -10,6 +11,7 @@ function Blocked() {
   const list = useCursor((c) => q(page(sb.from('blocks').select(`created_at,blocked_id,user:profiles!blocks_blocked_id_fkey(${PERSON})`).eq('blocker_id', me.id), c, { key: 'blocked_id' })), []);
   const unblock = (id) => run(async () => {
     await q(sb.from('blocks').delete().eq('blocker_id', me.id).eq('blocked_id', id));
+    forget();
     list.update((items) => items.filter((b) => b.blocked_id !== id));
   });
   return (
@@ -33,6 +35,7 @@ async function deleteAccount() {
       if (!removed.length) throw new Error('Não foi possível apagar seus arquivos.');
     }
     await q(sb.rpc('delete_my_account'));
+    forget(); clearDrafts();
     await sb.auth.signOut({ scope: 'local' });
     go('/');
     toast('Conta excluída');
@@ -85,7 +88,7 @@ export function Settings() {
           <button class="btn" disabled={busy}>{busy ? 'Salvando…' : 'Salvar'}</button>
         </form>
         <Blocked />
-        <button class="btn ghost" onClick={async () => { if (await confirmar('Sair da conta?', 'Sair')) { await sb.auth.signOut(); go('/'); } }}>Sair</button>
+        <button class="btn ghost" onClick={async () => { if (await confirmar('Sair da conta?', 'Sair')) { forget(); clearDrafts(); await sb.auth.signOut({ scope: 'local' }); go('/'); } }}>Sair</button>
         <button class="btn danger" onClick={deleteAccount}>Excluir conta</button>
       </div>
     </>

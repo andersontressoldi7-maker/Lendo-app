@@ -17,25 +17,78 @@ export function page(query, cursor, { key = 'id', asc = false, size = SIZE } = {
   return query.order('created_at', { ascending: asc }).order(key, { ascending: asc }).limit(size);
 }
 
-/** Lista paginada. `fetchPage(cursor)` devolve as linhas; o cursor é a última linha recebida. */
-export function useCursor(fetchPage, deps, size = SIZE) {
+// Listas guardadas por entrada do histórico: ao voltar, a tela reaparece como estava.
+const kept = new Map();
+export const forget = () => kept.clear();
+function entryKey(name) {
+  let id = history.state?.fdk;
+  if (!id) {
+    id = Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
+    history.replaceState({ ...history.state, fdk: id }, '');
+  }
+  return `${me.id}:${id}:${name}`;
+}
+
+/** Como useState, mas o valor volta junto quando se retorna à tela. */
+export function useKept(name, initial) {
+  const [key] = useState(() => entryKey(name));
+  const [value, set] = useState(() => kept.get(key) ?? initial);
+  return [value, (v) => { kept.set(key, v); set(v); }];
+}
+
+/**
+ * Lista paginada. `fetchPage(cursor)` devolve as linhas; o cursor é a última linha recebida.
+ * `keep` (nome) guarda a lista e a rolagem; `refresh(items)` atualiza o que foi restaurado.
+ */
+export function useCursor(fetchPage, deps, { keep, refresh } = {}) {
   const [state, set] = useState({ items: [], busy: true, more: false });
   const run = useRef(0);
   const cursor = useRef(null);
+  const key = useRef(null);
+  const y = useRef(0);
   async function load(reset) {
     if (reset) { run.current++; cursor.current = null; }
     const mine = run.current;
-    set((s) => ({ ...s, items: reset ? [] : s.items, busy: true, error: null }));
+    set((s) => ({ ...s, items: reset ? [] : s.items, key: key.current, busy: true, error: null }));
     try {
       const rows = await fetchPage(cursor.current);
       if (mine !== run.current) return;
       if (rows.length) cursor.current = rows[rows.length - 1];
-      set((s) => ({ items: [...s.items, ...rows], busy: false, more: rows.length === size }));
+      set((s) => ({ ...s, items: [...s.items, ...rows], busy: false, more: rows.length === SIZE }));
     } catch (e) {
       if (mine === run.current) set((s) => ({ ...s, busy: false, error: e.message }));
     }
   }
-  useEffect(() => { load(true); return () => { run.current++; }; }, deps);
+  useEffect(() => {
+    key.current = keep ? entryKey(keep) : null;
+    const saved = key.current && kept.get(key.current);
+    y.current = saved?.y || 0;
+    if (saved) {
+      const mine = ++run.current;
+      cursor.current = saved.cursor;
+      set({ key: key.current, items: saved.items, more: saved.more, busy: false });
+      requestAnimationFrame(() => requestAnimationFrame(() => mine === run.current && scrollTo(0, saved.y)));
+      // Curtidas, respostas e exclusões feitas em outra tela.
+      const old = new Set(saved.items.map((x) => x.id));
+      refresh?.(saved.items).then((fresh) => {
+        if (mine !== run.current) return;
+        const byId = new Map(fresh.map((x) => [x.id, x]));
+        set((s) => ({ ...s, items: s.items.flatMap((x) => (!old.has(x.id) ? [x] : byId.has(x.id) ? [byId.get(x.id)] : [])) }));
+      }, () => { /* sem internet: fica o que já estava na tela */ });
+    } else load(true);
+    const hash = location.hash;
+    const onScroll = () => {
+      if (location.hash !== hash) return;
+      y.current = scrollY;
+      const entry = kept.get(key.current);
+      if (entry) entry.y = scrollY;
+    };
+    addEventListener('scroll', onScroll, { passive: true });
+    return () => { run.current++; removeEventListener('scroll', onScroll); };
+  }, deps);
+  useEffect(() => {
+    if (state.key && !state.busy && !state.error) kept.set(state.key, { items: state.items, more: state.more, cursor: cursor.current, y: y.current });
+  }, [state]);
   return { ...state, loadMore: () => load(false), update: (fn) => set((s) => ({ ...s, items: fn(s.items) })) };
 }
 
@@ -78,6 +131,13 @@ export async function hydrate(rows) {
   });
   const done = originals.map(enrich);
   return rows.map((p) => ({ ...enrich(p), original: p.repost_of ? done.find((o) => o.id === p.repost_of) || null : null }));
+}
+
+/** Recarrega os posts que já estavam na tela. */
+export async function refreshPosts(items) {
+  const rows = [];
+  for (let i = 0; i < items.length; i += 100) rows.push(...await q(sb.from('posts').select(POST).in('id', items.slice(i, i + 100).map((p) => p.id))));
+  return hydrate(rows);
 }
 
 export const onlyPublic = (query) => query.or('group_id.is.null,share_globally.eq.true');

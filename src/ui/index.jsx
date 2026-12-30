@@ -1,6 +1,6 @@
 // Componentes compartilhados. Só o coordenador edita.
 import { render } from 'preact';
-import { useEffect, useState, useCallback } from 'preact/hooks';
+import { useEffect, useState, useCallback, useRef } from 'preact/hooks';
 import { back, go } from '../lib/router.js';
 import { Icon } from './icons.jsx';
 import logo from './logo.svg';
@@ -23,7 +23,10 @@ export function useAsync(fn, deps = []) {
   useEffect(() => { set({}); load(); }, deps);
   return [state.data, load, state.error];
 }
-export const Loading = ({ error }) => <p class="muted center">{error || 'Carregando…'}</p>;
+export const Loading = ({ error, onRetry }) => (
+  <div class="center"><p class="muted">{error || 'Carregando…'}</p>
+    {error && onRetry && <button type="button" class="btn ghost small" onClick={onRetry}>Tentar de novo</button>}</div>
+);
 export const Empty = ({ title, children }) => <div class="empty"><h3>{title}</h3><p class="muted">{children}</p></div>;
 
 export const Header = ({ title, noBack, right }) => (
@@ -38,26 +41,37 @@ export const Avatar = ({ user, size = 40 }) => (
   </span>
 );
 export const Cover = ({ book, width = 56 }) => (
-  <span class="cover" style={{ width: width + 'px', height: width * 1.5 + 'px' }}>{book?.cover_url ? <img src={book.cover_url} alt="" /> : <em>{book?.title}</em>}</span>
+  <span class="cover" style={{ width: width + 'px', height: width * 1.5 + 'px' }}>{book?.cover_url ? <img src={book.cover_url} alt="" /> : width < 50 ? <Icon name="book" size={18} /> : <em>{book?.title}</em>}</span>
 );
 export const Progress = ({ value }) => <div class="bar"><i style={{ width: Math.min(100, Math.max(0, value || 0)) + '%' }} /></div>;
 export const Tabs = ({ items, value, onChange }) => (
   <nav class="tabs">{items.map(([k, label]) => <button key={k} class={k === value ? 'on' : ''} onClick={() => onChange(k)}>{label}</button>)}</nav>
 );
+const sheets = [];
+/** Fecha o painel do topo (botão voltar). Devolve false se não houver painel. */
+export const closeSheet = () => { const top = sheets.at(-1); top?.current(); return !!top; };
+
 /** Painel inferior. Uso: {open && <Sheet title="..." onClose={...}>...</Sheet>} */
-export const Sheet = ({ title, onClose, children }) => (
+export function Sheet({ title, onClose, children }) {
+  const ref = useRef(onClose);
+  ref.current = onClose;
+  useEffect(() => { sheets.push(ref); return () => { sheets.splice(sheets.indexOf(ref), 1); }; }, []);
+  return (
   <div class="veil" onClick={(e) => e.target === e.currentTarget && onClose()}>
     <div class="sheet" role="dialog" aria-label={title}>
       <header><h2>{title}</h2><button type="button" class="icon" onClick={onClose} aria-label="Fechar"><Icon name="close" /></button></header>
       {children}
     </div>
   </div>
-);
+  );
+}
 /** await confirmar('Excluir?') -> boolean (nunca use confirm() do navegador) */
 export function confirmar(msg, ok = 'Confirmar') {
   return new Promise((res) => {
     const host = document.createElement('div'); document.body.append(host);
-    const end = (v) => { render(null, host); host.remove(); res(v); };
+    const cancel = () => end(false);
+    const end = (v) => { removeEventListener('hashchange', cancel); render(null, host); host.remove(); res(v); };
+    addEventListener('hashchange', cancel);
     render(<Sheet title={msg} onClose={() => end(false)}><button type="button" class="btn" onClick={() => end(true)}>{ok}</button><button type="button" class="btn ghost" onClick={() => end(false)}>Cancelar</button></Sheet>, host);
   });
 }

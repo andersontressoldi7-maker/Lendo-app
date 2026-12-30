@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
-import { sb, me, q } from '../../lib/sb.js';
+import { sb, me, q, friendly } from '../../lib/sb.js';
 
 export const STATUS = [['reading', 'Lendo', 'Lendo'], ['want_to_read', 'Quero Ler', 'Quero Ler'], ['read', 'Lido', 'Lidos'], ['dnf', 'Abandonado', 'Abandonados']];
 export const SHELF_IDEAS = ['Livros que me destruíram', 'Comprei pela capa e não li', 'Ressaca literária', 'Favoritos da vida'];
@@ -33,16 +33,38 @@ export function statusFields(status, ub, book, reason) {
   return f;
 }
 
-/** Atualiza a página atual e soma a diferença no registro de leitura do dia. */
-export async function updatePage(ub, page) {
-  const delta = page - ub.current_page;
-  if (!delta) return;
-  await saveMyBook(ub.book_id, { status: ub.status, current_page: page });
+/** Soma (ou corrige) páginas no registro de leitura de hoje. */
+async function logPages(delta) {
   const today = day();
   const log = await q(sb.from('reading_log').select('pages').eq('user_id', me.id).eq('day', today).maybeSingle());
   if (log || delta > 0) {
     await q(sb.from('reading_log').upsert({ user_id: me.id, day: today, pages: Math.max(0, (log?.pages || 0) + delta) }, { onConflict: 'user_id,day' }));
   }
+}
+
+/** Atualiza a página atual e soma a diferença no registro de leitura do dia. */
+export async function updatePage(ub, page) {
+  const delta = page - ub.current_page;
+  if (!delta) return;
+  await saveMyBook(ub.book_id, { status: ub.status, current_page: page });
+  await logPages(delta);
+}
+
+/** Muda o status. Quem estava lendo e marca "Lido" soma no dia as páginas que faltavam. */
+export async function changeStatus(status, ub, book, { reason, ...extra } = {}) {
+  await saveMyBook(book.id, { ...statusFields(status, ub, book, reason), ...extra });
+  const rest = status === 'read' && ub?.status === 'reading' ? (book.total_pages || 0) - ub.current_page : 0;
+  if (rest > 0) await logPages(rest);
+}
+
+/** Usado pelo Feed no check-in: só avança a página de um livro que estou lendo. */
+export async function syncPage(bookId, page) {
+  const n = Number(page);
+  if (!bookId || !Number.isInteger(n) || n <= 0) return;
+  const ub = await myBook(bookId);
+  if (ub?.status !== 'reading') return;
+  const target = Math.min(n, ub.book?.total_pages || 20000);
+  if (target > ub.current_page) await updatePage(ub, target);
 }
 
 /** Dias seguidos com registro, contando até hoje (ou até ontem, se hoje ainda não houve leitura). */
@@ -61,7 +83,7 @@ export async function streak() {
 export async function readInYear(y) {
   const { count, error } = await sb.from('user_books').select('book_id', { count: 'exact', head: true })
     .eq('user_id', me.id).eq('status', 'read').gte('finished_at', `${y}-01-01`).lte('finished_at', `${y}-12-31`);
-  if (error) throw new Error(error.message);
+  if (error) throw new Error(friendly(error.message));
   return count || 0;
 }
 

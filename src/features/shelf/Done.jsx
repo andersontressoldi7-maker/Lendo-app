@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'preact/hooks';
 import { go } from '../../lib/router.js';
 import { shareCanvas } from '../../lib/share.js';
 import { Header, Loading, Empty, Icon, useAsync, run, toast } from '../../ui/index.jsx';
-import { day, myBook, saveMyBook, statusFields } from './data.js';
+import { day, myBook, changeStatus } from './data.js';
 import { Label } from './parts.jsx';
 import { loadAssets, drawCard } from './card.js';
 
@@ -24,6 +24,7 @@ function Editor({ ub }) {
   const [assets, setAssets] = useState(null);
   const [busy, setBusy] = useState(false);
   const canvas = useRef(null);
+  const saved = useRef(ub);
   useEffect(() => { loadAssets(book).then(setAssets); }, [book.id]);
   useEffect(() => {
     if (assets) drawCard(canvas.current, { book, rating, tags, days: readingDays(start, end), quote: quote.trim() }, assets);
@@ -38,11 +39,11 @@ function Editor({ ub }) {
     if (start && end && end < start) return toast('A data final não pode ser antes do início');
     setBusy(true);
     await run(async () => {
-      await saveMyBook(book.id, {
-        ...statusFields('read', ub, book),
+      await changeStatus('read', saved.current, book, {
         rating: rating || null, mood_tags: tags, favorite_quote: quote.trim() || null,
         started_at: start || null, finished_at: end || day(),
       });
+      saved.current = { ...saved.current, status: 'read' }; // não soma as páginas duas vezes
       if (share) await shareCanvas(canvas.current, `lendo-${book.id}.png`);
       else toast('Salvo');
     });
@@ -71,11 +72,11 @@ function Editor({ ub }) {
 }
 
 export function Done({ id }) {
-  const [data, , error] = useAsync(async () => ({ ub: await myBook(id) }), [id]);
+  const [data, reload, error] = useAsync(async () => ({ ub: await myBook(id) }), [id]);
   return (
     <>
       <Header title="Leitura concluída" />
-      {!data ? <div class="page"><Loading error={error} /></div>
+      {!data ? <div class="page"><Loading error={error} onRetry={reload} /></div>
         : data.ub ? <Editor ub={data.ub} />
         : <Empty title="Livro fora da estante">Adicione o livro e marque como lido primeiro.</Empty>}
     </>

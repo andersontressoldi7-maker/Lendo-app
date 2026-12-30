@@ -21,7 +21,7 @@ const GroupCard = ({ g }) => (
 );
 
 const List = ({ list, map = (x) => x, title, children }) => {
-  if (!list.items) return <Loading error={list.error} />;
+  if (!list.items) return <Loading error={list.error} onRetry={list.reload} />;
   if (!list.items.length) return <Empty title={title}>{children}</Empty>;
   return <>{list.items.map(map).filter(Boolean).map((g) => <GroupCard key={g.id} g={g} />)}<More list={list} /></>;
 };
