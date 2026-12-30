@@ -13,7 +13,8 @@ const KEY = 'lendo-noads-until', USED = 'lendo-noads-dia', GAP = 10 * 60e3;
 export const rewardUsed = () => { try { return localStorage.getItem(USED) === new Date().toDateString(); } catch { return false; } };
 export const noAdsUntil = () => { try { const t = Number(localStorage.getItem(KEY)); return t > Date.now() ? t : 0; } catch { return 0; } };
 
-let started = false, ready = false, npa = false, banner = 'none', height = 0, queue = Promise.resolve();
+const npa = true; // sempre não personalizado: sem perfil de quem usa
+let started = false, ready = false, banner = 'none', height = 0, queue = Promise.resolve();
 let fullReady = false, lastFull = Date.now() - GAP + 2 * 60e3; // nada nos 2 primeiros minutos
 export let privacyOptions = false;
 
@@ -46,7 +47,7 @@ export async function startAds() {
     if (info.isConsentFormAvailable && info.status === 'REQUIRED') info = await AdMob.showConsentForm();
     privacyOptions = info.privacyOptionsRequirementStatus === 'REQUIRED';
     if (info.canRequestAds === false) return;
-  } catch { npa = true; } // sem resposta de consentimento: só anúncio não personalizado
+  } catch { /* sem resposta de consentimento: segue, só com anúncio não personalizado */ }
   try {
     await AdMob.initialize({ maxAdContentRating: MaxAdContentRating.Teen });
     await AdMob.addListener(BannerAdPluginEvents.SizeChanged, (s) => { if (s.height > 0) height = s.height; space(banner === 'shown'); });

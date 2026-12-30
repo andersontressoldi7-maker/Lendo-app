@@ -14,7 +14,7 @@ const pages = {
 <p>Esta política explica o que o aplicativo Lendo coleta e como usa. O responsável pelos dados é ${DEV}.</p>
 <h2>O que coletamos</h2><ul><li>Conta: e-mail, senha (guardada apenas como código protegido), nome e nome de usuário.</li><li>Perfil: foto e bio, se você quiser.</li><li>O que você publica: posts, comentários, fotos, mensagens nos grupos, curtidas, quem você segue ou bloqueia e denúncias.</li><li>Leitura: livros da estante, páginas, notas, metas e dias de leitura.</li></ul>
 <p>O Lendo não coleta localização nem contatos, e não vende seus dados.</p>
-<h2>Anúncios</h2><p>O app Android exibe anúncios do Google AdMob. Para mostrar, medir e evitar fraude, o Google pode coletar o identificador de publicidade do aparelho, o endereço IP (que indica a região aproximada), dados do aparelho e interações com os anúncios. O Lendo não envia ao AdMob suas mensagens, publicações ou leituras. Você pode redefinir ou apagar o identificador nas configurações do Android. Veja <a href="https://policies.google.com/technologies/partner-sites">como o Google usa esses dados</a>.</p>
+<h2>Anúncios</h2><p>O app Android exibe anúncios não personalizados do Google AdMob, sem criar perfil de interesses. Para mostrar, medir e evitar fraude, o Google pode coletar o identificador de publicidade do aparelho, o endereço IP (que indica a região aproximada), dados do aparelho e interações com os anúncios. O Lendo não envia ao AdMob suas mensagens, publicações ou leituras. Você pode redefinir ou apagar o identificador nas configurações do Android. Veja <a href="https://policies.google.com/technologies/partner-sites">como o Google usa esses dados</a>.</p>
 <h2>Para que usamos</h2><p>Para o app funcionar: entrar na conta, mostrar seu perfil e publicações, grupos, notificações dentro do app e moderação.</p>
 <h2>Quem vê</h2><p>Perfil, estante e publicações no feed são visíveis a outras pessoas com conta. Publicações de grupos fechados aparecem para os membros. Fotos enviadas ficam em um endereço que pode ser aberto por quem tiver o link. A moderação pode ver conteúdo denunciado.</p>
 <h2>Administração e suporte</h2><p>A equipe do Lendo vê os dados da conta (nome, usuário, e-mail, datas de cadastro e de uso), os grupos existentes, as denúncias recebidas (com o conteúdo denunciado) e os pedidos de suporte. Ela não lê conversas que não tenham sido denunciadas. Contas podem ser suspensas ou excluídas por violação dos termos, e essas ações ficam registradas. Denúncias e pedidos de suporte geram um aviso por e-mail, enviado pelo serviço Resend.</p>
@@ -23,10 +23,10 @@ const pages = {
 <h2>Câmera</h2><p>Usada só quando você escolhe tirar uma foto ou ler o código de barras de um livro. A leitura do código é feita no aparelho.</p>
 <h2>Guarda e exclusão</h2><p>Os dados ficam enquanto a conta existir. Ao excluir a conta, eles são apagados do banco; cópias de segurança do provedor podem permanecer por um período limitado. Veja <a href="/excluir-conta">como excluir a conta</a>.</p>
 <h2>Seus direitos (LGPD)</h2><p>Você pode pedir acesso, correção, cópia ou exclusão dos seus dados em ${mail}.</p>
-<h2>Idade</h2><p>O Lendo é para pessoas com 13 anos ou mais.</p>`),
+<h2>Idade</h2><p>O Lendo é só para maiores de 18 anos. A data de nascimento é usada no cadastro só para conferir a idade. No app instalado pela Play Store, podemos receber do Google a faixa de idade, usada apenas para barrar menores.</p>`),
   '/termos': html('Termos de uso', `
 <p>Ao criar uma conta no Lendo você aceita estes termos.</p>
-<h2>Quem pode usar</h2><p>Pessoas com 13 anos ou mais. Menores de 18 devem ter autorização do responsável.</p>
+<h2>Quem pode usar</h2><p>Somente maiores de 18 anos. Contas de menores de idade são encerradas.</p>
 <h2>Seu conteúdo</h2><p>O que você publica é seu. Você autoriza o Lendo a exibir esse conteúdo dentro do app. Publique apenas o que tem direito de publicar.</p>
 <h2>O que não é permitido</h2><ul><li>Qualquer conteúdo de abuso ou exploração de crianças e adolescentes.</li><li>Assédio, ameaça, discurso de ódio ou incitação à violência.</li><li>Conteúdo sexual explícito, violência gráfica ou promoção de autolesão.</li><li>Divulgar dados pessoais de outra pessoa, se passar por alguém, fraude e spam.</li><li>Copiar livros ou obras protegidas.</li></ul>
 <h2>Spoilers</h2><p>Marque publicações com spoiler e informe a página.</p>

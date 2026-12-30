@@ -153,6 +153,7 @@ function BookCard({ post, ops }) {
 export function PostCard({ item, ops, onDeleted, reply, full }) {
   const [shown, setShown] = useState(false);
   const [menu, setMenu] = useState(false);
+  const [reporting, setReporting] = useState(false);
   const [busy, setBusy] = useState(false);
   const post = item.repost_of ? item.original : item;
   const by = item.repost_of && (
@@ -208,9 +209,10 @@ export function PostCard({ item, ops, onDeleted, reply, full }) {
                 </button>
                 {hidden ? <p class="fd-context">{spoilerText(post)}</p> : context && <p class="fd-context">{context}</p>}
               </div>
+              {post.user_id !== me.id && <button class="icon fd-flag-btn" onClick={() => setReporting(true)} aria-label="Denunciar publicação"><Icon name="flag" size={17} /></button>}
               <button class="icon fd-more" onClick={() => setMenu(true)} aria-label="Mais opções"><Icon name="more" /></button>
             </div>
-            {post.is_hidden && <p class="fd-flag">Oculto por denúncias</p>}
+            {post.is_hidden && <p class="fd-flag">Oculto por denúncias, em análise. Se foi engano, fale com o Suporte.</p>}
 
             <div class={'fd-body' + (hidden ? ' hidden' : '')}>
               <div class="fd-content" inert={hidden} aria-hidden={hidden}>
@@ -234,6 +236,7 @@ export function PostCard({ item, ops, onDeleted, reply, full }) {
         </div>
       </article>
       {menu && <Menu post={post} ops={ops} onDeleted={onDeleted} onClose={() => setMenu(false)} />}
+      {reporting && <ReportSheet title="Denunciar publicação" target={{ post_id: post.id }} onClose={() => setReporting(false)} />}
     </>
   );
 }

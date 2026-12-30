@@ -23,6 +23,7 @@ import { routes as welcome, needsTour } from './features/welcome/index.jsx';
 import { status, loadStatus } from './lib/status.js';
 import { routes as pro } from './features/pro/index.jsx';
 import { startAds } from './lib/ads.js';
+import { storeSaysMinor, markUnderage } from './lib/age.js';
 
 const routes = [...feed, ...shelf, ...groups, ...chat, ...support, ...admin, ...welcome, ...pro];
 const TABS = [['/', 'home', 'Início'], ['/groups', 'users', 'Grupos'], ['/shelf', 'shelf', 'Estante'], ['/goals', 'target', 'Metas'], ['/me', 'user', 'Perfil']];
@@ -57,6 +58,8 @@ function App() {
   const url = useHash();
   const [rev, setRev] = useState(0);
   const [intro, setIntro] = useState(true);
+  const [minor, setMinor] = useState(false);
+  useEffect(() => { if (user) storeSaysMinor().then((m) => { if (m) markUnderage(); setMinor(m); }); }, [user?.id]);
   useEffect(() => {
     setTimeout(() => setIntro(false), 900);
     pullToRefresh(() => { forget(); setRev((r) => r + 1); });
@@ -86,6 +89,12 @@ function App() {
   if (intro || user === undefined) return <Splash />;
   if (!user) return <Auth />;
   if (!ready) return <Splash />;
+  if (minor) return (
+    <div class="page">
+      <Empty title="O Lendo é só para maiores de 18">A Play Store informou que este aparelho é de uma pessoa menor de idade.</Empty>
+      <button class="btn ghost" onClick={() => sb.auth.signOut({ scope: 'local' })}>Sair</button>
+    </div>
+  );
   if (status.suspended && !url.startsWith('/support')) return <Suspended />;
   const [Page, params] = match(routes, url) || [NotFound, {}];
   const path = url.split('?')[0];

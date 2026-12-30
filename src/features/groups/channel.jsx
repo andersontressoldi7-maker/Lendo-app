@@ -148,6 +148,7 @@ function Chat({ room, member, reload }) {
           <>
             {error && <Loading error={error} onRetry={() => resync.current()} />}
             {more && <button class="btn small ghost" disabled={loadingOld} onClick={older}>{loadingOld ? 'Carregando…' : 'Mensagens anteriores'}</button>}
+            {list.some((m) => m.user_id !== me.id) && <p class="report-tip">Para denunciar uma mensagem, toque em ⋯ nela.</p>}
             {!list.length && <Empty title="Nenhuma mensagem ainda">Comece a conversa.</Empty>}
             {list.map((m) => {
               const mine = m.user_id === me.id;

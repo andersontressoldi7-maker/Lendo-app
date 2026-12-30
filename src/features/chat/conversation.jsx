@@ -163,6 +163,7 @@ function Chat({ other }) {
           <>
             {error && <Loading error={error} onRetry={sync} />}
             {more && <button class="btn small ghost" disabled={loadingOld} onClick={older}>{loadingOld ? 'Carregando…' : 'Mensagens anteriores'}</button>}
+            {list.some((m) => m.sender_id !== me.id) && <p class="report-tip">Para denunciar uma mensagem, toque em ⋯ nela.</p>}
             {!list.length && <Empty title="Nenhuma mensagem ainda">{allowed === false ? 'Não há mensagens nesta conversa.' : 'Comece a conversa.'}</Empty>}
             {list.map((m, i) => {
               const mine = m.sender_id === me.id;
