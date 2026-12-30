@@ -1,5 +1,5 @@
 // Anúncios (AdMob). Regras: faixa só no Início e na Estante; tela cheia no máximo a cada 10 min,
-// só depois de uma ação concluída; vídeo premiado é opcional e tira os anúncios por 24h.
+// só depois de uma ação concluída; vídeo premiado é opcional e tira os anúncios por 1h, uma vez por dia.
 import { Capacitor } from '@capacitor/core';
 import { AdMob, BannerAdPosition, BannerAdSize, BannerAdPluginEvents, InterstitialAdPluginEvents, RewardAdPluginEvents, MaxAdContentRating } from '@capacitor-community/admob';
 
@@ -9,7 +9,8 @@ const IDS = import.meta.env.VITE_ADS === 'real'
   : { banner: 'ca-app-pub-3940256099942544/9214589741', full: 'ca-app-pub-3940256099942544/1033173712', reward: 'ca-app-pub-3940256099942544/5224354917' };
 
 export const hasAds = Capacitor.isNativePlatform();
-const KEY = 'lendo-noads-until', GAP = 10 * 60e3;
+const KEY = 'lendo-noads-until', USED = 'lendo-noads-dia', GAP = 10 * 60e3;
+export const rewardUsed = () => { try { return localStorage.getItem(USED) === new Date().toDateString(); } catch { return false; } };
 export const noAdsUntil = () => { try { const t = Number(localStorage.getItem(KEY)); return t > Date.now() ? t : 0; } catch { return 0; } };
 
 let started = false, ready = false, npa = false, banner = 'none', height = 0, queue = Promise.resolve();
@@ -51,8 +52,9 @@ export async function startAds() {
     await AdMob.addListener(BannerAdPluginEvents.SizeChanged, (s) => { if (s.height > 0) height = s.height; space(banner === 'shown'); });
     await AdMob.addListener(InterstitialAdPluginEvents.Dismissed, loadFull);
     await AdMob.addListener(RewardAdPluginEvents.Rewarded, () => {
-      try { localStorage.setItem(KEY, String(Date.now() + 24 * 3600e3)); } catch { /* sem armazenamento */ }
+      try { localStorage.setItem(KEY, String(Date.now() + 3600e3)); localStorage.setItem(USED, new Date().toDateString()); } catch { /* sem armazenamento */ }
       dispatchEvent(new Event('semanuncios'));
+      setTimeout(sync, 3600e3 + 1000); // volta a faixa quando a hora acabar
       sync();
     });
   } catch { started = false; return; }
@@ -73,6 +75,7 @@ export async function maybeFullAd() {
 }
 
 export async function watchReward() {
+  if (rewardUsed()) throw new Error('Você já usou o vídeo de hoje. Amanhã libera de novo.');
   if (!ready) throw new Error('Os anúncios ainda não carregaram. Confira a internet e tente de novo.');
   try {
     await AdMob.prepareRewardVideoAd({ adId: IDS.reward, npa });

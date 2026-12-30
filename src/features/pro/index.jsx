@@ -1,7 +1,7 @@
 // Lendo Pro e o vídeo que tira os anúncios por um dia. A cobrança entra depois do teste na Play Store.
 import { useEffect, useState } from 'preact/hooks';
 import { Header, Icon, run } from '../../ui/index.jsx';
-import { hasAds, noAdsUntil, watchReward, privacyOptions, showPrivacyOptions } from '../../lib/ads.js';
+import { hasAds, noAdsUntil, rewardUsed, watchReward, privacyOptions, showPrivacyOptions } from '../../lib/ads.js';
 
 function Pro() {
   const [until, setUntil] = useState(noAdsUntil);
@@ -19,10 +19,10 @@ function Pro() {
           <button type="button" class="btn big" disabled>Em breve</button>
         </section>
         <section class="card fd-form">
-          <h2>24 horas sem anúncios, de graça</h2>
-          {until ? <p>Ativo até {new Date(until).toLocaleString('pt-BR', { weekday: 'long', hour: '2-digit', minute: '2-digit' })}.</p>
-            : <p>Assista a um vídeo até o fim e fique um dia inteiro sem anúncios.</p>}
-          {!until && (hasAds
+          <h2>1 hora sem anúncios, de graça</h2>
+          {until ? <p>Ativo até {new Date(until).toLocaleString('pt-BR', { hour: '2-digit', minute: '2-digit' })}.</p>
+            : <p>{rewardUsed() ? 'Você já usou o vídeo de hoje. Amanhã libera de novo.' : 'Assista a um vídeo até o fim e fique 1 hora sem anúncios. Vale uma vez por dia.'}</p>}
+          {!until && !rewardUsed() && (hasAds
             ? <button type="button" class="btn ghost" disabled={busy} onClick={watch}><Icon name="clock" size={20} />{busy ? 'Carregando…' : 'Assistir ao vídeo'}</button>
             : <p class="muted">Disponível no app para Android.</p>)}
         </section>
