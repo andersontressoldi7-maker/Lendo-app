@@ -31,7 +31,7 @@ export function GroupPage({ id }) {
     <>
       <Header title="Grupo" />
       <Empty title="Grupo indisponível">Ele pode ter sido apagado ou ser fechado. Se você recebeu um convite, entre com o código.</Empty>
-      <div class="page"><button class="btn" onClick={() => go('/join')}>Tenho um código</button></div>
+      <div class="page"><button class="btn" onClick={() => go('/join')}>Entrar em um grupo</button></div>
     </>
   );
 
@@ -71,7 +71,7 @@ export function GroupPage({ id }) {
     }
     setSheet({ code: row.code, until: row.expires_at && new Date(row.expires_at).toLocaleDateString('pt-BR') });
   });
-  const share = ({ code, until }) => shareText(`${g.books ? `Vem ler '${g.books.title}' comigo no Lendo!` : `Vem para o grupo '${g.name}' comigo no Lendo!`} Abra o app, toque em Grupos > Tenho um código e digite ${code} (${until ? `vale até ${until}` : 'vale por até 7 dias'}).`);
+  const share = ({ code, until }) => shareText(`${g.books ? `Vem ler '${g.books.title}' comigo no Lendo!` : `Vem para o grupo '${g.name}' comigo no Lendo!`} Abra o app, toque em Grupos > Entrar em um grupo e digite ${code} (${until ? `vale até ${until}` : 'vale por até 7 dias'}).`);
   const remove = async () => {
     setSheet(null);
     if (!(await confirmar('Apagar o grupo? Posts e conversas serão perdidos.', 'Apagar grupo'))) return;

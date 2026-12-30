@@ -30,4 +30,5 @@ Todos: `<Loading error={...}>` só mostra "Tentar de novo" se receber `onRetry`.
 - Erros de formulário na tela (`src/ui/validate.js`), tema claro/escuro, logo nova, visual, puxar para atualizar.
 - Editar publicação, salvar publicações (aba Salvos), chat privado entre quem se segue (`src/features/chat/`).
 - Suporte: lendoaplicativo@gmail.com.
-- Pendente: aplicar a denúncia de mensagem privada no banco (aguarda confirmação do dono); testar em aparelho.
+- Denúncia de mensagem privada aplicada no banco (só o destinatário denuncia; testada). Busca de pessoas e mensagens no chat.
+- Pendente: testar em aparelho.

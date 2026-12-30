@@ -34,7 +34,7 @@ function Mine() {
     if (last) s = s.or(`joined_at.lt."${last.joined_at}",and(joined_at.eq."${last.joined_at}",group_id.lt.${last.group_id})`);
     return q(s);
   });
-  return <List list={list} map={(r) => r.groups} title="Você ainda não está em um grupo">Descubra um grupo aberto, crie o seu ou entre com um código.</List>;
+  return <List list={list} map={(r) => r.groups} title="Você ainda não está em um grupo">Toque em "Entrar em um grupo" ou crie o seu.</List>;
 }
 
 /** Grupos abertos (ou maratonas em andamento), do maior para o menor. */
@@ -65,12 +65,13 @@ export function GroupsHome() {
   const change = (t) => { lastTab = t; setTab(t); };
   return (
     <>
-      <Header title="Grupos" noBack right={<button class="btn small ghost" onClick={() => go('/join')}>Tenho um código</button>} />
+      <Header title="Grupos" noBack />
       <Tabs items={[['mine', 'Meus grupos'], ['find', 'Descobrir'], ['marathon', 'Maratonas']]} value={tab} onChange={change} />
       <div class="page">
         <button class="btn" onClick={() => go('/group-new?kind=' + (tab === 'marathon' ? 'marathon' : 'club'))}>
           <Icon name="plus" size={18} />{tab === 'marathon' ? 'Criar maratona' : 'Criar clube'}
         </button>
+        <button class="btn ghost" onClick={() => go('/join')}><Icon name="users" size={18} />Entrar em um grupo</button>
         {tab === 'mine' ? <Mine /> : <Discover key={tab} kind={tab === 'find' ? 'club' : 'marathon'} />}
       </div>
     </>
@@ -89,8 +90,9 @@ export function Join({ code = '' }) {
   };
   return (
     <>
-      <Header title="Tenho um código" />
+      <Header title="Entrar em um grupo" />
       <form class="page" onSubmit={submit}>
+        <h2>Recebeu um convite?</h2>
         <label class="field">Código do convite
           <input class="g-code" data-required="Digite o código do convite que você recebeu." value={value} required maxLength={20} autocapitalize="characters" autocomplete="off" spellcheck={false}
             onInput={(e) => setValue(e.target.value.toUpperCase().replace(/\s/g, ''))} />
@@ -98,6 +100,10 @@ export function Join({ code = '' }) {
         <p class="muted">O convite vale por 7 dias. Peça um novo se este não funcionar.</p>
         <button class="btn" disabled={busy}>Entrar no grupo</button>
       </form>
+      <div class="page">
+        <h2>Grupos abertos</h2>
+        <Discover kind="club" />
+      </div>
     </>
   );
 }
