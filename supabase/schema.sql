@@ -1087,3 +1087,35 @@ do $$ declare f regprocedure; begin
     execute format('grant execute on function %s to authenticated', f);
   end loop;
 end $$;
+
+-- Migração: índices nas chaves estrangeiras e livro enviado em conversas
+alter table public.direct_messages add column book_id bigint references public.books(id) on delete set null;
+alter table public.messages add column book_id bigint references public.books(id) on delete set null;
+grant insert (book_id) on public.direct_messages to authenticated;
+grant insert (book_id) on public.messages to authenticated;
+create index on public.direct_messages (book_id);
+create index on public.messages (book_id);
+create index on public.messages (channel_id, created_at desc, id desc);
+create index on public.messages (user_id);
+create index on public.poll_votes (user_id);
+create index on public.poll_votes (option_id);
+create index on public.group_sanctions (user_id);
+create index on public.follows (following_id);
+create index on public.blocks (blocked_id);
+create index on public.reports (reported_user_id);
+create index on public.reports (post_id);
+create index on public.reports (message_id);
+create index on public.books (created_by);
+create index on public.user_books (book_id);
+create index on public.shelf_books (book_id);
+create index on public.poll_options (post_id);
+create index on public.poll_options (book_id);
+create index on public.groups (owner_id);
+create index on public.groups (current_book_id);
+create index on public.group_members (user_id);
+create index on public.group_books (book_id);
+create index on public.posts (book_id);
+create index on public.posts (repost_of);
+create index on public.post_likes (user_id);
+create index on public.notifications (actor_id);
+create index on public.notifications (post_id);

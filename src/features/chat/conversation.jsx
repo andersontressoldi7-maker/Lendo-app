@@ -5,10 +5,12 @@ import { go } from '../../lib/router.js';
 import { Header, Icon, Avatar, Sheet, Loading, Empty, useAsync, confirmar, run } from '../../ui/index.jsx';
 import { fail, clearError } from '../../ui/validate.js';
 import { useLive } from './live.js';
+import { BookPicker } from '../shelf/index.jsx';
+import { BookMsg, BOOK_FIELDS, bookText } from '../../ui/bookmsg.jsx';
 import { hour, dayLabel } from './time.js';
 
 const SIZE = 30;
-const FIELDS = 'id,sender_id,recipient_id,content,read_at,created_at';
+const FIELDS = 'id,sender_id,recipient_id,content,read_at,created_at,' + BOOK_FIELDS;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const order = (a, b) => new Date(a.created_at) - new Date(b.created_at) || a.id - b.id;
 const merge = (a, b) => [...new Map([...a, ...b].map((m) => [m.id, m])).values()].sort(order);
@@ -50,6 +52,7 @@ function Chat({ other }) {
   const [text, setText] = useState('');
   const [selected, setSelected] = useState(null);
   const [reporting, setReporting] = useState(null);
+  const [picking, setPicking] = useState(false);
   const [busy, act] = useBusy();
   const [loadingOld, actOld] = useBusy();
   const current = useRef([]);
@@ -77,6 +80,8 @@ function Chat({ other }) {
     if (eventType === 'DELETE') return update((l) => l.filter((m) => m.id !== old.id));
     if (row.sender_id !== other.id && row.recipient_id !== other.id) return;
     if (eventType === 'INSERT' && nearBottom()) scroll.current = 'bottom';
+    // O evento vem sem a capa do livro: busca a mensagem completa.
+    if (row.book_id) return q(sb.from('direct_messages').select(FIELDS).eq('id', row.id).maybeSingle()).then((full) => full && update((l) => merge(l, [full])), () => {});
     update((l) => merge(l, [row]));
   }, [other.id]);
 
@@ -125,6 +130,21 @@ function Chat({ other }) {
     });
   };
 
+  const sendBook = async (book) => {
+    setPicking(false);
+    if (!(await confirmar(`Enviar "${book.title}"?`, 'Enviar livro'))) return;
+    act(async () => {
+      let row;
+      try { row = await q(sb.from('direct_messages').insert({ recipient_id: other.id, content: bookText(book), book_id: book.id }).select(FIELDS).single()); }
+      catch (err) {
+        if (/row-level security/i.test(err.message)) return setAllowed(false);
+        throw err;
+      }
+      scroll.current = 'bottom';
+      update((old) => merge(old, [row]));
+    });
+  };
+
   const remove = async (m) => {
     setSelected(null);
     if (!(await confirmar('Apagar esta mensagem para os dois?', 'Apagar'))) return;
@@ -151,7 +171,7 @@ function Chat({ other }) {
                   {(!i || dayLabel(list[i - 1].created_at) !== day) && <p class="dm-day">{day}</p>}
                   <div class={'dm-msg' + (mine ? ' mine' : '')}>
                     <div class="dm-bubble">
-                      <p class="dm-text">{m.content}</p>
+                      {m.book ? <BookMsg book={m.book} /> : <p class="dm-text">{m.content}</p>}
                       <div class="dm-meta">
                         <time class="muted">{hour(m.created_at)}</time>
                         {mine && <span class={'dm-tick' + (m.read_at ? ' read' : '')} role="img" aria-label={m.read_at ? 'Visualizada' : 'Enviada'}><Icon name={m.read_at ? 'checks' : 'check'} size={16} /></span>}
@@ -170,6 +190,7 @@ function Chat({ other }) {
         <div class="dm-bar">
           {allowed ? (
             <form class="row" onSubmit={send} noValidate>
+              <button type="button" class="icon" onClick={() => setPicking(true)} aria-label="Enviar um livro"><Icon name="book" /></button>
               <input ref={input} class="grow" value={text} onInput={(e) => setText(e.target.value)} maxLength={600} placeholder="Escreva uma mensagem" aria-label="Mensagem" enterkeyhint="send" autocomplete="off" />
               <button class="btn" disabled={busy} aria-label="Enviar"><Icon name="send" size={20} /></button>
             </form>
@@ -189,6 +210,7 @@ function Chat({ other }) {
             : <button class="btn ghost" onClick={() => { setReporting(selected); setSelected(null); }}>Denunciar mensagem</button>}
         </Sheet>
       )}
+      {picking && <BookPicker onClose={() => setPicking(false)} onPick={sendBook} />}
       {reporting && <ReportSheet title="Denunciar mensagem" target={{ dm_id: reporting.id }} onClose={() => setReporting(null)} />}
     </div>
   );

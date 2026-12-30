@@ -4,9 +4,11 @@ import { sb, me, q } from '../../lib/sb.js';
 import { go } from '../../lib/router.js';
 import { Header, Icon, Avatar, Sheet, Loading, Empty, useAsync, confirmar, toast, run } from '../../ui/index.jsx';
 import { useBusy, ehModeracao } from './util.jsx';
+import { BookPicker } from '../shelf/index.jsx';
+import { BookMsg, BOOK_FIELDS, bookText } from '../../ui/bookmsg.jsx';
 
 const SIZE = 30;
-const FIELDS = 'id,user_id,content,created_at,profiles!messages_user_id_fkey(id,username,display_name,avatar_url)';
+const FIELDS = 'id,user_id,content,created_at,profiles!messages_user_id_fkey(id,username,display_name,avatar_url),' + BOOK_FIELDS;
 const order = (a, b) => new Date(a.created_at) - new Date(b.created_at) || a.id - b.id;
 const merge = (a, b) => [...new Map([...a, ...b].map((m) => [m.id, m])).values()].sort(order);
 const page = (channelId, before) => {
@@ -42,6 +44,7 @@ function Chat({ room, member, reload }) {
   const [text, setText] = useState('');
   const [selected, setSelected] = useState(null);
   const [reporting, setReporting] = useState(null);
+  const [picking, setPicking] = useState(false);
   const [busy, act] = useBusy();
   const [loadingOld, actOld] = useBusy();
   const current = useRef([]);
@@ -111,6 +114,22 @@ function Chat({ room, member, reload }) {
     });
   };
 
+  const sendBook = async (book) => {
+    setPicking(false);
+    if (!(await confirmar(`Enviar "${book.title}"?`, 'Enviar livro'))) return;
+    act(async () => {
+      let row;
+      try { row = await q(sb.from('messages').insert({ channel_id: room.id, content: bookText(book), book_id: book.id }).select(FIELDS).single()); }
+      catch (err) {
+        if (!/row-level security/i.test(err.message)) throw err;
+        await reload();
+        throw new Error('Você não pode enviar mensagens nesta sala.');
+      }
+      scroll.current = 'bottom';
+      update((old) => merge(old, [row]));
+    });
+  };
+
   const remove = async (m) => {
     setSelected(null);
     if (!(await confirmar('Apagar esta mensagem?', 'Apagar'))) return;
@@ -139,7 +158,7 @@ function Chat({ room, member, reload }) {
                       <b class="context grow g-clip">{mine ? 'Você' : m.profiles?.display_name}</b>
                       <button class="g-dots" aria-label="Opções da mensagem" onClick={() => setSelected(m)}><Icon name="more" size={18} /></button>
                     </div>
-                    <p class="g-text">{m.content}</p>
+                    {m.book ? <BookMsg book={m.book} /> : <p class="g-text">{m.content}</p>}
                     <time class="muted">{new Date(m.created_at).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })}</time>
                   </div>
                 </div>
@@ -152,6 +171,7 @@ function Chat({ room, member, reload }) {
       <div class="g-bar">
         {member.is_muted ? <p class="g-warn"><Icon name="warn" size={18} /> Você está silenciado neste grupo e não pode enviar mensagens.</p> : (
           <form class="row" onSubmit={send}>
+            <button type="button" class="icon" onClick={() => setPicking(true)} aria-label="Enviar um livro"><Icon name="book" /></button>
             <input class="grow" value={text} onInput={(e) => setText(e.target.value)} maxLength={600} placeholder="Escreva uma mensagem" aria-label="Mensagem" enterkeyhint="send" />
             <button class="btn" disabled={busy || !text.trim()} aria-label="Enviar"><Icon name="send" size={20} /></button>
           </form>
@@ -164,6 +184,7 @@ function Chat({ room, member, reload }) {
           {selected.user_id !== me.id && <button class="btn ghost" onClick={() => { setReporting(selected); setSelected(null); }}>Denunciar mensagem</button>}
         </Sheet>
       )}
+      {picking && <BookPicker onClose={() => setPicking(false)} onPick={sendBook} />}
       {reporting && <ReportSheet title="Denunciar mensagem" target={{ message_id: reporting.id }} onClose={() => setReporting(null)} />}
     </div>
   );
