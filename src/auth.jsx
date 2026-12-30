@@ -1,6 +1,6 @@
 import { useState } from 'preact/hooks';
 import { sb, friendly, SITE } from './lib/sb.js';
-import { Icon, logo } from './ui/index.jsx';
+import { Icon, logo, ThemeButton } from './ui/index.jsx';
 import { fail, clearError } from './ui/validate.js';
 
 export function Auth() {
@@ -48,6 +48,7 @@ export function Auth() {
   }
   return (
     <div class="auth">
+      <div class="auth-theme"><ThemeButton /></div>
       <div class="auth-hero">
         <div class="logo-disc"><img src={logo} alt="" /></div>
         <h1>Lendo</h1><p class="tagline">A rede social de quem lê</p>
@@ -64,7 +65,7 @@ export function Auth() {
           <div class="input" key="name"><Icon name="user" size={19} /><input name="name" data-required="Escreva seu nome." placeholder="Seu nome" required maxLength={80} autocomplete="name" /></div>
           <div class="input" key="username"><span class="at">@</span><input name="username" data-required="Escolha um nome de usuário." data-hint="Use de 3 a 30 caracteres: letras sem acento, números, ponto ou _. Sem espaços." placeholder="Usuário (ex.: mari_leituras)" required pattern="[A-Za-z0-9_.]{3,30}" autocapitalize="off" /></div>
         </>}
-        <div class="input" key="email"><Icon name="send" size={19} /><input name="email" type="email" data-required="Digite seu e-mail." placeholder="E-mail" required autocomplete="email" /></div>
+        <div class="input" key="email"><Icon name="mail" size={19} /><input name="email" type="email" data-required="Digite seu e-mail." placeholder="E-mail" required autocomplete="email" /></div>
         <div class="input" key="password">
           <Icon name="lock" size={19} />
           <input name="password" type={show ? 'text' : 'password'} data-required="Digite sua senha." placeholder={signup ? 'Crie uma senha (8 ou mais)' : 'Senha'} required minLength={signup ? 8 : undefined} autocomplete={signup ? 'new-password' : 'current-password'} />

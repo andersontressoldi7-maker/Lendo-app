@@ -5,6 +5,7 @@ import { back, go } from '../lib/router.js';
 import { Icon } from './icons.jsx';
 import logo from './logo.png';
 import './validate.js';
+import { setTheme } from './theme.js';
 export { Icon, logo };
 
 let timer;
@@ -39,6 +40,14 @@ export const Splash = ({ error, onRetry }) => (
   </div>
 );
 export const Empty = ({ title, children }) => <div class="empty"><span class="empty-art"><Icon name="book" size={30} /></span><h3>{title}</h3><p class="muted">{children}</p></div>;
+
+/** Botão sol/lua: troca entre claro e escuro. */
+export function ThemeButton() {
+  const read = () => document.documentElement.dataset.theme === 'dark';
+  const [dark, set] = useState(read);
+  useEffect(() => { const f = () => set(read()); addEventListener('tema', f); return () => removeEventListener('tema', f); }, []);
+  return <button type="button" class="icon" onClick={() => setTheme(dark ? 'light' : 'dark')} aria-label={dark ? 'Usar modo claro' : 'Usar modo escuro'} title={dark ? 'Modo claro' : 'Modo escuro'}><Icon name={dark ? 'sun' : 'moon'} /></button>;
+}
 
 export const Header = ({ title, noBack, right }) => (
   <header class="top">

@@ -2,7 +2,7 @@ import { useUnreadDMs } from '../chat/index.jsx';
 import { useEffect, useState } from 'preact/hooks';
 import { sb, me } from '../../lib/sb.js';
 import { go } from '../../lib/router.js';
-import { Icon, Avatar, Tabs, logo } from '../../ui/index.jsx';
+import { Icon, Avatar, Tabs, logo, ThemeButton } from '../../ui/index.jsx';
 import { Posts } from './lists.jsx';
 import { forget } from './data.js';
 
@@ -30,7 +30,9 @@ export function Home() {
     <>
       <header class="top">
         <img src={logo} alt="" width="30" /><h1 class="fd-brand">Lendo</h1>
-        <button class="fd-search" onClick={() => go('/search')} aria-label="Buscar"><Icon name="search" size={18} /></button>
+        <span class="grow" />
+        <button class="icon" onClick={() => go('/search')} aria-label="Buscar"><Icon name="search" /></button>
+        <ThemeButton />
         <button class="icon" onClick={() => go('/messages')} aria-label={dms ? `Mensagens, ${dms} não lidas` : 'Mensagens'}>
           <Icon name="comment" />{dms > 0 && <span class="fd-count">{dms > 99 ? '99+' : dms}</span>}
         </button>

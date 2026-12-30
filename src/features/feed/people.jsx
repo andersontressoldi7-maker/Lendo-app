@@ -2,7 +2,7 @@ import { canMessage } from '../chat/index.jsx';
 import { useEffect, useState } from 'preact/hooks';
 import { sb, q, me } from '../../lib/sb.js';
 import { go } from '../../lib/router.js';
-import { Header, Icon, Avatar, Cover, Tabs, Sheet, Loading, Empty, run, useAsync, toast } from '../../ui/index.jsx';
+import { Header, Icon, Avatar, Cover, Tabs, Sheet, Loading, Empty, run, useAsync, toast, ThemeButton } from '../../ui/index.jsx';
 import { useCursor, useKept, forget, page, PERSON } from './data.js';
 import { block } from './PostCard.jsx';
 import { Posts, More, Saved } from './lists.jsx';
@@ -76,7 +76,7 @@ export function Profile({ id }) {
 
   useEffect(() => { setDm(false); if (!own) canMessage(uid).then(setDm); }, [uid, data?.follows]);
   const header = <Header title={own ? 'Perfil' : data?.user ? '@' + data.user.username : 'Perfil'} noBack={!id}
-    right={own && <button class="icon" onClick={() => go('/settings')} aria-label="Configurações"><Icon name="gear" /></button>} />;
+    right={own && <><ThemeButton /><button class="icon" onClick={() => go('/settings')} aria-label="Configurações"><Icon name="gear" /></button></>} />;
   if (!data) return <>{header}<Loading error={error} onRetry={reload} /></>;
   const { user } = data;
   if (!user) return <>{header}<Empty title="Perfil não encontrado" /></>;
@@ -102,7 +102,7 @@ export function Profile({ id }) {
         </div>
         {own ? <button class="btn ghost" onClick={() => go('/settings')}>Editar perfil</button>
           : data.blocked ? <button class="btn ghost" disabled={busy} onClick={unblock}>Desbloquear</button>
-            : <div class="wrap">
+            : <div class="actions">
               <button class={'btn grow' + (data.follows ? ' ghost' : '')} disabled={busy} onClick={toggle}>{data.follows ? 'Deixar de seguir' : 'Seguir'}</button>
               {dm && <button class="btn" onClick={() => go('/dm/' + uid)}>Mensagem</button>}
               <button class="btn ghost" disabled={busy} onClick={async () => { if (await block(user)) reload(); }}>Bloquear</button>
