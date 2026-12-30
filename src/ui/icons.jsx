@@ -9,6 +9,7 @@ const P = {
   bookmark: 'M6 3h12v18l-6-4.5L6 21z', edit: 'M4 20h4L19 9l-4-4L4 16zM13.5 6.5l4 4',
   sun: 'M12 16a4 4 0 1 0 0-8 4 4 0 0 0 0 8M12 2v2M12 20v2M2 12h2M20 12h2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4', moon: 'M20 14.5A8.5 8.5 0 0 1 9.5 4 8.5 8.5 0 1 0 20 14.5z',
   mail: 'M3 6h18v12H3zM3 7l9 6 9-6',
+  checks: 'M2 13l4.500 4.500L16 8M11.500 16.500l1 1L22 8',
   lock: 'M5 11h14v10H5zM8 11V7a4 4 0 0 1 8 0v4', send: 'M3 11l18-8-8 18-2-8z', trophy: 'M8 4h8v6a4 4 0 0 1-8 0zM8 6H4a4 4 0 0 0 4 5M16 6h4a4 4 0 0 1-4 5M12 14v4M8 21h8', warn: 'M12 3 2 20h20zM12 10v4M12 17h.01',
 };
 export const Icon = ({ name, size = 22, fill = false }) => (

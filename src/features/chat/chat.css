@@ -26,3 +26,6 @@
 .dm-list{gap:0;padding:0}
 .dm-list>.btn{margin:0 16px}
 .dm-list .dm-item{border:0;border-bottom:1px solid var(--line);border-radius:0;box-shadow:none}
+.dm-tick{display:inline-flex;margin-left:3px;color:var(--muted)}
+.dm-tick.read{color:#1D8CE0}
+:root[data-theme=dark] .dm-tick.read{color:#53BDEB}

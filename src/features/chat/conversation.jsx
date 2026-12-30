@@ -153,6 +153,7 @@ function Chat({ other }) {
                       <p class="dm-text">{m.content}</p>
                       <div class="dm-meta">
                         <time class="muted">{hour(m.created_at)}</time>
+                        {mine && <span class={'dm-tick' + (m.read_at ? ' read' : '')} role="img" aria-label={m.read_at ? 'Visualizada' : 'Enviada'}><Icon name={m.read_at ? 'checks' : 'check'} size={16} /></span>}
                         <button class="dm-dots" aria-label="Opções da mensagem" onClick={() => setSelected(m)}><Icon name="more" size={18} /></button>
                       </div>
                     </div>

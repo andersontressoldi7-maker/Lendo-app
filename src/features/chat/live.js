@@ -24,6 +24,8 @@ export function useLive(sync, on, deps = []) {
         .on('postgres_changes', { ...table, event: 'INSERT', filter: 'recipient_id=eq.' + me.id }, event)
         .on('postgres_changes', { ...table, event: 'INSERT', filter: 'sender_id=eq.' + me.id }, event)
         .on('postgres_changes', { ...table, event: 'UPDATE', filter: 'recipient_id=eq.' + me.id }, event)
+        // Avisa quando a outra pessoa visualizou o que eu mandei.
+        .on('postgres_changes', { ...table, event: 'UPDATE', filter: 'sender_id=eq.' + me.id }, event)
         // Exclusões não aceitam filtro no realtime; chega só o id.
         .on('postgres_changes', { ...table, event: 'DELETE' }, event)
         .subscribe((status) => status === 'SUBSCRIBED' && refresh());
