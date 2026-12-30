@@ -15,6 +15,7 @@ function Birth() {
     e.preventDefault();
     if (!born || born < '1900-01-01') return fail('[data-f=nascimento]', 'Informe sua data de nascimento.');
     if (ageFrom(born) < 13) return fail('[data-f=nascimento]', 'O Lendo é para pessoas com 13 anos ou mais.');
+    if (!(await confirmar(`Nascimento em ${born.split('-').reverse().join('/')}: ${ageFrom(born)} anos. Está certo? Depois só o suporte altera.`, 'Sim, está certo'))) return;
     await run(async () => { await q(sb.rpc('set_birth', { born })); await loadStatus(); toast('Data salva'); go('/'); });
   }
   return (

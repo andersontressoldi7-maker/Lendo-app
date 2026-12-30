@@ -244,3 +244,9 @@ main.has-fab.two{padding-bottom:calc(var(--nav) + 156px + var(--ad,0px))}
 .fd-who>.age-tag,.fd-who>.guard-tag,.fd-who>.owner-tag{margin-left:0}
 .g-msg .g-clip{white-space:normal;overflow:visible}
 .page form>.btn{margin-top:10px}
+/* bandeirinha na mesma altura do menu ··· */
+.icon.fd-flag-btn{height:48px;margin:-12px 0}
+/* aceite dos termos: caixa junto da primeira linha e links dentro do texto */
+.auth label.check{align-items:flex-start;line-height:1.6}
+.auth label.check input{margin-top:2px}
+.auth label.check a:not(.btn){display:inline;padding:10px 0}

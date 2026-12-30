@@ -1,6 +1,6 @@
 import { useState } from 'preact/hooks';
 import { sb, friendly, SITE } from './lib/sb.js';
-import { Icon, logo, ThemeButton } from './ui/index.jsx';
+import { Icon, logo, ThemeButton, confirmar } from './ui/index.jsx';
 import { fail, clearError } from './ui/validate.js';
 import { ageFrom, markUnderage, markedUnderage } from './lib/age.js';
 
@@ -31,8 +31,10 @@ export function Auth() {
     const f = Object.fromEntries(new FormData(form));
     if (signup && !f.name.trim()) return fail('.auth [name=name]', 'Escreva seu nome.');
     if (signup) {
-      if (markedUnderage()) return setError('O Lendo é para pessoas com 13 anos ou mais.');
+      if (markedUnderage()) return setError('Há menos de 24 horas foi informada neste aparelho uma idade abaixo de 13 anos. Por segurança, o cadastro fica bloqueado até completar esse prazo.');
       if (!f.birth || f.birth < '1900-01-01') return fail('.auth [name=birth]', 'Informe sua data de nascimento.');
+      // Pergunta para todo mundo, sem dizer qual é o mínimo: quem digitou errado corrige antes.
+      if (!(await confirmar(`Nascimento em ${f.birth.split('-').reverse().join('/')}: ${ageFrom(f.birth)} anos. Está certo?`, 'Sim, está certo'))) return fail('.auth [name=birth]', 'Corrija a data de nascimento.');
       if (ageFrom(f.birth) < 13) { markUnderage(); return setError('O Lendo é para pessoas com 13 anos ou mais.'); }
     }
     setBusy(true);
