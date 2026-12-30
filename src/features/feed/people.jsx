@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'preact/hooks';
 import { sb, q, me } from '../../lib/sb.js';
 import { go } from '../../lib/router.js';
-import { Header, Icon, Avatar, Cover, Tabs, Sheet, Loading, Empty, run, useAsync } from '../../ui/index.jsx';
+import { Header, Icon, Avatar, Cover, Tabs, Sheet, Loading, Empty, run, useAsync, toast } from '../../ui/index.jsx';
 import { useCursor, useKept, forget, page, PERSON } from './data.js';
 import { block } from './PostCard.jsx';
 import { Posts, More } from './lists.jsx';
@@ -60,6 +60,7 @@ export function Profile({ id }) {
   const [tab, setTab] = useState('posts');
   const [sheet, setSheet] = useState(null);
   const [busy, setBusy] = useState(false);
+  const [reporting, setReporting] = useState(false);
   const [data, reload, error] = useAsync(async () => {
     const head = (col) => sb.from('follows').select('*', { count: 'exact', head: true }).eq(col, uid);
     const [user, followers, following, follow, blocked] = await Promise.all([
@@ -101,12 +102,30 @@ export function Profile({ id }) {
             : <div class="row">
               <button class={'btn grow' + (data.follows ? ' ghost' : '')} disabled={busy} onClick={toggle}>{data.follows ? 'Deixar de seguir' : 'Seguir'}</button>
               <button class="btn ghost" disabled={busy} onClick={async () => { if (await block(user)) reload(); }}>Bloquear</button>
+              <button class="btn ghost" onClick={() => setReporting(true)}>Denunciar</button>
             </div>}
       </div>
       {data.blocked ? <Empty title="Você bloqueou este usuário">Desbloqueie para ver as publicações.</Empty> : <>
         <Tabs items={[['posts', 'Publicações'], ['shelf', 'Estante']]} value={tab} onChange={setTab} />
         {tab === 'posts' ? <Posts key={uid} filter={{ userId: uid }} /> : <Shelf userId={uid} />}
       </>}
+      {reporting && (
+        <Sheet title={'Denunciar @' + user.username} onClose={() => setReporting(false)}>
+          <form class="fd-form" onSubmit={(e) => {
+            e.preventDefault();
+            const reason = new FormData(e.target).get('reason').trim();
+            if (reason) run(async () => {
+              const { error } = await sb.from('reports').insert({ reported_user_id: uid, reason });
+              if (error && error.code !== '23505') throw new Error(error.message);
+              toast(error ? 'Você já denunciou essa conta.' : 'Denúncia enviada. Obrigado.');
+              setReporting(false);
+            });
+          }}>
+            <textarea name="reason" placeholder="Qual é o problema?" maxLength={300} required />
+            <button class="btn">Enviar denúncia</button>
+          </form>
+        </Sheet>
+      )}
       {sheet && <Follows userId={uid} kind={sheet} onClose={() => setSheet(null)} />}
     </>
   );

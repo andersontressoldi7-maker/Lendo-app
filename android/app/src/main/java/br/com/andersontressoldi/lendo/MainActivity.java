@@ -1,4 +1,4 @@
-package br.com.lendo.app;
+package br.com.andersontressoldi.lendo;
 
 import com.getcapacitor.BridgeActivity;
 

@@ -10,7 +10,7 @@ h1{font-size:20px}h2{font-size:17px}h3{font-size:15px}
 img{display:block;max-width:100%}
 button,input,textarea,select{font:inherit;color:inherit}
 button{cursor:pointer;background:none;border:0}
-.top{position:sticky;top:0;z-index:5;display:flex;align-items:center;gap:8px;padding:10px 12px;background:var(--cream);border-bottom:1px solid var(--line)}
+.top{padding-top:calc(10px + env(safe-area-inset-top))!important;position:sticky;top:0;z-index:5;display:flex;align-items:center;gap:8px;padding:10px 12px;background:var(--cream);border-bottom:1px solid var(--line)}
 .top .right{margin-left:auto;display:flex;gap:4px;align-items:center}
 .icon{display:inline-grid;place-items:center;min-width:40px;height:40px;border-radius:12px;position:relative}
 .btn{display:inline-flex;justify-content:center;align-items:center;gap:6px;min-height:44px;padding:0 18px;border-radius:12px;background:var(--forest);color:#fff;font-weight:600;border:1px solid var(--forest)}
@@ -49,4 +49,5 @@ label.check{display:flex;align-items:center;gap:10px}label.check input{width:20p
 #toast.on{opacity:1}
 .auth{min-height:100dvh;display:flex;flex-direction:column;justify-content:center;gap:12px;padding:24px}
 .auth>img{width:110px;margin:0 auto}.auth h1{text-align:center;color:var(--forest);font-size:36px}
+.auth a,.legal a{color:var(--forest);font-weight:600}
 .badge{position:absolute;top:4px;right:4px;width:9px;height:9px;border-radius:50%;background:var(--terra)}

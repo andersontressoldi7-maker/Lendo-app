@@ -1,2 +1,2 @@
-{ "appId": "br.com.lendo.app", "appName": "Lendo", "webDir": "dist",
-  "android": { "adjustMarginsForEdgeToEdge": "auto", "backgroundColor": "#F5F2EB" } }
+{ "appId": "br.com.andersontressoldi.lendo", "appName": "Lendo", "webDir": "dist",
+  "android": { "backgroundColor": "#F5F2EB" } }

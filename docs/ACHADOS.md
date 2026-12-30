@@ -17,3 +17,10 @@ Todos: `<Loading error={...}>` só mostra "Tentar de novo" se receber `onRetry`.
 - Convite é só código; repositório privado não serve de link de download para outras pessoas.
 - Sem tela de revisão de denúncias fora dos grupos, spoiler por capítulo, push, presença no chat.
 - Testar em aparelho: teclado cobrindo o chat, capas no card, câmera.
+
+## Preparação para a Play Store (30/12/2026)
+
+- Capacitor 8, Android API 36, AAB assinado quando os segredos `KEYSTORE_BASE64` e `KEYSTORE_PASSWORD` existem.
+- Aceite dos termos no cadastro, suporte e links legais nas configurações, denúncia de usuário e tela de análise (`/admin`).
+- Páginas públicas: https://lendo-site.andersontressoldi7.workers.dev (fonte em `site/`).
+- Pendente: inserir o id do dono em `app.admins` depois que a conta existir; testar em aparelho; formulários do Play Console.

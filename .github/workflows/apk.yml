@@ -1,4 +1,4 @@
-name: Gerar APK
+name: Gerar APK e AAB
 on:
   push:
     branches: [main]
@@ -18,12 +18,33 @@ jobs:
       - run: npm ci
       - run: npm run build
       - run: npx cap sync android
-      - run: chmod +x gradlew && ./gradlew assembleDebug --no-daemon
+      - name: Preparar a chave de assinatura (se cadastrada)
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+        run: |
+          if [ -n "$KEYSTORE_BASE64" ]; then
+            echo "$KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/lendo.jks"
+            echo "KEYSTORE_FILE=$RUNNER_TEMP/lendo.jks" >> "$GITHUB_ENV"
+          fi
+      - name: Compilar
         working-directory: android
-      - run: cp android/app/build/outputs/apk/debug/app-debug.apk Lendo.apk
+        env:
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+        run: |
+          chmod +x gradlew
+          mkdir -p ../saida
+          if [ -n "$KEYSTORE_FILE" ]; then
+            ./gradlew assembleRelease bundleRelease --no-daemon
+            cp app/build/outputs/apk/release/app-release.apk ../saida/Lendo.apk
+            cp app/build/outputs/bundle/release/app-release.aab ../saida/Lendo.aab
+          else
+            echo "::warning::Sem a chave de assinatura: gerando só o APK de teste."
+            ./gradlew assembleDebug --no-daemon
+            cp app/build/outputs/apk/debug/app-debug.apk ../saida/Lendo-teste.apk
+          fi
       - uses: actions/upload-artifact@v4
-        with: { name: Lendo, path: Lendo.apk }
-      - name: Publicar o APK em Releases
+        with: { name: Lendo, path: saida/ }
+      - name: Publicar em Releases
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release create "apk-${{ github.run_number }}" Lendo.apk --target "${{ github.sha }}" --title "Lendo ${{ github.run_number }}" --notes "Baixe o Lendo.apk no celular e instale."
+        run: gh release create "v${{ github.run_number }}" saida/* --target "${{ github.sha }}" --title "Lendo ${{ github.run_number }}" --notes "Lendo.apk (ou Lendo-teste.apk) instala no celular. Lendo.aab vai para a Play Store."

@@ -1,5 +1,5 @@
 import { useState } from 'preact/hooks';
-import { sb, friendly } from './lib/sb.js';
+import { sb, friendly, SITE } from './lib/sb.js';
 import { logo, toast } from './ui/index.jsx';
 
 const msg = (m) => /invalid login/i.test(m) ? 'E-mail ou senha incorretos.'
@@ -35,6 +35,8 @@ export function Auth() {
       </>}
       <input name="email" type="email" placeholder="E-mail" required autocomplete="email" />
       <input name="password" type="password" placeholder="Senha (mínimo 8)" required minLength={8} />
+      {mode === 'signup' && <label class="check muted"><input type="checkbox" required />
+        <span>Tenho 13 anos ou mais e aceito os <a href={SITE + '/termos'} target="_blank" rel="noopener">Termos de uso</a> e a <a href={SITE + '/privacidade'} target="_blank" rel="noopener">Política de privacidade</a>.</span></label>}
       <button class="btn" disabled={busy}>{mode === 'login' ? 'Entrar' : 'Criar conta'}</button>
       <button type="button" class="btn ghost" onClick={() => setMode(mode === 'login' ? 'signup' : 'login')}>{mode === 'login' ? 'Criar uma conta' : 'Já tenho conta'}</button>
     </form>

@@ -523,3 +523,53 @@ $$ select not exists(select 1 from public.profiles where username=lower(u)) $$;
 revoke execute on function public.username_free(text) from public;
 grant execute on function public.username_free(text) to anon, authenticated;
 ;
+
+
+-- migração 5: admin_review_and_user_reports
+
+alter table public.reports add column reported_user_id uuid references public.profiles(id) on delete cascade;
+alter table public.reports drop constraint reports_check;
+alter table public.reports add constraint reports_one_target check (num_nonnulls(post_id, message_id, reported_user_id) = 1);
+alter table public.reports add constraint reports_user_once unique (reporter_id, reported_user_id);
+
+create table app.admins (user_id uuid primary key references public.profiles(id) on delete cascade);
+
+create function public.is_admin() returns boolean language sql stable security definer set search_path='' as
+$$ select exists(select 1 from app.admins where user_id=auth.uid()) $$;
+
+create function public.admin_reports() returns table (kind text, target text, author_id uuid, author text, content text, media_url text, reasons text, total int, last_at timestamptz)
+language plpgsql stable security definer set search_path='' as $$
+begin
+  if not public.is_admin() then raise exception 'Acesso restrito'; end if;
+  return query
+  select case when r.post_id is not null then 'post' when r.message_id is not null then 'message' else 'user' end,
+         coalesce(r.post_id::text, r.message_id::text, r.reported_user_id::text),
+         u.id, u.username, coalesce(p.content, m.content, u.bio, ''), coalesce(p.media_url, case when r.reported_user_id is not null then u.avatar_url end),
+         string_agg(distinct r.reason, ' | '), count(*)::int, max(r.created_at)
+  from public.reports r
+  left join public.posts p on p.id=r.post_id
+  left join public.messages m on m.id=r.message_id
+  join public.profiles u on u.id=coalesce(p.user_id, m.user_id, r.reported_user_id)
+  group by r.post_id, r.message_id, r.reported_user_id, u.id, u.username, u.bio, u.avatar_url, p.content, m.content, p.media_url
+  order by max(r.created_at) desc limit 100;
+end $$;
+
+create function public.admin_moderate(kind text, target text, remove boolean) returns void language plpgsql security definer set search_path='' as $$
+begin
+  if not public.is_admin() then raise exception 'Acesso restrito'; end if;
+  if kind='post' then
+    if remove then delete from public.posts where id=target::bigint;
+    else delete from public.reports where post_id=target::bigint; update public.posts set is_hidden=false where id=target::bigint; end if;
+  elsif kind='message' then
+    if remove then delete from public.messages where id=target::bigint;
+    else delete from public.reports where message_id=target::bigint; end if;
+  elsif kind='user' then
+    if remove then
+      if exists(select 1 from app.admins where user_id=target::uuid) then raise exception 'Essa conta é de administração'; end if;
+      delete from auth.users where id=target::uuid;
+    else delete from public.reports where reported_user_id=target::uuid; end if;
+  end if;
+end $$;
+
+revoke execute on function public.is_admin(), public.admin_reports(), public.admin_moderate(text,text,boolean) from public, anon;
+grant execute on function public.is_admin(), public.admin_reports(), public.admin_moderate(text,text,boolean) to authenticated;

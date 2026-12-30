@@ -6,11 +6,12 @@ import { PostPage } from './post.jsx';
 import { Profile, Search } from './people.jsx';
 import { Notifications } from './notifications.jsx';
 import { Settings } from './settings.jsx';
+import { Admin } from './admin.jsx';
 
 /** Contrato usado pelos grupos: lista os posts (com curtir, comentar, spoiler). */
 export const PostList = ({ groupId, userId, bookId }) => <Posts filter={{ groupId, userId, bookId }} />;
 
 export const routes = [
   ['/', Home], ['/me', Profile], ['/user/:id', Profile], ['/post/:id', PostPage], ['/compose', Compose],
-  ['/search', Search], ['/notifications', Notifications], ['/settings', Settings],
+  ['/search', Search], ['/notifications', Notifications], ['/settings', Settings], ['/admin', Admin],
 ];
