@@ -2,14 +2,14 @@
 import { logo } from '../../ui/index.jsx';
 
 const W = 1080, H = 1920;
-const font = (size, weight = 400) => `${weight} ${size}px Figtree, system-ui, sans-serif`;
+export const font = (size, weight = 400) => `${weight} ${size}px Figtree, system-ui, sans-serif`;
 /** Cores sempre das variáveis de styles.css. */
-const palette = () => {
+export const palette = () => {
   const css = getComputedStyle(document.documentElement);
   return Object.fromEntries(['forest', 'sage', 'terra', 'cream', 'ink', 'card', 'line', 'muted'].map((n) => [n, css.getPropertyValue('--' + n).trim()]));
 };
 
-function loadImage(src) {
+export function loadImage(src) {
   return new Promise((res) => {
     if (!src) return res(null);
     const img = new Image();
@@ -20,15 +20,17 @@ function loadImage(src) {
   });
 }
 
+export const loadFonts = () => Promise.all([400, 700].map((w) => document.fonts?.load(`${w} 40px Figtree`).catch(() => {})));
+// ?lendo=1 evita reaproveitar do cache a capa já baixada sem CORS
+export const loadCover = (url) => loadImage(url && /^https?:/.test(url) ? url + (url.includes('?') ? '&' : '?') + 'lendo=1' : url);
+
 export async function loadAssets(book) {
-  await Promise.all([400, 700].map((w) => document.fonts?.load(`${w} 40px Figtree`).catch(() => {})));
-  // ?lendo=1 evita reaproveitar do cache a capa já baixada sem CORS
-  const url = book.cover_url && /^https?:/.test(book.cover_url) ? book.cover_url + (book.cover_url.includes('?') ? '&' : '?') + 'lendo=1' : book.cover_url;
-  const [cover, mark] = await Promise.all([loadImage(url), loadImage(logo)]);
+  await loadFonts();
+  const [cover, mark] = await Promise.all([loadCover(book.cover_url), loadImage(logo)]);
   return { cover, mark };
 }
 
-function lines(ctx, text, width, max) {
+export function lines(ctx, text, width, max) {
   const out = [];
   let line = '';
   for (let word of String(text).split(/\s+/).filter(Boolean)) {
@@ -92,8 +94,15 @@ export function drawCard(canvas, { book, rating, tags, days, quote }, { cover, m
 
   if (rating) {
     ctx.font = font(72);
-    const full = Math.round(rating);
-    for (let i = 0; i < 5; i++) { ctx.fillStyle = i < full ? c.terra : c.line; ctx.fillText('★', W / 2 + (i - 2) * 82, y); }
+    for (let i = 0; i < 5; i++) {
+      const x = W / 2 + (i - 2) * 82, part = Math.min(1, Math.max(0, rating - i));
+      ctx.fillStyle = part >= 1 ? c.terra : c.line;
+      ctx.fillText('★', x, y);
+      if (part > 0 && part < 1) { // meia estrela: pinta só a metade esquerda
+        ctx.save(); ctx.beginPath(); ctx.rect(x - 45, y - 10, 45, 100); ctx.clip();
+        ctx.fillStyle = c.terra; ctx.fillText('★', x, y); ctx.restore();
+      }
+    }
     y += 94;
   }
 
@@ -128,8 +137,14 @@ export function drawCard(canvas, { book, rating, tags, days, quote }, { cover, m
     write(lines(ctx, `“${quote}”`, 880, Math.min(5, room)), y + 24, 50, c.forest);
   }
 
-  if (mark) ctx.drawImage(mark, W / 2 - 190, 1758, 90, 81);
+  footer(ctx, c, mark);
+}
+
+/** Assinatura do Lendo no pé das imagens compartilhadas. `top` é a altura onde começa. */
+export function footer(ctx, c, mark, top = 1752) {
+  ctx.textAlign = 'center';
+  if (mark) ctx.drawImage(mark, W / 2 - 190, top + 6, 90, 81);
   ctx.textAlign = 'left';
-  ctx.font = font(48, 700); ctx.fillStyle = c.forest; ctx.fillText('Lendo', W / 2 - 80, 1752);
-  ctx.font = font(26); ctx.fillStyle = c.muted; ctx.fillText('a rede social de quem lê', W / 2 - 80, 1812);
+  ctx.font = font(48, 700); ctx.fillStyle = c.forest; ctx.fillText('Lendo', W / 2 - 80, top);
+  ctx.font = font(26); ctx.fillStyle = c.muted; ctx.fillText('a rede social de quem lê', W / 2 - 80, top + 60);
 }

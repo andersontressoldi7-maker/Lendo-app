@@ -5,6 +5,8 @@ import { Header, Icon, Cover, Progress, Loading, Empty, useAsync } from '../../u
 import { STATUS, SIZE, percent, usePages } from './data.js';
 import { ReadingCard, NewShelfSheet, More } from './parts.jsx';
 import { useOnRead } from './ReadLog.jsx';
+import { DrawSheet } from './Draw.jsx';
+import { comma } from './insights.js';
 
 const select = () => sb.from('user_books').select('*, book:books(*)').eq('user_id', me.id);
 const recent = (query) => query.order('updated_at', { ascending: false }).order('book_id', { ascending: false });
@@ -43,7 +45,7 @@ const Tile = ({ ub }) => {
       <span class="st-art"><Cover book={ub.book} width={84} /></span>
       <strong class="st-title">{ub.book.title}</strong>
       {status === 'reading' ? <><span class="muted">{pct !== null ? `${pct}% lido` : `Pág. ${ub.current_page}`}</span><Progress value={pct} /></>
-        : <span class="muted">{status === 'want_to_read' ? 'Quero Ler' : status === 'read' && ub.rating ? '★ ' + Number(ub.rating) : status === 'dnf' && ub.dnf_reason ? ub.dnf_reason : ub.book.author}</span>}
+        : <span class="muted">{status === 'want_to_read' ? 'Quero Ler' : status === 'read' && ub.rating ? '★ ' + comma(Number(ub.rating)) : status === 'dnf' && ub.dnf_reason ? ub.dnf_reason : ub.book.author}</span>}
     </button>
   );
 };
@@ -78,6 +80,7 @@ export function Shelf() {
   const [filter, setFilter] = useState('reading');
   const [version, setVersion] = useState(0);
   const [adding, setAdding] = useState(false);
+  const [drawing, setDrawing] = useState(false);
   const header = (
     <Header title="Minha Estante" noBack right={
       <button class="icon" onClick={() => go('/add-book?scan=1')} aria-label="Adicionar livro por código de barras ou busca"><Glyph name="barcode" size={24} /></button>
@@ -96,6 +99,7 @@ export function Shelf() {
         </div>
 
         {filter === 'reading' && now && <ReadingCard ub={now} />}
+        {filter === 'want_to_read' && counts.want_to_read > 1 && <button type="button" class="btn ghost" onClick={() => setDrawing(true)}>Sortear meu próximo livro</button>}
         <Grid key={filter} status={filter} skip={filter === 'reading' ? now?.book_id : null} version={version} />
         <button type="button" class="btn" onClick={() => go('/add-book')}><Icon name="plus" size={18} />Adicionar livro</button>
 
@@ -105,6 +109,7 @@ export function Shelf() {
           {shelves.map((s) => <button type="button" key={s.id} class="chip" onClick={() => go('/shelves/' + s.id)}>{s.name} ({s.shelf_books?.[0]?.count || 0})</button>)}
         </div>
         <button type="button" class="btn ghost" onClick={() => setAdding(true)}>Nova estante</button>
+        {drawing && <DrawSheet onClose={() => setDrawing(false)} />}
         {adding && <NewShelfSheet onClose={() => setAdding(false)} onCreated={(s) => go('/shelves/' + s.id)} />}
       </div>
     </>

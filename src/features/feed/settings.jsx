@@ -3,6 +3,7 @@ import { fail } from '../../ui/validate.js';
 import { useState } from 'preact/hooks';
 import { sb, q, me, setMe, uploadImage, SITE } from '../../lib/sb.js';
 import { go } from '../../lib/router.js';
+import { exportLibrary } from '../../lib/export.js';
 import { Header, Avatar, confirmar, toast, run, useAsync } from '../../ui/index.jsx';
 import { useCursor, forget, page, removeMedia, PERSON } from './data.js';
 import { clearDrafts } from './draft.js';
@@ -42,6 +43,23 @@ async function deleteAccount() {
     go('/');
     toast('Conta excluída');
   });
+}
+
+function Library() {
+  const [busy, setBusy] = useState(false);
+  const download = async () => {
+    setBusy(true);
+    const ok = await run(exportLibrary);
+    setBusy(false);
+    if (ok === false) toast('Sua estante ainda está vazia');
+  };
+  return (
+    <section class="card fd-form">
+      <h2>Seus dados de leitura</h2>
+      <p class="muted">Uma planilha (CSV) com seus livros, notas, datas e citações, para guardar ou abrir no Excel.</p>
+      <button type="button" class="btn ghost" disabled={busy} onClick={download}>{busy ? 'Preparando…' : 'Baixar minha estante'}</button>
+    </section>
+  );
 }
 
 export function Settings() {
@@ -97,6 +115,7 @@ export function Settings() {
           <h2>Aparência</h2>
           <div class="segment">{[['auto', 'Automático'], ['light', 'Claro'], ['dark', 'Escuro']].map(([k, l]) => <button type="button" key={k} class={theme === k ? 'on' : ''} onClick={() => pickTheme(k)}>{l}</button>)}</div>
         </section>
+        <Library />
         <Blocked />
         <section class="card fd-form legal">
           <h2>Ajuda e informações</h2>

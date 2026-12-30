@@ -49,3 +49,17 @@
 .rl{display:flex;flex-direction:column;gap:12px}
 .rl-quick{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
 .mt-quote{white-space:pre-wrap;overflow-wrap:anywhere}
+
+/* Notas, retrospectiva, sorteio e citações */
+.rv-rate{display:flex;flex-direction:column;align-items:flex-start}
+.st-stars button.half{background:linear-gradient(90deg,var(--terra) 50%,var(--line) 50%);-webkit-background-clip:text;background-clip:text;color:transparent}
+.rv-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.rv-stat{display:flex;flex-direction:column;gap:2px;text-align:center}
+.rv-stat b{font-size:24px;line-height:1.2;color:var(--forest)}
+.rv-books{display:flex;flex-wrap:wrap;gap:8px}
+.rv-books button{padding:0}
+.rv-season{border-color:var(--sage)}
+.rv-remember{width:100%;text-align:left}
+.rv-clip{display:-webkit-box;-webkit-line-clamp:4;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:anywhere;font-style:italic}
+.rv-big{font-size:17px;font-style:italic}
+.rv-pick{overflow-wrap:anywhere;animation:rise .25s ease}

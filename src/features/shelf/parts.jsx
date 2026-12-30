@@ -4,6 +4,7 @@ import { sb, me, q } from '../../lib/sb.js';
 import { go } from '../../lib/router.js';
 import { Sheet, Loading, Progress, Cover, run } from '../../ui/index.jsx';
 import { percent, SHELF_IDEAS } from './data.js';
+import { comma } from './insights.js';
 
 export const Label = ({ label, children }) => <label class="field">{label}{children}</label>;
 
@@ -70,3 +71,20 @@ export function NewShelfSheet({ onClose, onCreated }) {
     </Sheet>
   );
 }
+
+/** Nota de meia em meia estrela. Tocar de novo na mesma estrela tira meia; mais uma vez, apaga a nota. */
+export function Stars({ value, onChange }) {
+  const v = Number(value) || 0;
+  const tap = (n) => onChange(v === n ? n - 0.5 : v === n - 0.5 ? 0 : n);
+  return (
+    <div class="rv-rate">
+      <span class="st-stars" role="group" aria-label={v ? `Nota ${comma(v)} de 5` : 'Sem nota'}>
+        {[1, 2, 3, 4, 5].map((n) => <button type="button" key={n} class={v >= n ? 'on' : v >= n - 0.5 ? 'half' : ''} aria-label={`${n} de 5`} onClick={() => tap(n)}>★</button>)}
+      </span>
+      <span class="muted">{v ? `${comma(v)} de 5 · toque de novo para ajustar` : 'Toque duas vezes para meia estrela'}</span>
+    </div>
+  );
+}
+
+/** Estrelas em texto, para a publicação da resenha. */
+export const starText = (v) => '★'.repeat(Math.floor(v)) + (v % 1 ? '½' : '') + '☆'.repeat(5 - Math.ceil(v));

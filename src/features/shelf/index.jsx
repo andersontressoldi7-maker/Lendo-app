@@ -6,10 +6,11 @@ import { AddBook } from './AddBook.jsx';
 import { Goals } from './Goals.jsx';
 import { Quotes } from './Quotes.jsx';
 import { Done } from './Done.jsx';
+import { Year } from './Year.jsx';
 
 export { BookPicker } from './search.jsx';
 export { ReadFab } from './ReadLog.jsx';
 export const routes = [
   ['/shelf', Shelf], ['/shelves/:id', CustomShelf], ['/book/:id', BookPage],
-  ['/add-book', AddBook], ['/goals', Goals], ['/quotes', Quotes], ['/done/:id', Done],
+  ['/add-book', AddBook], ['/goals', Goals], ['/quotes', Quotes], ['/done/:id', Done], ['/retrospectiva', Year],
 ];

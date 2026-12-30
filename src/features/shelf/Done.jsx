@@ -6,7 +6,7 @@ import { forget } from '../feed/data.js';
 import { shareCanvas } from '../../lib/share.js';
 import { Header, Loading, Empty, Icon, useAsync, run, toast } from '../../ui/index.jsx';
 import { day, myBook, changeStatus } from './data.js';
-import { Label } from './parts.jsx';
+import { Label, Stars, starText } from './parts.jsx';
 import { loadAssets, drawCard } from './card.js';
 
 const MOODS = ['devorador', 'emocionante', 'plot twist', 'divertido', 'tenso', 'romântico', 'reflexivo', 'me destruiu'];
@@ -59,7 +59,7 @@ function Editor({ ub }) {
   function post() {
     const text = review.trim();
     if (!text) return fail('[data-f=resenha]', 'Escreva sua resenha, ou toque em "Agora não".');
-    const stars = rating ? '★'.repeat(Math.round(rating)) + '☆'.repeat(5 - Math.round(rating)) + '\n' : '';
+    const stars = rating ? starText(rating) + '\n' : '';
     save(async () => {
       // Com spoiler, só vê quem já chegou à última página.
       const row = await q(sb.from('posts').insert({
@@ -76,7 +76,7 @@ function Editor({ ub }) {
       <section class="card fd-form">
         <h2>Você terminou {book.title}!</h2>
         <p class="muted">Conte para os outros leitores o que achou.</p>
-        <span class="st-stars">{[1, 2, 3, 4, 5].map((n) => <button type="button" key={n} class={n <= Math.round(rating) ? 'on' : ''} aria-label={`${n} de 5`} onClick={() => setRating(rating === n ? 0 : n)}>★</button>)}</span>
+        <Stars value={rating} onChange={setRating} />
         <Label label="Sua resenha"><textarea data-f="resenha" rows={5} maxLength={390} value={review} onInput={(e) => setReview(e.target.value)} placeholder="O que você achou do livro?" /></Label>
         <label class="row check"><input type="checkbox" checked={spoiler} onChange={(e) => setSpoiler(e.target.checked)} /><span class="grow">Contém spoiler</span></label>
         <button type="button" class="btn big" disabled={busy} onClick={post}><Icon name="edit" size={20} />Postar resenha</button>

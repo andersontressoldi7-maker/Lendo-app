@@ -3,20 +3,24 @@ import { sb, me, q } from '../../lib/sb.js';
 import { go } from '../../lib/router.js';
 import { Header, Icon, Cover, Loading, Empty, Sheet, Progress, useAsync, run, toast } from '../../ui/index.jsx';
 import { PostList } from '../feed/index.jsx';
-import { STATUS, myBook, saveMyBook, changeStatus, percent } from './data.js';
+import { STATUS, day, myBook, saveMyBook, changeStatus, percent } from './data.js';
+import { forecast } from './insights.js';
 import { BookQuotes } from './Quotes.jsx';
-import { Label, NewShelfSheet } from './parts.jsx';
+import { Label, NewShelfSheet, Stars } from './parts.jsx';
 import { ReadSheet, useOnRead } from './ReadLog.jsx';
 
 async function load(id) {
   const book = await q(sb.from('books').select('*').eq('id', id).maybeSingle());
   if (!book) return { book: null };
-  const [ub, ratings] = await Promise.all([
+  const since = new Date(); since.setDate(since.getDate() - 90);
+  const [ub, ratings, log] = await Promise.all([
     myBook(id),
     q(sb.from('user_books').select('rating').eq('book_id', id).not('rating', 'is', null).order('updated_at', { ascending: false }).limit(1000)),
+    // Só para a previsão: se falhar, a página do livro abre sem ela.
+    q(sb.from('reading_log').select('day,pages,minutes').eq('user_id', me.id).gte('day', day(since)).order('day').limit(100)).catch(() => []),
   ]);
   const avg = ratings.length ? ratings.reduce((s, r) => s + Number(r.rating), 0) / ratings.length : null;
-  return { book, ub, avg, votes: ratings.length };
+  return { book, ub, avg, votes: ratings.length, log: new Map(log.map((r) => [r.day, r])) };
 }
 
 function ShelvesSheet({ bookId, onClose }) {
@@ -59,7 +63,7 @@ export function BookPage({ id }) {
   const [busy, setBusy] = useState(false);
   useOnRead(reload);
   if (!data) return <><Header title="Livro" /><div class="page"><Loading error={error} onRetry={reload} /></div></>;
-  const { book, ub, avg, votes } = data;
+  const { book, ub, avg, votes, log } = data;
   if (!book) return <><Header title="Livro" /><Empty title="Livro não encontrado" /></>;
 
   async function setStatus(status, reason) {
@@ -74,7 +78,7 @@ export function BookPage({ id }) {
     setBusy(false);
   }
   const rate = (n) => run(async () => {
-    await saveMyBook(book.id, { status: ub.status, rating: Number(ub.rating) === n ? null : n });
+    await saveMyBook(book.id, { status: ub.status, rating: n || null });
     await reload();
   });
   const pct = ub && percent(ub);
@@ -105,6 +109,7 @@ export function BookPage({ id }) {
           <div class="card st-stack">
             {pct !== null && <Progress value={pct} />}
             <p class="muted">{pct !== null ? `${pct}% • Pág. ${ub.current_page} de ${book.total_pages}` : `Pág. ${ub.current_page}`}</p>
+            {pct !== null && <p class="muted">{forecast({ ...ub, book }, log)}</p>}
             <button type="button" class="btn" onClick={() => setSheet('page')}><Icon name="book" size={20} />Registrar leitura</button>
           </div>
         )}
@@ -112,7 +117,7 @@ export function BookPage({ id }) {
         {ub && (
           <div class="row st-rate">
             <strong>Sua nota</strong>
-            <span class="st-stars">{[1, 2, 3, 4, 5].map((n) => <button type="button" key={n} class={n <= Math.round(ub.rating || 0) ? 'on' : ''} aria-label={`${n} de 5`} onClick={() => rate(n)}>★</button>)}</span>
+            <Stars value={ub.rating} onChange={rate} />
           </div>
         )}
         {ub?.status === 'read' && <button type="button" class="btn ghost" onClick={() => go('/done/' + book.id)}>Card de conclusão</button>}

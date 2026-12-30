@@ -7,32 +7,22 @@ import { day, year, readInYear } from './data.js';
 import { loadGoals, saveGoals, setDay, streaks } from './goals-data.js';
 import { Label } from './parts.jsx';
 import { ReadSheet, useOnRead } from './ReadLog.jsx';
+import { MONTHS, forecast } from './insights.js';
+import { quoteOfDay } from './Quotes.jsx';
+import { recapYear } from './Year.jsx';
 
-const MONTHS = ['Janeiro', 'Fevereiro', 'Março', 'Abril', 'Maio', 'Junho', 'Julho', 'Agosto', 'Setembro', 'Outubro', 'Novembro', 'Dezembro'];
 async function load() {
   const y = year();
-  const [goals, log, read, month, now] = await Promise.all([
+  const [goals, log, read, month, now, quotes] = await Promise.all([
     loadGoals(y),
     q(sb.from('reading_log').select('day,pages,minutes').eq('user_id', me.id).order('day', { ascending: false }).limit(1000)),
     readInYear(y),
     q(sb.from('user_books').select('book_id').eq('user_id', me.id).eq('status', 'read').gte('finished_at', day().slice(0, 8) + '01').lte('finished_at', day())),
     q(sb.from('user_books').select('*, book:books(*)').eq('user_id', me.id).eq('status', 'reading').order('updated_at', { ascending: false }).limit(3)),
+    // Lembrança do dia: se falhar, a tela abre sem ela.
+    q(sb.from('quotes').select('id,content,page,book:books(title,author)').eq('user_id', me.id).order('created_at', { ascending: false }).limit(200)).catch(() => []),
   ]);
-  return { y, goals, log: new Map(log.map((r) => [r.day, r])), read, month: month.length, now };
-}
-
-/** "Termina em N dias", pela média de páginas dos últimos 14 dias. */
-function forecast(ub, log) {
-  const total = ub.book.total_pages;
-  if (!total) return null;
-  let sum = 0;
-  const d = new Date(); d.setHours(12, 0, 0, 0);
-  for (let i = 0; i < 14; i++) { sum += log.get(day(d))?.pages || 0; d.setDate(d.getDate() - 1); }
-  const left = total - ub.current_page;
-  if (left <= 0) return 'Falta só marcar como lido.';
-  if (!sum) return `Faltam ${left} páginas.`;
-  const days = Math.ceil(left / (sum / 14));
-  return `Faltam ${left} páginas. No seu ritmo, termina em ${days} ${days === 1 ? 'dia' : 'dias'}.`;
+  return { y, goals, log: new Map(log.map((r) => [r.day, r])), read, month: month.length, now, quote: quoteOfDay(quotes) };
 }
 
 const Goal = ({ label, done, target, unit }) => (
@@ -150,7 +140,9 @@ export function Goals() {
   useOnRead(reload);
   const header = <Header title="Metas" noBack right={<ThemeButton />} />;
   if (!data) return <>{header}<div class="page"><Loading error={error} onRetry={reload} /></div></>;
-  const { y, goals, log, read, month, now } = data;
+  const { y, goals, log, read, month, now, quote } = data;
+  // Em dezembro e janeiro a retrospectiva ganha destaque no topo.
+  const season = [11, 0].includes(new Date().getMonth());
   const today = log.get(day()) || { pages: 0, minutes: 0 };
   const { current, best } = streaks([...log.keys()]);
   // Hoje sem registro abre o fluxo normal; dia já anotado (ou passado) abre a correção.
@@ -159,6 +151,13 @@ export function Goals() {
     <>
       {header}
       <div class="page">
+        {season && (
+          <section class="card st-stack rv-season">
+            <h2>Sua retrospectiva de {recapYear()}</h2>
+            <p class="muted">Livros, páginas, favoritos e uma imagem para compartilhar.</p>
+            <button type="button" class="btn" onClick={() => go('/retrospectiva')}>Ver retrospectiva</button>
+          </section>
+        )}
         <section class="card st-stack">
           <h2>Hoje</h2>
           {goals.daily_pages > 0 && <Goal label="Páginas" done={today.pages} target={goals.daily_pages} unit="pág." />}
@@ -172,6 +171,7 @@ export function Goals() {
           {goals.monthly_books > 0 && <Goal label="Neste mês" done={month} target={goals.monthly_books} unit="" />}
           <Goal label={`Em ${y}`} done={read} target={goals.yearly_books} unit="" />
           <button type="button" class="btn ghost" onClick={() => setEditing(true)}><Icon name="edit" size={18} />Editar metas</button>
+          {!season && <button type="button" class="btn ghost" onClick={() => go('/retrospectiva')}><Icon name="trophy" size={18} />Retrospectiva</button>}
         </section>
 
         <Calendar log={log} goals={goals} onPick={pick} />
@@ -183,6 +183,13 @@ export function Goals() {
             <span class="grow"><strong class="st-title">{ub.book.title}</strong><span class="muted st-block">{forecast(ub, log) || `Página ${ub.current_page}`}</span></span>
           </button>
         ))}
+        {quote && (
+          <button type="button" class="card st-stack rv-remember" onClick={() => go('/quotes')}>
+            <span class="context">Para relembrar</span>
+            <span class="rv-clip">“{quote.content}”</span>
+            <span class="muted">{[quote.book?.title, quote.page && `pág. ${quote.page}`].filter(Boolean).join(' · ')}</span>
+          </button>
+        )}
         <button type="button" class="btn ghost" onClick={() => go('/quotes')}><Icon name="bookmark" size={18} />Minhas citações</button>
       </div>
       {picked && <DaySheet date={picked} row={log.get(picked)} onClose={() => setPicked(null)} onSaved={reload} />}

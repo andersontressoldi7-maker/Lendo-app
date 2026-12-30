@@ -2,9 +2,19 @@
 import { useState } from 'preact/hooks';
 import { sb, me, q } from '../../lib/sb.js';
 import { go } from '../../lib/router.js';
-import { Header, Loading, Empty, useAsync, run, confirmar, toast } from '../../ui/index.jsx';
+import { Header, Icon, Loading, Empty, useAsync, run, confirmar, toast } from '../../ui/index.jsx';
 import { fail } from '../../ui/validate.js';
 import { Label } from './parts.jsx';
+import { drawQuote } from './images.js';
+import { shareCanvas } from '../../lib/share.js';
+
+/** A mesma citação o dia inteiro, outra amanhã. */
+export const quoteOfDay = (list, skip = 0) => list[(Math.floor((Date.now() - new Date().getTimezoneOffset() * 60000) / 864e5) + skip) % list.length];
+const share = (x) => run(async () => {
+  const canvas = document.createElement('canvas');
+  await drawQuote(canvas, x);
+  await shareCanvas(canvas, 'lendo-citacao.png');
+});
 
 const list = (bookId) => {
   let s = sb.from('quotes').select('id,content,page,book_id,book:books(title,author)').eq('user_id', me.id).order('created_at', { ascending: false }).limit(200);
@@ -19,8 +29,9 @@ const remove = async (id, reload) => {
 const Item = ({ x, reload, showBook }) => (
   <div class="card st-stack">
     <p class="mt-quote">{x.content}</p>
-    <div class="row">
-      <span class="grow muted">{[showBook && x.book?.title, x.page && `pág. ${x.page}`].filter(Boolean).join(' · ')}</span>
+    {(showBook || x.page) && <span class="muted">{[showBook && x.book?.title, x.page && `pág. ${x.page}`].filter(Boolean).join(' · ')}</span>}
+    <div class="wrap">
+      <button type="button" class="btn ghost small" onClick={() => share(x)}>Compartilhar</button>
       {showBook && <button type="button" class="btn ghost small" onClick={() => go('/book/' + x.book_id)}>Ver livro</button>}
       <button type="button" class="btn ghost small" onClick={() => remove(x.id, reload)}>Apagar</button>
     </div>
@@ -59,6 +70,34 @@ export function BookQuotes({ bookId }) {
   );
 }
 
+const plain = (t) => (t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+
+function Collection({ data, reload }) {
+  const [term, setTerm] = useState('');
+  const [skip, setSkip] = useState(0);
+  const t = plain(term.trim());
+  const found = t ? data.filter((x) => plain([x.content, x.book?.title, x.book?.author].join(' ')).includes(t)) : data;
+  const today = quoteOfDay(data, skip);
+  return (
+    <>
+      {data.length > 1 && !t && (
+        <section class="card st-stack rv-season">
+          <span class="context">Para relembrar</span>
+          <p class="mt-quote rv-big">“{today.content}”</p>
+          <span class="muted">{[today.book?.title, today.page && `pág. ${today.page}`].filter(Boolean).join(' · ')}</span>
+          <div class="wrap">
+            <button type="button" class="btn small" onClick={() => share(today)}><Icon name="share" size={16} />Compartilhar</button>
+            <button type="button" class="btn ghost small" onClick={() => setSkip(skip + 1)}>Ver outra</button>
+          </div>
+        </section>
+      )}
+      {data.length > 3 && <input type="search" value={term} placeholder="Buscar no texto, livro ou autor" aria-label="Buscar nas citações" onInput={(e) => setTerm(e.target.value)} />}
+      {!found.length && <p class="muted">Nenhuma citação com esse texto.</p>}
+      {found.map((x) => <Item key={x.id} x={x} reload={reload} showBook />)}
+    </>
+  );
+}
+
 export function Quotes() {
   const [data, reload, error] = useAsync(() => list(), []);
   return (
@@ -67,7 +106,7 @@ export function Quotes() {
       <div class="page">
         {!data ? <Loading error={error} onRetry={reload} />
           : !data.length ? <><Empty title="Nenhuma citação ainda">Abra um livro e toque em "Anotar um trecho".</Empty><button type="button" class="btn" onClick={() => go('/shelf')}>Ir para a estante</button></>
-          : data.map((x) => <Item key={x.id} x={x} reload={reload} showBook />)}
+          : <Collection data={data} reload={reload} />}
       </div>
     </>
   );
