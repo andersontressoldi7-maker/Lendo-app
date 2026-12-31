@@ -100,7 +100,7 @@ export function BookPage({ id }) {
         </div>
 
         {(() => {
-          const free = BOOKS.find((b) => book.external_id === 'lendo:' + b.id || (b.title.toLowerCase() === book.title.toLowerCase() && /machado/i.test(book.author || '')));
+          const free = BOOKS.find((b) => book.external_id === 'lendo:' + b.id || (b.title.toLowerCase() === book.title.toLowerCase() && (book.author || '').toLowerCase().includes(b.author.split(' ').at(-1).toLowerCase())));
           return free && <button type="button" class="btn" onClick={() => go('/ler/' + free.id)}><Icon name="book" size={18} />Ler agora no app</button>;
         })()}
 

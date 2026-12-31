@@ -25,4 +25,4 @@
 - [x] Títulos de leitor sem diminuir ninguém e projeção de livros no ritmo atual.
 - [x] Tour de boas-vindas mais bonito e explicativo, sem pedir a primeira publicação.
 - [x] Área "Autores novos" (ideia do Dario).
-- [x] Ler dentro do app: clássicos em domínio público, por capítulos, sem internet, com trecho favorito e estante.
+- [x] Ler dentro do app: 45 obras em domínio público, por capítulos, sem internet, com busca, trecho favorito e estante.

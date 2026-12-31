@@ -12,15 +12,26 @@ const load = (key, fallback) => { try { return JSON.parse(localStorage.getItem(k
 const save = (key, value) => { try { localStorage.setItem(key, JSON.stringify(value)); } catch { /* sem armazenamento */ } };
 const posKey = (id) => 'lendo-ler-' + id;
 
-const Art = ({ b }) => <span class={'rd-cover rd-' + b.tone}><b>{b.title}</b><small>Machado de Assis</small></span>;
+const Art = ({ b }) => <span class={'rd-cover rd-t' + (b.title.length % 3)}><b>{b.title}</b><small>{b.author}</small></span>;
+
+const KINDS = ['Tudo', 'Romance', 'Contos e narrativas', 'Poesia', 'Teatro'];
+const plain = (t) => t.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
 
 export function Library() {
+  const [kind, setKind] = useState('Tudo');
+  const [term, setTerm] = useState('');
+  const started = (b) => !!load(posKey(b.id), null);
+  const list = BOOKS.filter((b) => (kind === 'Tudo' || b.kind === kind) && plain(b.title + ' ' + b.author).includes(plain(term.trim())))
+    .sort((a, b) => started(b) - started(a)); // o que já comecei aparece primeiro
   return (
     <>
       <Header title="Ler no Lendo" />
       <div class="page">
-        <p class="muted">Clássicos grátis para ler aqui mesmo, inclusive sem internet.</p>
-        {BOOKS.map((b) => {
+        <p class="muted">{BOOKS.length} clássicos grátis para ler aqui mesmo, inclusive sem internet.</p>
+        <input type="search" value={term} onInput={(e) => setTerm(e.target.value)} placeholder="Buscar por título ou autor" aria-label="Buscar livro" />
+        <div class="rd-kinds">{KINDS.map((k) => <button type="button" key={k} class={'rd-chip' + (k === kind ? ' on' : '')} aria-pressed={k === kind} onClick={() => setKind(k)}>{k}</button>)}</div>
+        {!list.length && <p class="muted">Nenhum livro encontrado.</p>}
+        {list.map((b) => {
           const pos = load(posKey(b.id), null);
           const pct = pos ? Math.round(((pos.c + 1) * 100) / b.chapters) : 0;
           return (
@@ -28,7 +39,7 @@ export function Library() {
               <Art b={b} />
               <span class="grow">
                 <b>{b.title}</b>
-                <span class="muted">{b.chapters} capítulos · cerca de {b.hours} h de leitura</span>
+                <span class="muted">{b.author} · cerca de {b.hours} h de leitura</span>
                 <span>{b.about}</span>
                 {pos && <Progress value={pct} />}
                 <span class="context">{pos ? `Continuar do capítulo ${pos.c + 1}` : 'Começar a ler'}</span>
@@ -91,7 +102,7 @@ export function Reader({ id }) {
   const total = book.chapters.length;
   const pageAt = (i) => Math.max(1, Math.round((meta.pages * i) / total));
 
-  const ensureRow = async () => mine?.row || ensureBook({ external_id: 'lendo:' + id, title: meta.title, author: 'Machado de Assis', total_pages: meta.pages, published_year: book.year });
+  const ensureRow = async () => mine?.row || ensureBook({ external_id: 'lendo:' + id, title: meta.title, author: meta.author, total_pages: meta.pages, published_year: book.year });
   const add = () => run(async () => {
     const row = await ensureRow();
     let ub = await q(sb.from('user_books').select('*').eq('user_id', me.id).eq('book_id', row.id).maybeSingle());
