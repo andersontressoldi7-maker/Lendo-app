@@ -9,9 +9,10 @@ import { Header, Icon, Avatar, Sheet, Loading, Empty, useAsync, confirmar, toast
 import { useBusy, ehModeracao } from './util.jsx';
 import { BookPicker } from '../shelf/index.jsx';
 import { BookMsg, BOOK_FIELDS, bookText } from '../../ui/bookmsg.jsx';
+import { useQuoted, Quote, ReplyBar, Mentions, Suggest } from '../../ui/reply.jsx';
 
 const SIZE = 30;
-const FIELDS = 'id,user_id,content,created_at,profiles!messages_user_id_fkey(id,username,display_name,avatar_url),' + BOOK_FIELDS;
+const FIELDS = 'id,user_id,content,created_at,reply_to,profiles!messages_user_id_fkey(id,username,display_name,avatar_url),' + BOOK_FIELDS;
 const order = (a, b) => new Date(a.created_at) - new Date(b.created_at) || a.id - b.id;
 const merge = (a, b) => [...new Map([...a, ...b].map((m) => [m.id, m])).values()].sort(order);
 const page = (channelId, before) => {
@@ -48,6 +49,15 @@ function Chat({ room, member, reload }) {
   const [selected, setSelected] = useState(null);
   const [reporting, setReporting] = useState(null);
   const [picking, setPicking] = useState(false);
+  const [replying, setReplying] = useState(null);
+  const [people, setPeople] = useState([]);
+  const input = useRef(null);
+  const quoted = useQuoted(list, 'reply_to', (ids) => sb.from('messages').select(FIELDS).in('id', ids));
+  const who = (m) => (m.user_id === me.id ? 'você' : m.profiles?.display_name || 'alguém');
+  useEffect(() => {
+    q(sb.from('group_members').select('profiles!group_members_user_id_fkey(id,username,display_name)').eq('group_id', room.group_id).limit(500))
+      .then((rows) => setPeople(rows.map((r) => r.profiles).filter((p) => p && p.id !== me.id)), () => {});
+  }, [room.group_id]);
   const [busy, act] = useBusy();
   const [loadingOld, actOld] = useBusy();
   const current = useRef([]);
@@ -105,13 +115,14 @@ function Chat({ room, member, reload }) {
     if (!content) return;
     act(async () => {
       let row;
-      try { row = await q(sb.from('messages').insert({ channel_id: room.id, content }).select(FIELDS).single()); }
+      try { row = await q(sb.from('messages').insert({ channel_id: room.id, content, reply_to: replying?.id }).select(FIELDS).single()); }
       catch (err) {
         if (!/row-level security/i.test(err.message)) throw err;
         await reload(); // foi silenciado ou removido com a sala aberta
         throw new Error('Você não pode enviar mensagens nesta sala.');
       }
       setText('');
+      setReplying(null);
       scroll.current = 'bottom';
       update((old) => merge(old, [row]));
     });
@@ -122,12 +133,13 @@ function Chat({ room, member, reload }) {
     if (!(await confirmar(`Enviar "${book.title}"?`, 'Enviar livro'))) return;
     act(async () => {
       let row;
-      try { row = await q(sb.from('messages').insert({ channel_id: room.id, content: bookText(book), book_id: book.id }).select(FIELDS).single()); }
+      try { row = await q(sb.from('messages').insert({ channel_id: room.id, content: bookText(book), book_id: book.id, reply_to: replying?.id }).select(FIELDS).single()); }
       catch (err) {
         if (!/row-level security/i.test(err.message)) throw err;
         await reload();
         throw new Error('Você não pode enviar mensagens nesta sala.');
       }
+      setReplying(null);
       scroll.current = 'bottom';
       update((old) => merge(old, [row]));
     });
@@ -150,19 +162,20 @@ function Chat({ room, member, reload }) {
           <>
             {error && <Loading error={error} onRetry={() => resync.current()} />}
             {more && <button class="btn small ghost" disabled={loadingOld} onClick={older}>{loadingOld ? 'Carregando…' : 'Mensagens anteriores'}</button>}
-            {list.some((m) => m.user_id !== me.id) && <p class="report-tip">Para denunciar uma mensagem, toque em ⋯ nela.</p>}
+            {list.some((m) => m.user_id !== me.id) && <p class="report-tip">Toque em ⋯ para responder ou denunciar uma mensagem. Use @ para mencionar alguém.</p>}
             {!list.length && <Empty title="Nenhuma mensagem ainda">Comece a conversa.</Empty>}
             {list.map((m) => {
               const mine = m.user_id === me.id;
               return (
-                <div key={m.id} class={'g-msg' + (mine ? ' mine' : '')}>
+                <div key={m.id} id={'msg-' + m.id} class={'g-msg' + (mine ? ' mine' : '')}>
                   {!mine && <Avatar user={m.profiles} size={30} />}
                   <div class="g-bubble">
                     <div class="row">
                       <b class="context grow g-clip">{mine ? 'Você' : m.profiles?.display_name}<OwnerTag id={m.user_id} /></b>
                       <button class="g-dots" aria-label="Opções da mensagem" onClick={() => setSelected(m)}><Icon name="more" size={18} /></button>
                     </div>
-                    {m.book ? <BookMsg book={m.book} /> : <p class="g-text">{m.content}</p>}
+                    {m.reply_to && <Quote of={quoted(m.reply_to)} who={who} />}
+                    {m.book ? <BookMsg book={m.book} /> : <p class="g-text"><Mentions text={m.content} people={people} /></p>}
                     <time class="muted">{new Date(m.created_at).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })}</time>
                   </div>
                 </div>
@@ -174,16 +187,22 @@ function Chat({ room, member, reload }) {
 
       <div class="g-bar">
         {!status.social ? <p class="g-warn"><Icon name="lock" size={18} /> {READ_ONLY}</p> : member.is_muted ? <p class="g-warn"><Icon name="warn" size={18} /> Você está silenciado neste grupo e não pode enviar mensagens.</p> : (
+          <>
+          {replying && <ReplyBar of={replying} who={who} onCancel={() => setReplying(null)} />}
+          <Suggest text={text} people={people} onPick={(t) => { setText(t); input.current?.focus(); }} />
           <form class="row" onSubmit={send}>
             <button type="button" class="icon" onClick={() => setPicking(true)} aria-label="Enviar um livro"><Icon name="book" /></button>
-            <input class="grow" value={text} onInput={(e) => setText(e.target.value)} maxLength={600} placeholder="Escreva uma mensagem" aria-label="Mensagem" enterkeyhint="send" />
+            <input ref={input} class="grow" value={text} onInput={(e) => setText(e.target.value)} maxLength={600} placeholder="Escreva uma mensagem" aria-label="Mensagem" enterkeyhint="send" />
             <button class="btn" disabled={busy || !text.trim()} aria-label="Enviar"><Icon name="send" size={20} /></button>
           </form>
+          </>
         )}
       </div>
 
       {selected && (
         <Sheet title="Mensagem" onClose={() => setSelected(null)}>
+          {status.social && !member.is_muted && <button class="btn" onClick={() => { setReplying(selected); setSelected(null); setTimeout(() => input.current?.focus(), 50); }}>Responder no grupo</button>}
+          {status.social && selected.user_id !== me.id && <button class="btn ghost" onClick={() => { setSelected(null); go(`/dm/${selected.user_id}?from=${selected.id}`); }}>Responder no privado</button>}
           {(selected.user_id === me.id || ehModeracao(member)) && <button class="btn danger" onClick={() => remove(selected)}>Apagar mensagem</button>}
           {selected.user_id !== me.id && <button class="btn ghost" onClick={() => { setReporting(selected); setSelected(null); }}>Denunciar mensagem</button>}
         </Sheet>

@@ -1,0 +1,10 @@
+.quote{display:block;width:100%;margin:4px 0;padding:6px 8px;text-align:left;font:inherit;font-size:13px;color:inherit;border:0;border-left:3px solid var(--sage);border-radius:6px;background:color-mix(in srgb,var(--sage) 12%,transparent)}
+.quote b,.quote span,.reply-bar b,.reply-bar span{display:block;overflow-wrap:anywhere}
+.reply-bar{display:flex;align-items:center;gap:8px;margin-bottom:8px;padding:6px 10px;font-size:13px;border-left:3px solid var(--sage);border-radius:6px;background:color-mix(in srgb,var(--sage) 12%,transparent)}
+.reply-bar .grow{min-width:0}
+.mention{padding:0;border:0;background:none;font:inherit;font-weight:700;color:var(--sage);cursor:pointer}
+.suggest{max-height:200px;overflow:auto;margin-bottom:8px;border:1px solid var(--line);border-radius:12px;background:var(--card)}
+.suggest button{display:block;width:100%;min-height:44px;padding:8px 12px;text-align:left;font:inherit;color:inherit;border:0;background:none}
+.flash{animation:flash 1.2s ease}
+@keyframes flash{30%{background:color-mix(in srgb,var(--sage) 28%,transparent);border-radius:14px}}
+.g-channel:has(.reply-bar) .g-chat,.dm:has(.reply-bar) .dm-chat{padding-bottom:160px}

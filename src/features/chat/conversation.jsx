@@ -8,10 +8,11 @@ import { fail, clearError } from '../../ui/validate.js';
 import { useLive } from './live.js';
 import { BookPicker } from '../shelf/index.jsx';
 import { BookMsg, BOOK_FIELDS, bookText } from '../../ui/bookmsg.jsx';
+import { useQuoted, Quote, ReplyBar } from '../../ui/reply.jsx';
 import { hour, dayLabel } from './time.js';
 
 const SIZE = 30;
-const FIELDS = 'id,sender_id,recipient_id,content,read_at,created_at,' + BOOK_FIELDS;
+const FIELDS = 'id,sender_id,recipient_id,content,read_at,created_at,reply_to,from_message,' + BOOK_FIELDS;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const order = (a, b) => new Date(a.created_at) - new Date(b.created_at) || a.id - b.id;
 const merge = (a, b) => [...new Map([...a, ...b].map((m) => [m.id, m])).values()].sort(order);
@@ -35,17 +36,19 @@ function useBusy() {
   }];
 }
 
-export function Conversation({ id }) {
+const GROUP_FIELDS = 'id,user_id,content,channel_id,channels(name)';
+
+export function Conversation({ id, from }) {
   const valid = UUID.test(id) && id !== me.id;
   const [data, reload, error] = useAsync(async () => ({
     other: valid ? await q(sb.from('profiles').select('id,username,display_name,avatar_url').eq('id', id).maybeSingle()) : null,
   }), [id]);
   if (!data) return <><Header title="Conversa" /><Loading error={error} onRetry={reload} /></>;
   if (!data.other) return <><Header title="Conversa" /><Empty title="Conversa indisponível">Essa pessoa não está mais no Lendo.</Empty></>;
-  return <Chat other={data.other} />;
+  return <Chat other={data.other} from={Number(from) || null} />;
 }
 
-function Chat({ other }) {
+function Chat({ other, from }) {
   const [list, setList] = useState(); // em ordem cronológica
   const [more, setMore] = useState(false);
   const [error, setError] = useState('');
@@ -60,6 +63,16 @@ function Chat({ other }) {
   const current = useRef([]);
   const scroll = useRef(null); // 'bottom' ou a distância até o fim, aplicada após desenhar
   const input = useRef(null);
+  const [replying, setReplying] = useState(null);
+  const quoted = useQuoted(list, 'reply_to', (ids) => sb.from('direct_messages').select(FIELDS).in('id', ids));
+  const fromGroup = useQuoted(list, 'from_message', (ids) => sb.from('messages').select(GROUP_FIELDS).in('id', ids));
+  const who = (m) => (m.sender_id === me.id ? 'você' : other.display_name);
+  const inRoom = (m) => `${m.user_id === me.id ? 'Você' : other.display_name} em #${m.channels?.name || 'sala'}`;
+  // Veio de "Responder no privado" numa sala: a fala citada acompanha a próxima mensagem.
+  useEffect(() => {
+    if (from) q(sb.from('messages').select(GROUP_FIELDS).eq('id', from).maybeSingle()).then((m) => m && setReplying({ ...m, room: true }), () => {});
+  }, [from]);
+  const cite = () => (!replying ? {} : replying.room ? { from_message: replying.id } : { reply_to: replying.id });
 
   const nearBottom = () => innerHeight + scrollY >= document.documentElement.scrollHeight - 140;
   const update = (fn) => setList((old) => (current.current = fn(old || [])));
@@ -123,12 +136,13 @@ function Chat({ other }) {
     if (!content) return fail(input.current, 'Escreva a mensagem antes de enviar.');
     act(async () => {
       let row;
-      try { row = await q(sb.from('direct_messages').insert({ recipient_id: other.id, content }).select(FIELDS).single()); }
+      try { row = await q(sb.from('direct_messages').insert({ recipient_id: other.id, content, ...cite() }).select(FIELDS).single()); }
       catch (err) {
         if (/row-level security/i.test(err.message)) return setAllowed(false); // deixou de seguir ou bloqueou
         return fail(input.current, err.message);
       }
       setText('');
+      setReplying(null);
       clearError(input.current);
       scroll.current = 'bottom';
       update((old) => merge(old, [row]));
@@ -140,11 +154,12 @@ function Chat({ other }) {
     if (!(await confirmar(`Enviar "${book.title}"?`, 'Enviar livro'))) return;
     act(async () => {
       let row;
-      try { row = await q(sb.from('direct_messages').insert({ recipient_id: other.id, content: bookText(book), book_id: book.id }).select(FIELDS).single()); }
+      try { row = await q(sb.from('direct_messages').insert({ recipient_id: other.id, content: bookText(book), book_id: book.id, ...cite() }).select(FIELDS).single()); }
       catch (err) {
         if (/row-level security/i.test(err.message)) return setAllowed(false);
         throw err;
       }
+      setReplying(null);
       scroll.current = 'bottom';
       update((old) => merge(old, [row]));
     });
@@ -167,7 +182,7 @@ function Chat({ other }) {
           <>
             {error && <Loading error={error} onRetry={sync} />}
             {more && <button class="btn small ghost" disabled={loadingOld} onClick={older}>{loadingOld ? 'Carregando…' : 'Mensagens anteriores'}</button>}
-            {list.some((m) => m.sender_id !== me.id) && <p class="report-tip">Para denunciar uma mensagem, toque em ⋯ nela.</p>}
+            {list.some((m) => m.sender_id !== me.id) && <p class="report-tip">Toque em ⋯ para responder ou denunciar uma mensagem.</p>}
             {!list.length && <Empty title="Nenhuma mensagem ainda">{allowed === false ? 'Não há mensagens nesta conversa.' : 'Comece a conversa.'}</Empty>}
             {list.map((m, i) => {
               const mine = m.sender_id === me.id;
@@ -175,8 +190,10 @@ function Chat({ other }) {
               return (
                 <div key={m.id} class="dm-entry">
                   {(!i || dayLabel(list[i - 1].created_at) !== day) && <p class="dm-day">{day}</p>}
-                  <div class={'dm-msg' + (mine ? ' mine' : '')}>
+                  <div id={'msg-' + m.id} class={'dm-msg' + (mine ? ' mine' : '')}>
                     <div class="dm-bubble">
+                      {m.reply_to && <Quote of={quoted(m.reply_to)} who={who} />}
+                      {m.from_message && <Quote of={fromGroup(m.from_message)} who={inRoom} onClick={() => go('/channel/' + fromGroup(m.from_message).channel_id)} />}
                       {m.book ? <BookMsg book={m.book} /> : <p class="dm-text">{m.content}</p>}
                       <div class="dm-meta">
                         <time class="muted">{hour(m.created_at)}</time>
@@ -195,11 +212,14 @@ function Chat({ other }) {
       {allowed !== undefined && (
         <div class="dm-bar">
           {allowed ? (
+            <>
+            {replying && <ReplyBar of={replying} who={replying.room ? inRoom : who} onCancel={() => setReplying(null)} />}
             <form class="row" onSubmit={send} noValidate>
               <button type="button" class="icon" onClick={() => setPicking(true)} aria-label="Enviar um livro"><Icon name="book" /></button>
               <input ref={input} class="grow" value={text} onInput={(e) => setText(e.target.value)} maxLength={600} placeholder="Escreva uma mensagem" aria-label="Mensagem" enterkeyhint="send" autocomplete="off" />
               <button class="btn" disabled={busy} aria-label="Enviar"><Icon name="send" size={20} /></button>
             </form>
+            </>
           ) : (
             <div class="dm-closed">
               <p><Icon name="lock" size={18} /> {why || 'Você não pode enviar mensagens para essa pessoa. É preciso que vocês dois se sigam e que não haja bloqueio.'}</p>
@@ -211,6 +231,7 @@ function Chat({ other }) {
 
       {selected && (
         <Sheet title="Mensagem" onClose={() => setSelected(null)}>
+          {allowed && <button class="btn" onClick={() => { setReplying(selected); setSelected(null); setTimeout(() => input.current?.focus(), 50); }}>Responder</button>}
           {selected.sender_id === me.id
             ? <button class="btn danger" onClick={() => remove(selected)}>Apagar mensagem</button>
             : <button class="btn ghost" onClick={() => { setReporting(selected); setSelected(null); }}>Denunciar mensagem</button>}

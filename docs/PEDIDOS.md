@@ -8,3 +8,5 @@
 - [ ] Play Store: avisos de ponta a ponta — sem mudança por enquanto
 - [ ] Explorar por relevância (ramo relevancia-explorar): falta autorizar a coluna no banco
 - [ ] Notificações no celular (mensagem, resposta, até 3 e depois agrupa): aguardando o google-services.json do Firebase
+- [x] Menção com @ nas salas dos grupos (com aviso no celular).
+- [x] Responder uma mensagem específica na sala e no privado; "Responder no privado" a partir da sala.

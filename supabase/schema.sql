@@ -1560,3 +1560,61 @@ begin
   return null;
 end $$;
 create trigger zz_push_notification after insert on public.notifications for each row execute function app.push_notification();
+
+-- Responder mensagem (sala, privado e sala -> privado) e menções com @.
+alter table public.messages add column reply_to bigint references public.messages(id) on delete set null;
+alter table public.direct_messages add column reply_to bigint references public.direct_messages(id) on delete set null;
+alter table public.direct_messages add column from_message bigint references public.messages(id) on delete set null;
+create index on public.messages (reply_to) where reply_to is not null;
+create index on public.direct_messages (reply_to) where reply_to is not null;
+create index on public.direct_messages (from_message) where from_message is not null;
+grant insert (reply_to) on public.messages to authenticated;
+grant insert (reply_to, from_message) on public.direct_messages to authenticated;
+
+create function app.reply_guard() returns trigger language plpgsql security definer set search_path='' as $$
+begin
+  if tg_table_name = 'messages' then
+    if new.reply_to is not null and not exists(select 1 from public.messages m where m.id=new.reply_to and m.channel_id=new.channel_id) then new.reply_to := null; end if;
+    return new;
+  end if;
+  if new.reply_to is not null and not exists(select 1 from public.direct_messages d where d.id=new.reply_to
+    and ((d.sender_id=new.sender_id and d.recipient_id=new.recipient_id) or (d.sender_id=new.recipient_id and d.recipient_id=new.sender_id))) then new.reply_to := null; end if;
+  if new.from_message is not null and not exists(select 1 from public.messages m
+    join public.channels c on c.id=m.channel_id join public.group_members g on g.group_id=c.group_id and g.user_id=new.sender_id
+    where m.id=new.from_message and m.user_id in (new.sender_id, new.recipient_id)) then new.from_message := null; end if;
+  return new;
+end $$;
+create trigger reply_guard before insert on public.messages for each row execute function app.reply_guard();
+create trigger reply_guard before insert on public.direct_messages for each row execute function app.reply_guard();
+
+create function app.push_channel() returns trigger language plpgsql security definer set search_path='' as $$
+declare room text; gid bigint; answered uuid; target uuid;
+begin
+  if new.is_hidden then return null; end if;
+  select name, group_id into room, gid from public.channels where id=new.channel_id;
+  select user_id into answered from public.messages where id=new.reply_to;
+  if answered is not null and answered <> new.user_id
+    and exists(select 1 from public.group_members where group_id=gid and user_id=answered) then
+    perform app.push(answered, new.user_id, 'reply', 'Respondeu você em #' || room || ': ' || new.content, '/channel/' || new.channel_id);
+  end if;
+  for target in
+    select p.id from public.group_members g join public.profiles p on p.id=g.user_id
+    where g.group_id=gid and p.id <> new.user_id and p.id is distinct from answered
+      and exists(select 1 from regexp_matches(lower(new.content), '@([a-z0-9_.]{3,30})', 'g') x where p.username in (x[1], rtrim(x[1],'.')))
+    limit 5
+  loop
+    perform app.push(target, new.user_id, 'mention', 'Mencionou você em #' || room || ': ' || new.content, '/channel/' || new.channel_id);
+  end loop;
+  return null;
+end $$;
+create trigger zz_push_channel after insert on public.messages for each row execute function app.push_channel();
+
+create or replace function app.push_dm() returns trigger language plpgsql security definer set search_path='' as $$
+declare prefix text := '';
+begin
+  if new.from_message is not null then prefix := 'Respondeu no privado sua mensagem do grupo: ';
+  elsif exists(select 1 from public.direct_messages where id=new.reply_to and sender_id=new.recipient_id) then prefix := 'Respondeu você: ';
+  end if;
+  perform app.push(new.recipient_id, new.sender_id, 'message', prefix || new.content, '/dm/' || new.sender_id);
+  return null;
+end $$;
