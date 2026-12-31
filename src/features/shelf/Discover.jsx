@@ -127,6 +127,7 @@ export function Discover() {
       {header}
       <div class="page">
         <button type="button" class="btn ghost" onClick={() => go('/add-book')}><Icon name="search" size={18} />Procurar um livro específico</button>
+        <button type="button" class="btn ghost" onClick={() => go('/autores')}><Icon name="edit" size={18} />Conhecer autores novos</button>
         {editing || !mine.length ? <Picker start={mine} onSave={(g) => { setPicked(g); setEditing(false); setTab('you'); }} />
           : <button type="button" class="btn link" onClick={() => setEditing(true)}>Mudar meus gêneros</button>}
         <div class="dc-tabs" role="tablist">

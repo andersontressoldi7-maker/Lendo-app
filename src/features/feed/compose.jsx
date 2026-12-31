@@ -10,8 +10,8 @@ import { removeMedia, friendly, forget } from './data.js';
 import { draftKey, readDraft, saveDraft } from './draft.js';
 import { syncPage } from '../shelf/data.js';
 
-const TYPES = ['reaction', 'quote', 'review', 'milestone', 'poll'];
-const HINT = { reaction: 'O que está achando da leitura agora, NOME?', quote: 'Copie o trecho que marcou você', review: 'Escreva sua resenha', milestone: 'Qual marco você alcançou?', poll: 'Faça sua pergunta' };
+const TYPES = ['reaction', 'quote', 'review', 'milestone', 'poll', 'author'];
+const HINT = { reaction: 'O que está achando da leitura agora, NOME?', quote: 'Copie o trecho que marcou você', review: 'Escreva sua resenha', author: 'Apresente seu livro: o título, sobre o que é e o que você quer que o leitor saiba', milestone: 'Qual marco você alcançou?', poll: 'Faça sua pergunta' };
 const PollIcon = () => (
   <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M5 8a2 2 0 1 0 0-4 2 2 0 0 0 0 4M5 20a2 2 0 1 0 0-4 2 2 0 0 0 0 4M11 6h10M11 18h10" /></svg>
 );
@@ -53,7 +53,7 @@ function Editor({ group: groupParam, book: bookParam, type: typeParam }) {
     run(async () => {
       let found = null;
       if (bookParam) found = await q(sb.from('books').select('*').eq('id', bookParam).maybeSingle());
-      else if (!groupId) found = (await q(sb.from('user_books').select('book:books(*)').eq('user_id', me.id).eq('status', 'reading').order('updated_at', { ascending: false }).limit(1)))[0]?.book;
+      else if (!groupId && startType !== 'author') found = (await q(sb.from('user_books').select('book:books(*)').eq('user_id', me.id).eq('status', 'reading').order('updated_at', { ascending: false }).limit(1)))[0]?.book;
       if (found) pick(found);
     });
   }, []);
@@ -162,7 +162,7 @@ function Editor({ group: groupParam, book: bookParam, type: typeParam }) {
         <div class="card row fd-item">
           {book ? <Cover book={book} width={34} /> : <Icon name="book" />}
           <div class="grow">
-            <b>{book ? 'Lendo:' : 'Livro'}</b>
+            <b>{type === 'author' ? 'Seu livro' : book ? 'Lendo:' : 'Livro'}</b>
             <p class="muted">{book ? `${book.title}${book.author ? ` (${book.author})` : ''}${pageNo !== '' ? ` • Pág. ${pageNo}${book.total_pages ? ' / ' + book.total_pages : ''}` : ''}` : 'Nenhum livro escolhido'}</p>
           </div>
           <button class="fd-link" onClick={() => (book ? setEditing(true) : setPicker('post'))}>{book ? 'Editar' : '+ Escolher'}</button>
@@ -202,6 +202,7 @@ function Editor({ group: groupParam, book: bookParam, type: typeParam }) {
         <button class={'chip' + (spoiler ? ' on' : '')} onClick={() => setSpoiler(!spoiler)} aria-pressed={spoiler}>Spoiler</button>
         <button class={'chip' + (type === 'review' ? ' on' : '')} onClick={() => toggle('review')} aria-pressed={type === 'review'}>Resenha</button>
         <button class={'chip' + (type === 'milestone' ? ' on' : '')} onClick={() => toggle('milestone')} aria-pressed={type === 'milestone'}>Marco</button>
+        <button class={'chip' + (type === 'author' ? ' on' : '')} onClick={() => toggle('author')} aria-pressed={type === 'author'}>Sou autor</button>
       </div>
 
       {editing && book && (

@@ -87,6 +87,7 @@ export function Home() {
       </div>
       <div class="fd-types" role="group" aria-label="Filtrar publicações">
         {TYPES.map(([k, label]) => <button type="button" key={k} class={'chip' + (type === k ? ' on' : '')} aria-pressed={type === k} onClick={() => { lastType = k; setType(k); }}>{label}</button>)}
+        <button type="button" class="chip" onClick={() => go('/autores')}>✍️ Autores novos</button>
       </div>
       {tab === 'following' ? <>
         {!type && <><ReadingNow /><Suggestions /></>}

@@ -97,7 +97,7 @@ create table public.posts (
   book_id bigint references public.books(id) on delete set null,
   parent_post_id bigint references public.posts(id) on delete cascade,
   repost_of bigint references public.posts(id) on delete cascade,
-  type text not null default 'reaction' check (type in ('reaction','quote','review','milestone','poll')),
+  type text not null default 'reaction' check (type in ('reaction','quote','review','milestone','poll','author')),
   content text not null default '' check (char_length(content) <= 600),
   media_url text, page_number int check (page_number >= 0),
   has_spoiler boolean not null default false,

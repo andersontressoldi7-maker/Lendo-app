@@ -24,3 +24,4 @@
 - [x] Desafio para quem está começando: 7 dias, 5 páginas por dia.
 - [x] Títulos de leitor sem diminuir ninguém e projeção de livros no ritmo atual.
 - [x] Tour de boas-vindas mais bonito e explicativo, sem pedir a primeira publicação.
+- [x] Área "Autores novos" (ideia do Dario).

@@ -122,3 +122,4 @@ select.fd-select{min-height:48px}
 .fd-person .fd-plain span,.fd-person .fd-plain b{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .fd-person .btn{flex:none;padding:0 14px}
 .fd-starter{padding:12px 16px 0}
+.fd-authors{display:flex;flex-direction:column;gap:10px;background:color-mix(in srgb,var(--terra) 10%,var(--card))}

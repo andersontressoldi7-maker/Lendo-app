@@ -16,7 +16,7 @@ export function ago(iso) {
   if (s < 604800) return Math.floor(s / 86400) + ' d';
   return new Date(iso).toLocaleDateString('pt-BR');
 }
-const LABEL = { reaction: 'Lendo', quote: 'Citação', review: 'Resenha', milestone: 'Marco', poll: 'Enquete' };
+const LABEL = { reaction: 'Lendo', quote: 'Citação', review: 'Resenha', milestone: 'Marco', poll: 'Enquete', author: 'Autor novo' };
 
 export function isHidden(p) {
   if (!p.has_spoiler || p.user_id === me.id) return false;
