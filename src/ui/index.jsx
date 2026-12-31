@@ -33,11 +33,11 @@ export const Loading = ({ error, onRetry }) => (
   </div>
 );
 /** Tela de abertura: logo redonda com o anel carregando em volta. */
-export const Splash = ({ error, onRetry }) => (
+export const Splash = ({ error, onRetry, children }) => (
   <div class="splash">
     <div class={'orbit' + (error ? ' stop' : '')}><img src={logo} alt="" /></div>
     <h1>Lendo</h1><p class="tagline">A rede social de quem lê</p>
-    {error && <><p class="alert">{error}</p>{onRetry && <button type="button" class="btn" onClick={onRetry}>Tentar de novo</button>}</>}
+    {error && <><p class="alert">{error}</p>{onRetry && <button type="button" class="btn" onClick={onRetry}>Tentar de novo</button>}{children}</>}
   </div>
 );
 export const Empty = ({ title, children }) => <div class="empty"><span class="empty-art"><Icon name="book" size={30} /></span><h3>{title}</h3><p class="muted">{children}</p></div>;

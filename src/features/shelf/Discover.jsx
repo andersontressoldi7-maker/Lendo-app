@@ -126,6 +126,7 @@ export function Discover() {
     <>
       {header}
       <div class="page">
+        <button type="button" class="btn" onClick={() => go('/ler')}><Icon name="book" size={18} />Ler agora dentro do app</button>
         <button type="button" class="btn ghost" onClick={() => go('/add-book')}><Icon name="search" size={18} />Procurar um livro específico</button>
         <button type="button" class="btn ghost" onClick={() => go('/autores')}><Icon name="edit" size={18} />Conhecer autores novos</button>
         {editing || !mine.length ? <Picker start={mine} onSave={(g) => { setPicked(g); setEditing(false); setTab('you'); }} />

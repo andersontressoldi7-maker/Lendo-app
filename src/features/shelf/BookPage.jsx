@@ -2,6 +2,7 @@ import { useState } from 'preact/hooks';
 import { sb, me, q } from '../../lib/sb.js';
 import { go } from '../../lib/router.js';
 import { Header, Icon, Cover, Loading, Empty, Sheet, Progress, useAsync, run, toast } from '../../ui/index.jsx';
+import { BOOKS } from '../reader/books.js';
 import { PostList } from '../feed/index.jsx';
 import { STATUS, day, myBook, saveMyBook, changeStatus, percent } from './data.js';
 import { forecast } from './insights.js';
@@ -97,6 +98,11 @@ export function BookPage({ id }) {
             <p class="context">{avg !== null ? `★ ${avg.toFixed(1).replace('.', ',')} · ${votes} ${votes === 1 ? 'nota' : 'notas'}` : 'Sem notas ainda'}</p>
           </div>
         </div>
+
+        {(() => {
+          const free = BOOKS.find((b) => book.external_id === 'lendo:' + b.id || (b.title.toLowerCase() === book.title.toLowerCase() && /machado/i.test(book.author || '')));
+          return free && <button type="button" class="btn" onClick={() => go('/ler/' + free.id)}><Icon name="book" size={18} />Ler agora no app</button>;
+        })()}
 
         <div class="st-status">
           {!ub || ub.status === 'want_to_read'

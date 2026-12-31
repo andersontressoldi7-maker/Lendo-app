@@ -26,8 +26,9 @@ import { startAds } from './lib/ads.js';
 import { startPush, stopPush } from './lib/push.js';
 import { storeAge, markUnderage } from './lib/age.js';
 import { routes as family } from './features/family/index.jsx';
+import { routes as reader } from './features/reader/index.jsx';
 
-const routes = [...feed, ...shelf, ...groups, ...chat, ...support, ...admin, ...welcome, ...pro, ...family];
+const routes = [...feed, ...shelf, ...groups, ...chat, ...support, ...admin, ...welcome, ...pro, ...family, ...reader];
 const TABS = [['/', 'home', 'Início'], ['/groups', 'users', 'Grupos'], ['/shelf', 'shelf', 'Estante'], ['/goals', 'target', 'Leitura'], ['/me', 'user', 'Perfil']];
 // Telas com o botão "Registrar leitura".
 const FAB = ['/', '/shelf', '/goals'];
@@ -96,7 +97,12 @@ function App() {
     }, (e) => setError(e.message));
   }, [user?.id, attempt]);
   const again = () => { setError(''); setAttempt(attempt + 1); };
-  if (error && !ready) return <Splash error={error} onRetry={again} />;
+  // Sem internet (ou sem conseguir carregar a conta), os livros guardados no app continuam abrindo.
+  if (!ready && url.startsWith('/ler')) {
+    const [Page, params] = match(reader, url) || [NotFound, {}];
+    return <main><Page key={url} {...params} /></main>;
+  }
+  if (error && !ready) return <Splash error={error} onRetry={again}><button type="button" class="btn ghost" onClick={() => go('/ler')}>Ler um livro sem internet</button></Splash>;
   if (intro || user === undefined) return <Splash />;
   if (!user) return <Auth />;
   if (!ready) return <Splash />;
