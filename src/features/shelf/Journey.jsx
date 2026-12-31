@@ -59,6 +59,7 @@ export function QuickLog({ books }) {
     <section class="st-stack">
       <h2>Lendo agora</h2>
       {!books.length && <button type="button" class="btn" onClick={() => go('/add-book')}><Icon name="plus" size={18} />Escolher um livro</button>}
+      {!books.length && <button type="button" class="btn ghost" onClick={() => go('/discover')}>Descobrir livros por gênero</button>}
       {books.map((ub) => (
         <div key={ub.book_id} class="card st-stack">
           <button type="button" class="jr-book" onClick={() => go('/book/' + ub.book_id)}>

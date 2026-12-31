@@ -1686,3 +1686,5 @@ create trigger note_guard before insert or update of content on public.group_not
 create trigger content_guard before insert or update of content on public.group_notes for each row execute function app.content_guard();
 create trigger suspended before insert or update of content on public.group_notes for each row execute function app.block_suspended();
 revoke execute on function app.reaction_guard(), app.note_guard() from public, anon, authenticated;
+
+alter table public.reading_prefs add column genres text[] not null default '{}' check (cardinality(genres) <= 20);

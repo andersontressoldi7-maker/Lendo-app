@@ -94,6 +94,7 @@ export function Shelf() {
     <>
       {header}
       <div class="page">
+        <button type="button" class="btn ghost" onClick={() => go('/discover')}><Icon name="search" size={18} />Descobrir livros</button>
         <div class="st-filters" role="tablist">
           {STATUS.map(([k, , label]) => <button type="button" key={k} role="tab" aria-selected={k === filter} class={'chip st-chip' + (k === filter ? ' on' : '')} onClick={() => setFilter(k)}><Glyph name={k} />{label} ({counts[k]})</button>)}
         </div>

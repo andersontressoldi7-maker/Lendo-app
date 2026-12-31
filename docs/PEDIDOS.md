@@ -13,3 +13,4 @@
 - [x] "Minha leitura": lançamento rápido, níveis, conquistas, sequência com folga, gráficos, estante, ranking e lembrete.
 - [x] Feed e grupos: leitura junto, reações nas salas, recado fixado, selo "Nova", filtros no Início, "Lendo agora" em Seguindo.
 - [ ] Antes de enviar à loja: citar o ranking opcional na política de privacidade do site.
+- [x] Descobrir livros por gênero, com gostos preenchidos pela pessoa (Estante → Descobrir livros).

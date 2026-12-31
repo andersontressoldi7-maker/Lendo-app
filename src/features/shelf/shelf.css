@@ -95,3 +95,9 @@
 .jr-rank{display:flex;align-items:center;gap:10px;width:100%;min-height:48px;padding:4px 8px;text-align:left;font:inherit;color:inherit;border:0;border-radius:12px;background:none}
 .jr-rank b{width:24px;text-align:center}
 .jr-rank.mine{background:color-mix(in srgb,var(--sage) 16%,transparent)}
+.dc-tabs{display:flex;gap:8px;overflow-x:auto;padding-bottom:4px}
+.dc-chip{flex:none;min-height:44px}
+.dc-chip.on{background:var(--fill);border-color:var(--fill);color:#fff}
+.dc-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:16px 12px}
+.dc-card{display:flex;flex-direction:column;gap:6px;min-width:0}
+.dc-open{display:flex;flex-direction:column;align-items:center;gap:4px;flex:1;padding:0;text-align:center;font:inherit;font-size:13px;color:inherit;border:0;background:none}
