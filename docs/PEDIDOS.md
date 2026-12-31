@@ -36,3 +36,4 @@
 - [x] Guia para escrever com IA (copiar e colar ou MCP), selo IA discreto.
 - [x] Passo a passo de perguntas para descrever o livro (ficha).
 - [x] Capas ilustradas nos clássicos e mais 27 obras (72 no total).
+- [x] Retirada a escrita com IA (guia e MCP desligado no banco). Para religar: ver o histórico do git e devolver os grants de mcp_key_new/mcp_user.

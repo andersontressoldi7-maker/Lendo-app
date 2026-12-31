@@ -12,11 +12,6 @@
 .wr-chips{display:flex;flex-wrap:wrap;gap:8px}
 .wr-idea{margin:0;padding:18px;border:1px solid var(--line);border-radius:14px;background:var(--card);font:400 18px/1.6 Georgia,"Noto Serif",serif;white-space:pre-line}
 .wr-ai{display:inline-block;padding:0 5px;border:1px solid var(--line);border-radius:5px;color:var(--muted);font:600 9.5px/1.6 Figtree,system-ui,sans-serif;letter-spacing:.06em;vertical-align:middle}
-.wr-steps{margin:0;padding-left:20px;display:flex;flex-direction:column;gap:6px}
-.wr-url{width:100%;font-size:12px}
-.wr-notice{display:flex;align-items:center;gap:12px;width:100%;padding:12px 14px;border:1.5px solid var(--line);border-radius:14px;background:var(--card);color:inherit;font:inherit;text-align:left}
-.wr-notice .grow{display:flex;flex-direction:column}.wr-notice b{font-size:14px}.wr-notice small{font-size:12px;color:var(--muted)}
-.wr-notice>svg{transform:scaleX(-1);color:var(--muted);flex:none}
 .wr-progress{height:4px;border-radius:2px;background:var(--line);overflow:hidden}.wr-progress i{display:block;height:100%;background:var(--forest);transition:width .25s}
 .wr-count{font-size:12px;color:var(--muted)}
 .wr-q{font:400 24px/1.3 Georgia,"Noto Serif",serif;margin:0}
