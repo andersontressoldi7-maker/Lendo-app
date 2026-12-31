@@ -1,0 +1,67 @@
+name: Enviar para a Play Store (teste fechado)
+on:
+  workflow_dispatch:
+    inputs:
+      modo:
+        description: check só testa o acesso; upload gera e envia a versão
+        type: choice
+        options: [check, upload]
+        default: check
+      version_code:
+        description: Código da versão (maior que o último enviado)
+        default: ''
+      version_name:
+        description: Nome da versão
+        default: ''
+      notes:
+        description: Notas da versão (até 500 caracteres)
+        default: ''
+permissions:
+  contents: read
+jobs:
+  play:
+    runs-on: ubuntu-latest
+    env:
+      MODO: ${{ inputs.modo }}
+      VERSION_CODE: ${{ inputs.version_code }}
+      VERSION_NAME: ${{ inputs.version_name }}
+      NOTES: ${{ inputs.notes }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - name: Testar o acesso ao Google Play
+        env:
+          PLAY_SERVICE_ACCOUNT_JSON: ${{ secrets.PLAY_SERVICE_ACCOUNT_JSON }}
+        run: node scripts/play.mjs check
+      - name: Conferir os outros segredos
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          GOOGLE_SERVICES_JSON: ${{ secrets.GOOGLE_SERVICES_JSON }}
+        run: |
+          echo "$KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/lendo.jks"
+          keytool -list -keystore "$RUNNER_TEMP/lendo.jks" -storepass "$KEYSTORE_PASSWORD" -alias lendo > /dev/null
+          printf '%s' "$GOOGLE_SERVICES_JSON" | node -e "const j=JSON.parse(require('fs').readFileSync(0));if(j.client[0].client_info.android_client_info.package_name!=='br.com.andersontressoldi.lendo')process.exit(1)"
+          echo "Chave de assinatura e google-services.json conferidos."
+      - uses: actions/setup-java@v4
+        if: inputs.modo == 'upload'
+        with: { distribution: temurin, java-version: 21 }
+      - name: Compilar
+        if: inputs.modo == 'upload'
+        env:
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          GOOGLE_SERVICES_JSON: ${{ secrets.GOOGLE_SERVICES_JSON }}
+        run: |
+          [[ "$VERSION_CODE" =~ ^[0-9]+$ ]] && [ -n "$VERSION_NAME" ] || { echo "Informe o código e o nome da versão."; exit 1; }
+          export KEYSTORE_FILE="$RUNNER_TEMP/lendo.jks"
+          printf '%s' "$GOOGLE_SERVICES_JSON" > android/app/google-services.json
+          npm ci
+          VITE_ADS=real npm run build
+          npx cap sync android
+          cd android && chmod +x gradlew && ./gradlew bundleRelease --no-daemon
+      - name: Enviar ao teste fechado
+        if: inputs.modo == 'upload'
+        env:
+          PLAY_SERVICE_ACCOUNT_JSON: ${{ secrets.PLAY_SERVICE_ACCOUNT_JSON }}
+        run: node scripts/play.mjs upload android/app/build/outputs/bundle/release/app-release.aab
