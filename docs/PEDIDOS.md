@@ -11,4 +11,5 @@
 - [x] Menção com @ nas salas dos grupos (com aviso no celular).
 - [x] Responder uma mensagem específica na sala e no privado; "Responder no privado" a partir da sala.
 - [x] "Minha leitura": lançamento rápido, níveis, conquistas, sequência com folga, gráficos, estante, ranking e lembrete.
-- [ ] Feed e grupos mais completos (agente separado, ramo feed-grupos).
+- [x] Feed e grupos: leitura junto, reações nas salas, recado fixado, selo "Nova", filtros no Início, "Lendo agora" em Seguindo.
+- [ ] Antes de enviar à loja: citar o ranking opcional na política de privacidade do site.
