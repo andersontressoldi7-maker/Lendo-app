@@ -98,7 +98,7 @@ function Book({ book, chapters }) {
         ))}
         <button type="button" class="btn" disabled={busy} onClick={add}><Icon name="plus" size={18} />Novo capítulo</button>
         <button type="button" class="btn ghost" onClick={() => setMuse(true)}>Me dê uma inspiração</button>
-        {muse && <Inspire onClose={() => setMuse(false)} />}
+        {muse && <Inspire onClose={() => setMuse(false)} plan={book.plan} />}
         <button type="button" class="btn ghost" onClick={present}>Apresentar em Autores novos</button>
         <p class="muted">Só a apresentação vai para o feed. Seus capítulos continuam privados.</p>
         <button type="button" class="btn link" onClick={remove}>Apagar livro</button>
@@ -177,7 +177,7 @@ function Editor({ row, book }) {
         <button type="button" class="btn ghost" onClick={() => setMuse(true)}>Me inspire</button>
         {filled(book?.plan).length > 0 && <button type="button" class="btn ghost" onClick={() => setSheet(true)}>Ver a ficha do livro</button>}
         {sheet && <Sheet title="Ficha do livro" onClose={() => setSheet(false)}><dl class="wr-sheet">{filled(book.plan).map((s) => <div key={s.key}><dt>{s.short}</dt><dd>{book.plan[s.key]}</dd></div>)}</dl></Sheet>}
-        {muse && <Inspire onClose={() => setMuse(false)} onUse={use} />}
+        {muse && <Inspire onClose={() => setMuse(false)} onUse={use} plan={book?.plan} />}
         <div class="row"><span class="grow muted">{words(count(content))}</span><button type="button" class="btn link" onClick={remove}>Apagar capítulo</button></div>
       </div>
     </>

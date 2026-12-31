@@ -69,21 +69,54 @@ const LISTS = {
     'Termine o dia no meio de uma frase. Amanhã fica fácil continuar.',
     'Releia só a última página, não o livro inteiro, e siga dali.',
     'Responda em uma linha: o que precisa mudar até o fim deste capítulo?',
+    'Mude o lugar da cena. A mesma conversa numa cozinha e num velório sai diferente.',
+    'Escreva a cena só com diálogo. A descrição entra depois.',
+    'Conte em voz alta para alguém o que acontece e anote como você falou.',
+    'Deixe o personagem tomar a pior decisão possível e veja o que sobra.',
+    'Escreva uma carta que o personagem nunca vai mandar.',
+    'Comece pelo fim da cena e volte até onde você parou.',
+    'Saia para andar cinco minutos pensando só em uma pergunta da história.',
+    'Escreva três primeiras frases ruins de propósito. A quarta costuma sair.',
   ],
 };
 
 const FIRST = ['Helena', 'Davi', 'Cecília', 'Caio', 'Marina', 'Tomás', 'Lívia', 'Bento', 'Íris', 'Raul', 'Alice', 'Joaquim', 'Luna', 'Heitor', 'Clara', 'Vicente', 'Rute', 'Elias', 'Nina', 'Otávio'];
 const LAST = ['Amaral', 'Barreto', 'Coutinho', 'Duarte', 'Esteves', 'Falcão', 'Guedes', 'Lacerda', 'Moura', 'Nogueira', 'Pacheco', 'Quintela', 'Sampaio', 'Teles', 'Valadares', 'Xavier'];
-const pick = (list) => list[Math.floor(Math.random() * list.length)];
+// Peças que se combinam: milhares de ideias diferentes sem internet.
+const WHO = ['uma confeiteira falida', 'um carteiro perto de se aposentar', 'uma estudante que mente sobre a faculdade', 'um pai que voltou depois de dez anos', 'a irmã que ninguém convida', 'um menino que decora placas de carro', 'uma juíza que nunca chorou', 'o zelador de uma escola fechada', 'uma cantora que perdeu a voz', 'um pescador que não sabe nadar', 'uma viúva que aprende a dirigir', 'um rapaz que escreve cartas por encomenda', 'uma médica de cidade pequena', 'um avô que começou a esquecer'];
+const WHERE = ['numa rodoviária de madrugada', 'numa cidade sem sinal de celular', 'no último dia de uma feira', 'durante um apagão', 'num casamento que não era para acontecer', 'numa casa prestes a ser demolida', 'num ônibus parado na estrada', 'na sala de espera de um hospital', 'num sítio alagado pela chuva', 'na véspera de uma mudança'];
+const TWIST = {
+  any: ['encontra uma foto em que aparece sem lembrar de ter estado lá', 'recebe de volta algo que jogou fora há anos', 'descobre que todos sabiam, menos essa pessoa', 'precisa pedir ajuda a quem mais magoou', 'tem uma noite para cumprir uma promessa antiga'],
+  romance: ['reencontra o primeiro amor usando o nome de outra pessoa', 'precisa fingir um namoro com quem não suporta', 'acha um bilhete de amor que nunca foi entregue', 'se apaixona pela pessoa que veio tomar o seu lugar'],
+  fantasy: ['percebe que a própria sombra chega um segundo atrasada', 'herda uma porta que só abre quando alguém conta a verdade', 'descobre que os sonhos da cidade estão sendo vendidos', 'precisa devolver um nome roubado antes do amanhecer'],
+  mystery: ['recebe uma ligação do próprio número', 'nota que alguém vem arrumando a casa durante a noite', 'encontra o seu endereço no caderno de um desaparecido', 'é a única testemunha de algo que ninguém admite ter acontecido'],
+  faith: ['ouve um pedido de oração com o seu próprio nome', 'precisa perdoar quem não pediu perdão', 'encontra uma Bíblia cheia de anotações de um estranho', 'volta à igreja que jurou nunca mais pisar'],
+};
+const WANT = ['o personagem consegue o que queria', 'alguém de confiança mente', 'chega uma visita que ninguém esperava', 'um segredo pequeno vaza', 'o plano dá certo pelo motivo errado', 'o tempo para decidir acaba', 'um objeto importante some', 'duas pessoas que se evitam ficam presas juntas', 'o antagonista pede ajuda', 'uma lembrança se mostra falsa'];
+const COST = ['e isso cria um problema maior', 'bem na frente de quem não podia saber', 'e a única saída exige perder algo querido', 'e o leitor descobre antes do personagem', 'enquanto outra pessoa leva a culpa', 'e uma promessa precisa ser quebrada', 'no pior dia possível'];
 
-/** Uma sugestão diferente da anterior. */
-export function idea(kind, genre, last = '') {
-  const make = () => {
-    if (kind === 'name') return Array.from({ length: 4 }, () => `${pick(FIRST)} ${pick(LAST)}`).join('\n');
-    if (kind === 'start') return pick(genre === 'any' ? Object.values(STARTS).flat() : STARTS[genre]);
-    return pick(LISTS[kind]);
-  };
-  let out = make();
-  for (let i = 0; i < 8 && out === last; i++) out = make();
+const pick = (list) => list[Math.floor(Math.random() * list.length)];
+const cap = (t) => t[0].toUpperCase() + t.slice(1);
+
+function make(kind, genre) {
+  if (kind === 'name') return `${pick(FIRST)} ${pick(LAST)}`;
+  if (kind === 'start') {
+    if (Math.random() < 0.3) return pick(genre === 'any' ? Object.values(STARTS).flat() : STARTS[genre]);
+    return `Comece com ${pick(WHO)} que, ${pick(WHERE)}, ${pick(TWIST[genre])}.`;
+  }
+  if (kind === 'next' && Math.random() < 0.6) return `${cap(pick(WANT))}, ${pick(COST)}.`;
+  if (kind === 'character' && Math.random() < 0.5) return `${cap(pick(WHO))} que ${pick(TWIST.any)}.`;
+  if (kind === 'place' && Math.random() < 0.5) return `Uma cena ${pick(WHERE)}. Mostre o lugar por um som, um cheiro e uma coisa fora do lugar.`;
+  return pick(LISTS[kind]);
+}
+
+/** `count` sugestões que não aparecem em `seen`. Quando a lista acaba, volta a repetir. */
+export function ideas(kind, genre, seen, count = 3) {
+  const out = [];
+  for (let i = 0; out.length < count && i < 80; i++) {
+    const idea = make(kind, genre);
+    if (!out.includes(idea) && (!seen.has(idea) || i > 40)) out.push(idea);
+  }
+  out.forEach((idea) => seen.add(idea));
   return out;
 }

@@ -10,7 +10,9 @@
 .wr-text{flex:1;min-height:55vh;resize:none;border:0;background:none;color:inherit;font:18px/1.7 Georgia,serif;padding:0}
 .wr-title:focus,.wr-text:focus{outline:0;box-shadow:none}
 .wr-chips{display:flex;flex-wrap:wrap;gap:8px}
-.wr-idea{margin:0;padding:18px;border:1px solid var(--line);border-radius:14px;background:var(--card);font:400 18px/1.6 Georgia,"Noto Serif",serif;white-space:pre-line}
+.wr-ideas{display:flex;flex-direction:column;gap:10px}
+.wr-idea{padding:14px 16px 6px;border:1px solid var(--line);border-radius:14px;background:var(--card)}
+.wr-idea p{margin:0;font:400 16px/1.55 Georgia,"Noto Serif",serif;white-space:pre-line}
 .wr-ai{display:inline-block;padding:0 5px;border:1px solid var(--line);border-radius:5px;color:var(--muted);font:600 9.5px/1.6 Figtree,system-ui,sans-serif;letter-spacing:.06em;vertical-align:middle}
 .wr-progress{height:4px;border-radius:2px;background:var(--line);overflow:hidden}.wr-progress i{display:block;height:100%;background:var(--forest);transition:width .25s}
 .wr-count{font-size:12px;color:var(--muted)}
