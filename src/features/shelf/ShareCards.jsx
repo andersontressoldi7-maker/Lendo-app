@@ -7,11 +7,11 @@ import { Header, Icon, Loading, useAsync, logo } from '../../ui/index.jsx';
 import { day } from './data.js';
 import { streaks } from './goals-data.js';
 import { MONTHS, duration } from './insights.js';
-import { font, palette, lines, footer, loadFonts, loadCover, loadImage } from './card.js';
+import { M, font, serif, start, footer, loadFonts, loadCover, loadImage } from './card.js';
 
 const STORE = 'https://play.google.com/store/apps/details?id=br.com.andersontressoldi.lendo';
 const PERIODS = [['week', 'Semana'], ['month', 'Mês'], ['year', 'Ano']];
-const STYLES = [['forest', 'Verde'], ['cream', 'Claro'], ['terra', 'Terracota']];
+const STYLES = [['forest', 'Verde'], ['cream', 'Claro'], ['night', 'Preto']];
 
 /** Primeiro dia do período. A semana começa na segunda. */
 function since(period) {
@@ -41,7 +41,7 @@ function facts(data, period) {
   const log = data.log.filter((r) => r.day >= from);
   const books = data.books.filter((u) => u.finished_at >= from);
   const year = String(new Date().getFullYear());
-  const title = period === 'week' ? 'MINHA SEMANA' : period === 'month' ? 'MEU MÊS' : 'MEU ANO';
+  const title = period === 'week' ? 'Minha semana' : period === 'month' ? 'Meu mês' : 'Meu ano';
   const when = period === 'week' ? `desde ${start.getDate()} de ${MONTHS[start.getMonth()].toLowerCase()}` : period === 'month' ? `${MONTHS[start.getMonth()]} de ${year}` : year;
   return {
     title, when, books, streak: data.streak, year,
@@ -57,72 +57,37 @@ const many = (n, one, more) => (n === 1 ? one : more);
 
 /** Texto que acompanha a imagem (o Stories costuma ignorar; a marca vai também no desenho). */
 function caption(f) {
-  const what = f.title === 'MINHA SEMANA' ? 'Minha semana' : f.title === 'MEU MÊS' ? 'Meu mês' : 'Meu ano';
   const parts = [f.pages && `${f.pages} páginas`, f.days && `${f.days} ${many(f.days, 'dia', 'dias')} de leitura`,
     f.inYear && `${f.inYear} ${many(f.inYear, 'livro', 'livros')} em ${f.year}`].filter(Boolean);
-  return `${what} de leitura 📚 ${parts.join(', ')}.\nFeito no app Lendo, a rede social de quem lê: ${STORE}`;
+  return `${f.title} de leitura 📚 ${parts.join(', ')}.\nFeito no app Lendo, a rede social de quem lê: ${STORE}`;
 }
 
 function draw(canvas, f, style, mark, covers) {
-  const W = 1080, H = 1920;
-  canvas.width = W; canvas.height = H;
-  const ctx = canvas.getContext('2d');
-  const c = palette();
-  const look = {
-    forest: { bg: c.forest, panel: c.cream, main: c.forest, accent: c.terra },
-    cream: { bg: c.cream, panel: c.card, main: c.ink, accent: c.forest },
-    terra: { bg: c.terra, panel: c.cream, main: c.forest, accent: c.terra },
-  }[style];
-  ctx.textAlign = 'center';
-  ctx.textBaseline = 'top';
-  const box = (x, y, w, h, r, color) => { ctx.fillStyle = color; ctx.beginPath(); ctx.roundRect ? ctx.roundRect(x, y, w, h, r) : ctx.rect(x, y, w, h); ctx.fill(); };
-  const write = (text, y, size, color, weight = 700, x = W / 2) => { ctx.font = font(size, weight); ctx.fillStyle = color; ctx.fillText(text, x, y); };
-  box(0, 0, W, H, 0, look.bg);
-  box(48, 48, W - 96, H - 96, 56, look.panel);
-
-  write(f.title, 130, 76, look.main);
-  write(f.when, 226, 40, c.muted, 400);
+  const W = 1080;
+  const g = start(canvas, 1920, style);
+  const { t, text, kicker } = g;
+  kicker(f.when, M, 112, t.accent);
+  text(f.title, M, 164, serif(92));
+  g.rule(308);
 
   // O número grande: páginas; sem páginas, os livros do ano.
   const big = f.pages ? [f.pages.toLocaleString('pt-BR'), many(f.pages, 'página lida', 'páginas lidas')] : [String(f.inYear), many(f.inYear, 'livro no ano', 'livros no ano')];
-  write(big[0], 320, 230, look.accent);
-  write(big[1], 570, 46, look.main);
+  text(big[0], W / 2, 370, serif(260), t.ink, 'center');
+  text(big[1], W / 2, 690, font(46), t.muted, 'center');
 
-  const stats = [
-    [String(f.books.length), many(f.books.length, 'livro terminado', 'livros terminados')],
-    [String(f.days), many(f.days, 'dia de leitura', 'dias de leitura')],
-    [f.minutes ? duration(f.minutes) : String(f.streak), f.minutes ? 'lendo' : many(f.streak, 'dia de sequência', 'dias de sequência')],
-    [String(f.inYear), `${many(f.inYear, 'livro', 'livros')} em ${f.year}`],
-  ];
-  stats.forEach(([n, label], i) => {
-    const x = 100 + (i % 2) * 450, y = 690 + Math.floor(i / 2) * 200;
-    box(x, y, 430, 180, 32, look.bg === c.cream ? c.cream : c.card);
-    write(n, y + 30, 70, c.forest, 700, x + 215);
-    write(label, y + 122, 32, c.muted, 400, x + 215);
-  });
+  g.figures([
+    [f.days, many(f.days, 'dia de leitura', 'dias de leitura')],
+    f.minutes ? [duration(f.minutes), 'lendo'] : [f.streak, many(f.streak, 'dia seguido', 'dias seguidos')],
+    [f.inYear, `${many(f.inYear, 'livro', 'livros')} em ${f.year}`],
+  ], 820);
 
   const shown = f.shelf.slice(0, 4);
   if (shown.length) {
-    write(f.books.length ? 'O que terminei' : 'Estou lendo', 1130, 38, look.main);
-    const cw = 200, ch = 300, gap = 28;
-    let x = (W - shown.length * (cw + gap) + gap) / 2;
-    shown.forEach((u, i) => {
-      const img = covers[i];
-      if (img) {
-        const k = Math.max(cw / img.width, ch / img.height), sw = cw / k, sh = ch / k;
-        ctx.drawImage(img, (img.width - sw) / 2, (img.height - sh) / 2, sw, sh, x, 1200, cw, ch);
-      } else {
-        box(x, 1200, cw, ch, 14, c.forest);
-        ctx.font = font(28, 700); ctx.fillStyle = c.cream;
-        const t = lines(ctx, u.book.title, cw - 28, 6);
-        t.forEach((l, n) => ctx.fillText(l, x + cw / 2, 1200 + (ch - t.length * 36) / 2 + n * 36));
-      }
-      x += cw + gap;
-    });
+    kicker(f.books.length ? 'O que terminei' : 'Estou lendo', W / 2, 1090, t.muted, 'center');
+    g.row(shown, covers, 1170, shown.length > 2 ? 196 : 270);
   }
-  if (f.streak > 1) write(`🔥 ${f.streak} dias seguidos lendo`, 1560, 44, look.accent);
-  write('Feito no app', 1690, 30, c.muted, 400);
-  footer(ctx, { ...c, forest: look.main }, mark, 1736);
+  if (f.streak > 1 && f.minutes) text(`${f.streak} dias seguidos lendo`, W / 2, 1650, serif(40), t.accent, 'center');
+  footer(g, mark);
 }
 
 function Picture({ data }) {

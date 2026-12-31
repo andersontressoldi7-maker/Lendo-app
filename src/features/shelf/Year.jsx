@@ -22,11 +22,12 @@ async function load(y) {
   return { books, log, quotes: quotes.data.map((x) => new Date(x.created_at)).filter((d) => d.getFullYear() === y) };
 }
 
-const Stat = ({ icon, n, label }) => <div class="rv-stat"><i aria-hidden="true">{icon}</i><b>{n}</b><span>{label}</span></div>;
+const Stat = ({ n, label }) => <div class="rv-stat"><b>{n}</b><span>{label}</span></div>;
 const Highlight = ({ title, ub, note }) => (
-  <button type="button" class="card row mt-book" onClick={() => go('/book/' + ub.book_id)}>
-    <Cover book={ub.book} width={52} />
-    <span class="grow"><span class="context st-block">{title}</span><strong class="st-title">{ub.book.title}</strong><span class="muted st-block">{note}</span></span>
+  <button type="button" class="rv-row" onClick={() => go('/book/' + ub.book_id)}>
+    <Cover book={ub.book} width={48} />
+    <span class="grow"><small>{title}</small><strong>{ub.book.title}</strong><span class="muted">{note}</span></span>
+    <Icon name="back" size={18} />
   </button>
 );
 
@@ -64,38 +65,39 @@ function Period({ y, month }) {
   ) : (
     <>
       <section class="rv-hero">
-        <span>Sua história de {title}</span>
-        {data.books.length > 0
-          ? <><b>{data.books.length}</b><strong>{data.books.length === 1 ? 'livro terminado' : 'livros terminados'}</strong></>
-          : <><b>{data.days}</b><strong>{data.days === 1 ? 'dia de leitura' : 'dias de leitura'}</strong></>}
-        {data.books.length > 0 && <div class="rv-fan">{data.books.slice(0, 5).map((ub) => <button type="button" key={ub.book_id} onClick={() => go('/book/' + ub.book_id)} aria-label={ub.book.title}><Cover book={ub.book} width={58} /></button>)}</div>}
+        <span class="rv-kicker">{title}</span>
+        <div class="rv-total">
+          <b>{data.books.length || data.days}</b>
+          <strong>{data.books.length > 0 ? (data.books.length === 1 ? 'livro terminado' : 'livros terminados') : (data.days === 1 ? 'dia de leitura' : 'dias de leitura')}</strong>
+        </div>
+        {data.books.length > 0 && <div class="rv-fan">{data.books.slice(0, 5).map((ub) => <button type="button" key={ub.book_id} onClick={() => go('/book/' + ub.book_id)} aria-label={ub.book.title}><Cover book={ub.book} width={54} /></button>)}</div>}
       </section>
       <div class="rv-grid">
-        {data.pages > 0 && <Stat icon="📄" n={data.pages.toLocaleString('pt-BR')} label="páginas" />}
-        {data.days > 0 && <Stat icon="📅" n={data.days} label={data.days === 1 ? 'dia de leitura' : 'dias de leitura'} />}
-        {data.minutes > 0 && <Stat icon="⏱️" n={duration(data.minutes)} label="lendo" />}
-        {data.streak > 0 && <Stat icon="🔥" n={data.streak} label={data.streak === 1 ? 'dia de sequência' : 'dias seguidos'} />}
-        {data.average > 0 && <Stat icon="⭐" n={comma(data.average)} label="sua nota média" />}
-        {quotes > 0 && <Stat icon="🔖" n={quotes} label={quotes === 1 ? 'trecho guardado' : 'trechos guardados'} />}
+        {data.pages > 0 && <Stat n={data.pages.toLocaleString('pt-BR')} label="páginas" />}
+        {data.days > 0 && <Stat n={data.days} label={data.days === 1 ? 'dia de leitura' : 'dias de leitura'} />}
+        {data.minutes > 0 && <Stat n={duration(data.minutes)} label="lendo" />}
+        {data.streak > 0 && <Stat n={data.streak} label={data.streak === 1 ? 'dia de sequência' : 'dias seguidos'} />}
+        {data.average > 0 && <Stat n={comma(data.average)} label="nota média" />}
+        {quotes > 0 && <Stat n={quotes} label={quotes === 1 ? 'trecho guardado' : 'trechos guardados'} />}
       </div>
       {!month && data.months.some((m) => m.pages > 0) && (
         <section class="card st-stack">
-          <h2>Seu ano mês a mês</h2>
+          <h3 class="rv-kicker">Mês a mês</h3>
           <div class="rv-months">{data.months.map((m) => (
             <div key={m.name} class={data.topMonth?.name === m.name ? 'best' : ''} aria-label={`${m.name}: ${m.pages} páginas`}>
               <span><i style={{ height: (m.pages * 100) / Math.max(...data.months.map((x) => x.pages)) + '%' }} /></span><small>{m.name[0]}</small>
             </div>
           ))}</div>
-          {data.topMonth?.pages > 0 && <p class="muted">Seu mês mais forte foi <b>{data.topMonth.name}</b>, com {data.topMonth.pages} páginas.</p>}
+          {data.topMonth?.pages > 0 && <p class="muted">Melhor mês: <b>{data.topMonth.name}</b>, com {data.topMonth.pages} páginas.</p>}
         </section>
       )}
-      {data.favorite && <Highlight title="🏆 Seu favorito" ub={data.favorite} note={`★ ${comma(Number(data.favorite.rating))}`} />}
-      {data.longest && <Highlight title="🐘 O mais longo" ub={data.longest} note={`${data.longest.book.total_pages} páginas`} />}
-      {data.shortest && <Highlight title="⚡ O mais curto" ub={data.shortest} note={`${data.shortest.book.total_pages} páginas`} />}
-      {(data.author || data.moods.length > 0) && (
-        <section class="rv-you">
-          {data.author && <p><span>Quem você mais leu</span><b>{data.author.name}</b></p>}
-          {data.moods.length > 0 && <p><span>Seu clima</span><b>{data.moods.join(', ')}</b></p>}
+      {(data.favorite || data.author || data.moods.length > 0) && (
+        <section class="card rv-list">
+          {data.favorite && <Highlight title="Favorito" ub={data.favorite} note={`Nota ${comma(Number(data.favorite.rating))}`} />}
+          {data.longest && <Highlight title="Mais longo" ub={data.longest} note={`${data.longest.book.total_pages} páginas`} />}
+          {data.shortest && <Highlight title="Mais curto" ub={data.shortest} note={`${data.shortest.book.total_pages} páginas`} />}
+          {data.author && <p><small>Autor mais lido</small><strong>{data.author.name}</strong></p>}
+          {data.moods.length > 0 && <p><small>Clima das leituras</small><strong>{data.moods.join(', ')}</strong></p>}
         </section>
       )}
       {data.books.length > 0 && (

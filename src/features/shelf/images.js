@@ -1,21 +1,8 @@
 // Imagens para compartilhar: retrospectiva (1080x1920) e citação (1080x1350).
 import { logo } from '../../ui/index.jsx';
-import { font, palette, lines, footer, loadFonts, loadCover, loadImage } from './card.js';
+import { M, font, serif, start, footer, lines, loadFonts, loadCover, loadImage } from './card.js';
 
 const W = 1080;
-
-function start(canvas, height) {
-  canvas.width = W; canvas.height = height;
-  const ctx = canvas.getContext('2d');
-  const c = palette();
-  ctx.textAlign = 'center';
-  ctx.textBaseline = 'top';
-  const box = (x, y, w, h, r, color) => { ctx.fillStyle = color; ctx.beginPath(); ctx.roundRect ? ctx.roundRect(x, y, w, h, r) : ctx.rect(x, y, w, h); ctx.fill(); };
-  const write = (list, y, lh, color, x = W / 2) => { ctx.fillStyle = color; list.forEach((l, i) => ctx.fillText(l, x, y + i * lh)); return y + list.length * lh; };
-  box(0, 0, W, height, 0, c.forest);
-  box(36, 36, W - 72, height - 72, 48, c.cream);
-  return { ctx, c, box, write };
-}
 
 export async function yearAssets(books) {
   await loadFonts();
@@ -24,79 +11,55 @@ export async function yearAssets(books) {
 }
 
 export function drawYear(canvas, { title, data }, { mark, covers }) {
-  const { ctx, c, box, write } = start(canvas, 1920);
-  ctx.font = font(40, 700);
-  let y = write(['MINHA RETROSPECTIVA'], 100, 52, c.sage);
-  ctx.font = font(72, 700);
-  y = write([title], y + 4, 84, c.forest) + 24;
+  const g = start(canvas, 1920);
+  const { ctx, t, text, kicker } = g;
+  kicker('Retrospectiva', M, 112, t.accent);
+  text(title, M, 164, serif(title.length > 8 ? 76 : 96));
+  g.rule(308);
 
-  ctx.font = font(190, 700);
-  y = write([String(data.books.length)], y, 200, c.terra);
-  ctx.font = font(44, 700);
-  y = write([data.books.length === 1 ? 'livro terminado' : 'livros terminados'], y, 60, c.ink) + 36;
+  const n = data.books.length || data.days;
+  const label = data.books.length ? [n === 1 ? 'livro' : 'livros', n === 1 ? 'terminado' : 'terminados'] : [n === 1 ? 'dia' : 'dias', 'de leitura'];
+  text(String(n), M, 340, serif(250));
+  ctx.font = serif(250);
+  const x = M + ctx.measureText(String(n)).width + 40;
+  label.forEach((l, i) => text(l, x, 424 + i * 66, font(52), t.muted));
 
-  const stats = [[data.pages, 'páginas anotadas'], [data.days, data.days === 1 ? 'dia de leitura' : 'dias de leitura'],
-    [Math.round(data.minutes / 60), 'horas anotadas'], [data.streak, data.streak === 1 ? 'dia de sequência' : 'dias seguidos']];
-  stats.forEach(([n, label], i) => {
-    const x = 90 + (i % 2) * 460, top = y + Math.floor(i / 2) * 176;
-    box(x, top, 440, 156, 28, c.card);
-    ctx.font = font(68, 700); write([n.toLocaleString('pt-BR')], top + 20, 80, c.forest, x + 220);
-    ctx.font = font(30); write([label], top + 102, 40, c.muted, x + 220);
-  });
-  y += 376;
+  const shown = data.books.slice(0, 4);
+  let y = 680;
+  if (shown.length) { g.row(shown, covers, y, 196); y += 364; }
 
-  const shown = data.books.slice(0, 6);
-  if (shown.length) {
-    const cw = 140, ch = 210, gap = 18;
-    let x = (W - shown.length * (cw + gap) + gap) / 2;
-    shown.forEach((ub, i) => {
-      const img = covers[i];
-      if (img) {
-        const k = Math.max(cw / img.width, ch / img.height), sw = cw / k, sh = ch / k;
-        ctx.drawImage(img, (img.width - sw) / 2, (img.height - sh) / 2, sw, sh, x, y, cw, ch);
-      } else {
-        box(x, y, cw, ch, 10, c.forest);
-        ctx.font = font(20, 700);
-        const t = lines(ctx, ub.book.title, cw - 20, 6);
-        write(t, y + (ch - t.length * 26) / 2, 26, c.cream, x + cw / 2);
-      }
-      x += cw + gap;
-    });
-    y += ch + 44;
-  }
-  // Destaques: só o que houver, até onde couber antes da assinatura.
+  y = g.figures([[data.pages.toLocaleString('pt-BR'), 'páginas'], [data.days, data.days === 1 ? 'dia de leitura' : 'dias de leitura'],
+    [data.streak, 'dias seguidos']], y) + 44;
+
   const highlights = [
-    data.favorite && ['FAVORITO', data.favorite.book.title],
-    data.author && ['QUEM EU MAIS LI', data.author.name],
-    data.topMonth && ['MEU MÊS MAIS FORTE', data.topMonth.name],
-    data.moods.length && ['MEU CLIMA', data.moods.join(', ')],
+    data.favorite && ['Favorito', data.favorite.book.title],
+    data.author && ['Autor mais lido', data.author.name],
+    data.topMonth && ['Melhor mês', data.topMonth.name],
+    data.moods.length && ['Clima', data.moods.join(', ')],
   ].filter(Boolean);
-  for (const [label, value] of highlights) {
-    if (y > 1590) break;
-    ctx.font = font(28, 700); y = write([label], y, 38, c.sage) + 2;
-    ctx.font = font(44, 700); y = write(lines(ctx, value, 900, 1), y, 54, c.forest) + 26;
+  for (const [name, value] of highlights) {
+    if (y > 1650) break;
+    kicker(name, M, y);
+    y = g.block(value, M, y + 42, serif(42), 54, t.ink, W - M * 2, 1) + 32;
   }
-  footer(ctx, c, mark);
+  footer(g, mark);
 }
 
 export async function drawQuote(canvas, { content, page, book }) {
   await loadFonts();
   const mark = await loadImage(logo);
-  const { ctx, c, write } = start(canvas, 1350);
-  ctx.font = font(220, 700);
-  write(['“'], 90, 220, c.terra);
+  const g = start(canvas, 1350, 'cream');
+  const { ctx, t, text } = g;
+  text('“', M - 8, 80, serif(240), t.accent);
   // Diminui a letra até o trecho inteiro caber.
-  let size = 64, text;
-  for (; ; size -= 4) {
-    ctx.font = 'italic ' + font(size);
-    text = lines(ctx, content, 860, 99);
-    if (text.length * size * 1.4 <= 640 || size <= 28) break;
+  let size = 62;
+  for (; size > 30; size -= 4) {
+    ctx.font = 'italic ' + serif(size);
+    if (lines(ctx, content, W - M * 2, 99).length * size * 1.5 <= 620) break;
   }
-  text = lines(ctx, content, 860, Math.floor(640 / (size * 1.4)));
-  let y = write(text, 290 + (640 - text.length * size * 1.4) / 2, size * 1.4, c.forest);
-  ctx.font = font(40, 700);
-  y = write(lines(ctx, book?.title || '', 880, 2), 970, 50, c.ink) + 6;
-  ctx.font = font(32);
-  write(lines(ctx, [book?.author, page && `pág. ${page}`].filter(Boolean).join(' · '), 880, 1), y, 42, c.muted);
-  footer(ctx, c, mark, 1180);
+  g.block(content, M, 300, 'italic ' + serif(size), size * 1.5, t.ink, W - M * 2, Math.floor(620 / (size * 1.5)));
+  g.rule(960, M, 90);
+  let y = g.block(book?.title || '', M, 994, serif(42), 54, t.ink, W - M * 2, 2) + 6;
+  g.block([book?.author, page && `pág. ${page}`].filter(Boolean).join(' · '), M, y, font(30), 40, t.muted, W - M * 2, 1);
+  footer(g, mark, 1350);
 }

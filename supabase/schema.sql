@@ -1725,3 +1725,40 @@ create policy own on public.writings for all to authenticated using (user_id = a
 create policy own on public.writing_chapters for all to authenticated using (user_id = auth.uid()) with check (user_id = auth.uid());
 revoke all on public.writings, public.writing_chapters from anon, authenticated;
 grant select, insert, update, delete on public.writings, public.writing_chapters to authenticated;
+
+-- Livros feitos com IA: marca permanente, chave pessoal para o MCP.
+alter table public.writings add column ai boolean not null default false;
+alter table public.posts add column ai boolean not null default false;
+create function app.keep_ai() returns trigger language plpgsql set search_path='' as $$
+begin
+  if old.ai and not new.ai and coalesce(auth.role(), '') = 'authenticated' then new.ai := true; end if;
+  return new;
+end $$;
+grant execute on function app.keep_ai() to authenticated;
+create trigger keep_ai before update on public.writings for each row execute function app.keep_ai();
+create trigger keep_ai before update on public.posts for each row execute function app.keep_ai();
+
+create table app.mcp_keys (
+  user_id uuid primary key references public.profiles(id) on delete cascade,
+  hash text not null unique, created_at timestamptz not null default now());
+alter table app.mcp_keys enable row level security;
+
+create function public.mcp_key_new() returns text language plpgsql security definer set search_path='' as $$
+declare k text := 'lnd_' || replace(gen_random_uuid()::text || gen_random_uuid()::text, '-', '');
+begin
+  if auth.uid() is null then raise exception 'Entre na sua conta.'; end if;
+  insert into app.mcp_keys(user_id, hash) values (auth.uid(), encode(sha256(convert_to(k, 'UTF8')), 'hex'))
+    on conflict (user_id) do update set hash = excluded.hash, created_at = now();
+  return k;
+end $$;
+create function public.mcp_key_status() returns timestamptz language sql stable security definer set search_path='' as
+$$ select created_at from app.mcp_keys where user_id = auth.uid() $$;
+create function public.mcp_key_revoke() returns void language sql security definer set search_path='' as
+$$ delete from app.mcp_keys where user_id = auth.uid() $$;
+-- Só a função do servidor consulta: devolve o dono da chave, se não estiver suspenso.
+create function public.mcp_user(key_hash text) returns uuid language sql stable security definer set search_path='' as
+$$ select k.user_id from app.mcp_keys k where k.hash = key_hash
+   and not exists(select 1 from app.suspensions s where s.user_id = k.user_id and (s.until is null or s.until > now())) $$;
+revoke execute on function public.mcp_key_new(), public.mcp_key_status(), public.mcp_key_revoke(), public.mcp_user(text) from public, anon, authenticated;
+grant execute on function public.mcp_key_new(), public.mcp_key_status(), public.mcp_key_revoke() to authenticated;
+grant execute on function public.mcp_user(text) to service_role;

@@ -34,6 +34,8 @@ function Editor({ group: groupParam, book: bookParam, type: typeParam }) {
   const [book, setBook] = useState(draftBook ? draft.book : null);
   const [pageNo, setPage] = useState(draftBook ? draft.pageNo : '');
   const [spoiler, setSpoiler] = useState(!!draft?.spoiler);
+  const fromAi = !!draft?.aiLock; // veio de um livro escrito por IA
+  const [ai, setAi] = useState(fromAi);
   const [file, setFile] = useState(draft?.file || null);
   const [preview, setPreview] = useState('');
   const [dest, setDest] = useState(draft?.dest || startDest);
@@ -46,8 +48,8 @@ function Editor({ group: groupParam, book: bookParam, type: typeParam }) {
     .map((m) => m.group).filter(Boolean).sort((a, b) => a.name.localeCompare(b.name)), []);
   const dirty = !!(text || file || spoiler || options.some((o) => o.label));
 
-  useEffect(() => { saveDraft(key, dirty ? { type, text, book, pageNo, spoiler, file, dest, options } : null); },
-    [type, text, book, pageNo, spoiler, file, dest, options]);
+  useEffect(() => { saveDraft(key, dirty ? { type, text, book, pageNo, spoiler, file, dest, options, ai, aiLock: fromAi } : null); },
+    [type, text, book, pageNo, spoiler, file, dest, options, ai]);
   useEffect(() => {
     if (draftBook) return;
     run(async () => {
@@ -114,7 +116,7 @@ function Editor({ group: groupParam, book: bookParam, type: typeParam }) {
         if (file) media = await uploadImage(file);
         post = await q(sb.from('posts').insert({
           type, content: text.trim(), media_url: media, book_id: book?.id || null,
-          page_number: book && pageNo !== '' ? +pageNo : null, has_spoiler: spoiler,
+          page_number: book && pageNo !== '' ? +pageNo : null, has_spoiler: spoiler, ai: fromAi || (type === 'author' && ai),
           group_id: toGroup, share_globally: kind === 'b',
         }).select('id').single());
         if (type === 'poll') await q(sb.from('poll_options').insert(filled.map((o) => ({ post_id: post.id, label: o.label.trim(), book_id: o.book_id || null }))));
@@ -167,6 +169,10 @@ function Editor({ group: groupParam, book: bookParam, type: typeParam }) {
           </div>
           <button class="fd-link" onClick={() => (book ? setEditing(true) : setPicker('post'))}>{book ? 'Editar' : '+ Escolher'}</button>
         </div>
+
+        {(type === 'author' || fromAi) && (
+          <label class="card check fd-item"><input type="checkbox" checked={ai} disabled={fromAi} onChange={(e) => setAi(e.target.checked)} />Este livro teve ajuda de IA</label>
+        )}
 
         <div class="card fd-form fd-item">
           <label class="row">

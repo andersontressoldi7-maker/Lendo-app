@@ -7,6 +7,8 @@ import { go } from '../../lib/router.js';
 import { shareText } from '../../lib/share.js';
 import { Icon, Avatar, Cover, Sheet, confirmar, toast, run } from '../../ui/index.jsx';
 import { removeMedia, friendly, forget } from './data.js';
+import { AiTag } from '../write/Ai.jsx';
+import '../write/write.css';
 
 export function ago(iso) {
   const s = (Date.now() - new Date(iso)) / 1000;
@@ -205,7 +207,7 @@ export function PostCard({ item, ops, onDeleted, reply, full }) {
             <div class="fd-head">
               <div class="grow">
                 <button class="fd-plain fd-who" onClick={() => go('/user/' + post.user_id)}>
-                  <b>{post.author?.display_name}</b><OwnerTag id={post.author?.id} /><span class="muted fd-handle">@{post.author?.username}</span><span class="muted fd-time">· {ago(post.created_at)}{post.edited_at ? ' · editado' : ''}</span>
+                  <b>{post.author?.display_name}</b><OwnerTag id={post.author?.id} />{post.ai && <AiTag />}<span class="muted fd-handle">@{post.author?.username}</span><span class="muted fd-time">· {ago(post.created_at)}{post.edited_at ? ' · editado' : ''}</span>
                 </button>
                 {hidden ? <p class="fd-context">{spoilerText(post)}</p> : context && <p class="fd-context">{context}</p>}
               </div>

@@ -30,3 +30,6 @@
 - [x] Destaque para ler no app e escrever o próprio livro (capítulos privados, salvando sozinho).
 - [x] Projeção de livros no ano em destaque, nunca zero.
 - [x] Retrospectiva com visual novo.
+- [x] Retrospectiva, imagens de compartilhar e projeção com visual mais sóbrio.
+- [x] Escrita com inspiração sob pedido.
+- [x] MCP para escrever livros com a IA da própria pessoa, com marca "IA" permanente.

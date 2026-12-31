@@ -64,7 +64,7 @@ export function Projection({ log, read, finished }) {
   const tips = [10, 20, 30].map((rate) => [rate, books(rate)]).filter(([, v]) => v >= 1);
   return (
     <section class="jr-year">
-      <span>📚 Sua projeção</span>
+      <span>Sua projeção</span>
       {n >= 1 ? (
         <>
           <div class="jr-year-n"><b>{n}</b><span>{count(n)} {when}</span></div>

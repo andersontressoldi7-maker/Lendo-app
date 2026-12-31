@@ -1,7 +1,8 @@
 import { createClient } from '@supabase/supabase-js';
 import { guardedFetch } from './guard.js';
 // Chave pública: a segurança é feita pelas regras do banco (RLS).
-export const sb = createClient('https://asxqattaemdmponblgxn.supabase.co', 'sb_publishable_YG45ziMtrb0hsuyhGF1CQA_oO-IQ2AM', { global: { fetch: guardedFetch } });
+export const SB_URL = 'https://asxqattaemdmponblgxn.supabase.co';
+export const sb = createClient(SB_URL, 'sb_publishable_YG45ziMtrb0hsuyhGF1CQA_oO-IQ2AM', { global: { fetch: guardedFetch } });
 export const SITE = 'https://lendo-site.andersontressoldi7.workers.dev';
 export const CONTATO = 'lendoaplicativo@gmail.com';
 export let me = null; // perfil logado (tabela profiles)

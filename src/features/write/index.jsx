@@ -4,6 +4,8 @@ import { sb, me, q } from '../../lib/sb.js';
 import { go } from '../../lib/router.js';
 import { Header, Icon, Loading, Empty, useAsync, run, toast, confirmar } from '../../ui/index.jsx';
 import { draftKey, saveDraft } from '../feed/draft.js';
+import { Inspire } from './Inspire.jsx';
+import { AiConnect, AiTag } from './Ai.jsx';
 import './write.css';
 
 const count = (text) => (text.trim() ? text.trim().split(/\s+/).length : 0);
@@ -12,9 +14,10 @@ const load = (key) => { try { return JSON.parse(localStorage.getItem(key)); } ca
 const keep = (key, value) => { try { if (value) localStorage.setItem(key, JSON.stringify(value)); else localStorage.removeItem(key); } catch { /* sem armazenamento */ } };
 
 export function MyWritings() {
-  const [list, reload, error] = useAsync(() => q(sb.from('writings').select('id,title,updated_at,writing_chapters(content)').eq('user_id', me.id).order('updated_at', { ascending: false }).limit(50)), []);
+  const [list, reload, error] = useAsync(() => q(sb.from('writings').select('id,title,ai,updated_at,writing_chapters(content)').eq('user_id', me.id).order('updated_at', { ascending: false }).limit(50)), []);
   const [title, setTitle] = useState('');
   const [busy, setBusy] = useState(false);
+  const [ai, setAi] = useState(false);
   async function create(e) {
     e.preventDefault();
     if (!title.trim()) return toast('Dê um nome ao seu livro. Dá para mudar depois.', 'error');
@@ -29,15 +32,17 @@ export function MyWritings() {
     <>
       <Header title="Escrever meu livro" />
       <div class="page">
-        <div class="wr-intro"><b>✍️ Sua história começa aqui</b><span>Escreva por capítulos. Salva sozinho e só você vê.</span></div>
+        <div class="wr-intro"><b>Sua história começa aqui</b><span>Escreva por capítulos, salve sem pensar nisso e peça uma ideia quando travar.</span></div>
         <form class="card st-stack" onSubmit={create}>
           <label class="field">Nome do novo livro<input value={title} maxLength={120} onInput={(e) => setTitle(e.target.value)} placeholder="Ex.: A casa da rua 7" /></label>
           <button class="btn" disabled={busy}><Icon name="plus" size={18} />Começar a escrever</button>
         </form>
+        <button type="button" class="btn ghost" onClick={() => setAi(true)}>Escrever com IA (MCP)</button>
+        {ai && <AiConnect onClose={() => { setAi(false); reload(); }} />}
         {!list ? <Loading error={error} onRetry={reload} /> : list.map((w) => (
           <button type="button" key={w.id} class="card row wr-book" onClick={() => go('/escrever/' + w.id)}>
-            <span class="wr-spine" aria-hidden="true">📖</span>
-            <span class="grow"><b>{w.title}</b><span class="muted">{w.writing_chapters.length} {w.writing_chapters.length === 1 ? 'capítulo' : 'capítulos'} · {words(w.writing_chapters.reduce((s, c) => s + count(c.content), 0))}</span></span>
+            <span class="wr-spine" aria-hidden="true"><Icon name="edit" size={20} /></span>
+            <span class="grow"><b>{w.title} {w.ai && <AiTag />}</b><span class="muted">{w.writing_chapters.length} {w.writing_chapters.length === 1 ? 'capítulo' : 'capítulos'} · {words(w.writing_chapters.reduce((s, c) => s + count(c.content), 0))}</span></span>
           </button>
         ))}
       </div>
@@ -62,6 +67,7 @@ function Book({ book, chapters }) {
   const [title, setTitle] = useState(book.title);
   const [synopsis, setSynopsis] = useState(book.synopsis);
   const [busy, setBusy] = useState(false);
+  const [muse, setMuse] = useState(false);
   const total = chapters.reduce((s, c) => s + count(c.content), 0);
   const saveInfo = () => {
     if (!title.trim()) return setTitle(book.title);
@@ -76,7 +82,7 @@ function Book({ book, chapters }) {
     setBusy(false);
   };
   const present = () => {
-    saveDraft(draftKey(null), { type: 'author', text: `Estou escrevendo "${title.trim()}".\n\n${synopsis.trim()}`.trim(), book: null, pageNo: '', spoiler: false, dest: 'feed', options: [{ label: '' }, { label: '' }] });
+    saveDraft(draftKey(null), { type: 'author', ai: book.ai, aiLock: book.ai, text: `Estou escrevendo "${title.trim()}".\n\n${synopsis.trim()}`.trim(), book: null, pageNo: '', spoiler: false, dest: 'feed', options: [{ label: '' }, { label: '' }] });
     go('/compose?type=author');
   };
   const remove = async () => {
@@ -87,6 +93,7 @@ function Book({ book, chapters }) {
     <>
       <Header title="Meu livro" />
       <div class="page">
+        {book.ai && <p class="muted"><AiTag /> Este livro foi feito com ajuda de inteligência artificial.</p>}
         <label class="field">Nome do livro<input value={title} maxLength={120} onInput={(e) => setTitle(e.target.value)} onBlur={saveInfo} /></label>
         <label class="field">Sinopse<textarea value={synopsis} maxLength={600} placeholder="Sobre o que é a sua história?" onInput={(e) => setSynopsis(e.target.value)} onBlur={saveInfo} /></label>
         <div class="row"><h2 class="grow">Capítulos</h2><span class="muted">{words(total)}</span></div>
@@ -99,6 +106,8 @@ function Book({ book, chapters }) {
           </button>
         ))}
         <button type="button" class="btn" disabled={busy} onClick={add}><Icon name="plus" size={18} />Novo capítulo</button>
+        <button type="button" class="btn ghost" onClick={() => setMuse(true)}>Me dê uma inspiração</button>
+        {muse && <Inspire onClose={() => setMuse(false)} />}
         <button type="button" class="btn ghost" onClick={present}>Apresentar em Autores novos</button>
         <p class="muted">Só a apresentação vai para o feed. Seus capítulos continuam privados.</p>
         <button type="button" class="btn link" onClick={remove}>Apagar livro</button>
@@ -127,6 +136,8 @@ function Editor({ row }) {
   const base = useRef(row.updated_at);
   const queue = useRef(Promise.resolve());
   const removed = useRef(false);
+  const [muse, setMuse] = useState(false);
+  const use = (idea) => setContent((c) => (c.trim() ? c.replace(/\s+$/, '') + '\n\n' : '') + idea + ' ');
 
   const flush = () => {
     queue.current = queue.current.then(async () => {
@@ -168,6 +179,8 @@ function Editor({ row }) {
       <div class="wr-editor">
         <input class="wr-title" value={title} maxLength={120} placeholder="Nome do capítulo" aria-label="Nome do capítulo" onInput={(e) => setTitle(e.target.value)} />
         <textarea class="wr-text" value={content} maxLength={60000} placeholder="Era uma vez…" aria-label="Texto do capítulo" onInput={(e) => setContent(e.target.value)} />
+        <button type="button" class="btn ghost" onClick={() => setMuse(true)}>Me inspire</button>
+        {muse && <Inspire onClose={() => setMuse(false)} onUse={use} />}
         <div class="row"><span class="grow muted">{words(count(content))}</span><button type="button" class="btn link" onClick={remove}>Apagar capítulo</button></div>
       </div>
     </>
