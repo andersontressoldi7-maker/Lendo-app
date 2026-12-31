@@ -7,6 +7,7 @@ import { Posts } from './lists.jsx';
 import { Trending } from './Trending.jsx';
 import { forget } from './data.js';
 import { ReadingNow, Suggestions } from './readers.jsx';
+import { Starter } from '../shelf/Starter.jsx';
 
 let lastTab = 'explore';
 let lastType = '';
@@ -47,6 +48,16 @@ function Notice() {
   );
 }
 
+// Convite ao primeiro desafio para quem tem menos de sete dias de leitura anotados.
+function StarterInvite() {
+  const [days, set] = useState(null);
+  useEffect(() => {
+    sb.from('reading_log').select('day', { count: 'exact', head: true }).eq('user_id', me.id)
+      .then(({ count, error }) => !error && set(count || 0));
+  }, []);
+  return days === null ? null : <div class="fd-starter"><Starter days={days} compact /></div>;
+}
+
 export function Home() {
   const [tab, setTab] = useState(lastTab);
   const [type, setType] = useState(lastType);
@@ -68,6 +79,7 @@ export function Home() {
         </button>
       </header>
       <Notice />
+      <StarterInvite />
       <Tabs items={[['explore', 'Explorar'], ['following', 'Seguindo']]} value={tab} onChange={(t) => { forget(); lastTab = t; setTab(t); }} />
       <div class="row fd-start">
         <Avatar user={me} />

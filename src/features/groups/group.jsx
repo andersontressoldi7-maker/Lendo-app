@@ -5,11 +5,12 @@ import { go, back } from '../../lib/router.js';
 import { shareText } from '../../lib/share.js';
 import { Header, Icon, Cover, Progress, Tabs, Sheet, Loading, Empty, useAsync, confirmar, toast } from '../../ui/index.jsx';
 import { PostList } from '../feed/index.jsx';
-import { PAGE, usePaged, More, useBusy, replace, dataBR, membros, rotulo, ehModeracao } from './util.jsx';
+import { PAGE, usePaged, More, useBusy, replace, dataBR, membros, rotulo, ehModeracao, tom } from './util.jsx';
 import { Members, People } from './members.jsx';
 import { Together } from './together.jsx';
 import { Note } from './note.jsx';
 import { seen } from './rooms.js';
+import { Prompt } from './prompt.jsx';
 
 const tabs = new Map(); // aba aberta de cada grupo, para o "voltar" cair no mesmo lugar
 
@@ -86,13 +87,14 @@ export function GroupPage({ id }) {
 
   return (
     <>
-      <div class="g-banner">
+      <div class={'g-banner ' + tom(g)}>
         {g.cover_url && <img src={g.cover_url} alt="" />}
+        {!g.cover_url && mod && <button class="g-addphoto" onClick={() => go('/group-new?id=' + gid)}><Icon name="camera" size={16} />Adicionar foto</button>}
         <button class="icon g-float g-left" onClick={back} aria-label="Voltar"><Icon name="back" /></button>
         {mod && <button class="icon g-float g-right" onClick={() => setSheet('manage')} aria-label="Gerenciar grupo"><Icon name="gear" /></button>}
       </div>
       <div class="page g-group">
-        <span class="g-avatar">{g.cover_url ? <img src={g.cover_url} alt="" /> : <Icon name={g.kind === 'marathon' ? 'trophy' : 'users'} size={34} />}</span>
+        <span class={'g-avatar ' + tom(g)}>{g.cover_url ? <img src={g.cover_url} alt="" /> : <Icon name={g.kind === 'marathon' ? 'trophy' : 'users'} size={34} />}</span>
         <div>
           <h1>{g.name}</h1>
           <p class="muted">{rotulo(g)} • <button class="g-members" onClick={() => setSheet('members')}>{membros(g.members_count)}</button></p>
@@ -108,10 +110,12 @@ export function GroupPage({ id }) {
           ? <Together key={g.books.id} g={g} member={member} progress={progress} onChange={reload} />
           : <p class="card muted">O grupo ainda não escolheu o livro da vez.</p>}
 
+        {canPost && <Prompt gid={gid} book={g.books} />}
+
         <div class="g-actions">
           <button disabled={busy} class={member ? 'on' : ''} onClick={member ? leave : join}><Icon name="users" />{member ? 'Membro' : 'Entrar'}</button>
           <button onClick={() => show('feed')}><Icon name="book" />Mural</button>
-          <button onClick={() => show('chat')}><Icon name="comment" />Chats por Cap.</button>
+          <button onClick={() => show('chat')}><Icon name="comment" />Conversar</button>
           <button onClick={() => setSheet('goal')}><Icon name="trophy" />Metas do Grupo</button>
         </div>
         {canInvite && <button class="btn small ghost" disabled={busy} onClick={invite}><Icon name="share" size={16} />Convidar</button>}

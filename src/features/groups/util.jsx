@@ -3,6 +3,9 @@ import { run } from '../../ui/index.jsx';
 
 export const PAGE = 20;
 
+/** Capa de quem ainda não tem foto: uma cor fixa por grupo. */
+export const tom = (g) => 'g-tom g-tom' + (g.id % 6);
+
 /** Troca a tela atual sem deixá-la no histórico (ex.: depois de salvar um formulário). */
 export const replace = (path) => location.replace('#' + path);
 

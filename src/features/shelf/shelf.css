@@ -124,3 +124,8 @@
 .rl-more summary{min-height:44px;display:flex;align-items:center;justify-content:center;color:var(--muted);cursor:pointer}
 .rl-more>div{padding-top:8px}
 .sc-card{max-width:300px;margin:0 auto}
+.jr-steps{display:grid;grid-template-columns:repeat(7,1fr);gap:4px}
+.jr-steps i{display:grid;place-items:center;height:36px;border-radius:10px;background:var(--card2);font-style:normal;font-weight:700;font-size:13px;color:var(--muted)}
+.jr-steps i.on{background:var(--terra);color:#fff}
+button.jr-starter{display:flex;flex-direction:column;gap:8px;width:100%;text-align:left;font:inherit;color:inherit}
+button.jr-starter .jr-steps i{height:28px}

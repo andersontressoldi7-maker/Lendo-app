@@ -2,22 +2,30 @@ import { fail } from '../../ui/validate.js';
 import { useEffect, useState } from 'preact/hooks';
 import { sb, me, q } from '../../lib/sb.js';
 import { go } from '../../lib/router.js';
-import { Header, Icon, Cover, Tabs, Loading, Empty } from '../../ui/index.jsx';
-import { PAGE, usePaged, More, useBusy, replace, hoje, dataBR, membros, rotulo } from './util.jsx';
+import { Header, Icon, Avatar, Cover, Tabs, Loading, Empty } from '../../ui/index.jsx';
+import { PAGE, usePaged, More, useBusy, replace, hoje, dataBR, membros, rotulo, tom } from './util.jsx';
 
-const FIELDS = '*, books!groups_current_book_id_fkey(id,title,author,cover_url)';
+const FIELDS = '*, books!groups_current_book_id_fkey(id,title,author,cover_url), group_members(user_id,profiles!group_members_user_id_fkey(display_name,avatar_url))';
 let lastTab = 'mine';
 
 const GroupCard = ({ g }) => (
-  <button class="card row g-item" onClick={() => go('/group/' + g.id)}>
-    <span class="g-thumb">{g.cover_url ? <img src={g.cover_url} alt="" loading="lazy" /> : <Icon name={g.kind === 'marathon' ? 'trophy' : 'users'} />}</span>
-    <span class="grow">
-      <b class="g-clip">{g.name}</b>
-      <span class="muted g-clip">{g.is_closed && <Icon name="lock" size={13} />} {rotulo(g)} • {membros(g.members_count)}</span>
-      {g.books && <span class="context g-clip">Lendo: {g.books.title}</span>}
-      {g.ends_at && <span class="muted g-clip">{g.ends_at < hoje() ? 'Encerrada em' : 'Termina em'} {dataBR(g.ends_at)}</span>}
+  <button class="card g-card" onClick={() => go('/group/' + g.id)}>
+    <span class={'g-card-top ' + tom(g)}>
+      {g.cover_url ? <img src={g.cover_url} alt="" loading="lazy" /> : <b aria-hidden="true">{g.name.trim()[0]?.toUpperCase()}</b>}
+      <span class="g-tag">{g.is_closed && <Icon name="lock" size={12} />}{rotulo(g)}</span>
     </span>
-    {g.books && <Cover book={g.books} width={38} />}
+    <span class="g-card-body">
+      <span class="grow">
+        <b class="g-clip g-card-name">{g.name}</b>
+        {g.books && <span class="context g-clip">Lendo: {g.books.title}</span>}
+        {g.ends_at && <span class="muted g-clip">{g.ends_at < hoje() ? 'Encerrada em' : 'Termina em'} {dataBR(g.ends_at)}</span>}
+        <span class="g-card-who">
+          <span class="g-faces">{(g.group_members || []).slice(0, 4).map((m) => <Avatar key={m.user_id} user={{ ...m.profiles }} size={26} />)}</span>
+          <span class="muted">{membros(g.members_count)}</span>
+        </span>
+      </span>
+      {g.books && <Cover book={g.books} width={46} />}
+    </span>
   </button>
 );
 
@@ -30,7 +38,7 @@ const List = ({ list, map = (x) => x, title, children }) => {
 function Mine() {
   const list = usePaged(async (last) => {
     let s = sb.from('group_members').select(`group_id, joined_at, groups(${FIELDS})`).eq('user_id', me.id)
-      .order('joined_at', { ascending: false }).order('group_id', { ascending: false }).limit(PAGE);
+      .order('joined_at', { ascending: false }).order('group_id', { ascending: false }).limit(PAGE).limit(4, { referencedTable: 'groups.group_members' });
     if (last) s = s.or(`joined_at.lt."${last.joined_at}",and(joined_at.eq."${last.joined_at}",group_id.lt.${last.group_id})`);
     return q(s);
   });
@@ -44,7 +52,7 @@ function Discover({ kind }) {
   useEffect(() => { const t = setTimeout(() => setTerm(text.trim()), 350); return () => clearTimeout(t); }, [text]);
   const list = usePaged(async (last) => {
     let s = sb.from('groups').select(FIELDS).eq('kind', kind).eq('is_closed', false)
-      .order('members_count', { ascending: false }).order('id', { ascending: false }).limit(PAGE);
+      .order('members_count', { ascending: false }).order('id', { ascending: false }).limit(PAGE).limit(4, { referencedTable: 'group_members' });
     if (kind === 'marathon') s = s.gte('ends_at', hoje());
     if (term) s = s.ilike('name', `%${term.replace(/[\\%_]/g, '\\$&')}%`);
     if (last) s = s.or(`members_count.lt.${last.members_count},and(members_count.eq.${last.members_count},id.lt.${last.id})`);

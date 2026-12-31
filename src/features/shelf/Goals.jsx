@@ -5,6 +5,7 @@ import { Header, Icon, Sheet, Loading, Progress, Cover, ThemeButton, useAsync, r
 import { fail } from '../../ui/validate.js';
 import { day, year } from './data.js';
 import { Hero, WeekTiles, Challenge, QuickLog, Chart, Spines, Badges, Ranking } from './Journey.jsx';
+import { Starter } from './Starter.jsx';
 import { loadGoals, saveGoals, setDay, streaks } from './goals-data.js';
 import { Label } from './parts.jsx';
 import { ReadSheet, useOnRead } from './ReadLog.jsx';
@@ -160,6 +161,7 @@ export function Goals() {
       {header}
       <div class="page">
         <Hero today={today} goals={goals} streak={run_} stats={stats} log={log} />
+        <Starter days={log.size} />
         <QuickLog books={now} />
         <WeekTiles log={log} />
         <button type="button" class="btn ghost" onClick={() => go('/compartilhar')}><Icon name="share" size={18} />Compartilhar minha leitura</button>
