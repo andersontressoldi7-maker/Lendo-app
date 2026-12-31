@@ -29,22 +29,29 @@ function useUnread() {
   return n;
 }
 
-// Último aviso da administração, até a pessoa fechar.
+// Último aviso da administração: aparece uma vez por conta, mesmo que o app seja reinstalado.
 function Notice() {
   const [a, set] = useState(null);
   useEffect(() => {
-    sb.from('announcements').select('id,title,body').order('id', { ascending: false }).limit(1).then(({ data }) => {
-      let seen = 0;
-      try { seen = Number(localStorage.getItem('lendo-aviso')) || 0; } catch { /* sem armazenamento */ }
-      if (data?.[0] && data[0].id > seen) set(data[0]);
-    });
+    (async () => {
+      const { data } = await sb.from('announcements').select('id,title,body,created_at').order('id', { ascending: false }).limit(1);
+      const last = data?.[0];
+      if (!last || Date.now() - new Date(last.created_at) > 7 * 864e5) return;
+      let local = 0;
+      try { local = Number(localStorage.getItem('lendo-aviso')) || 0; } catch { /* sem armazenamento */ }
+      const { data: auth } = await sb.auth.getSession();
+      if (last.id <= Math.max(local, Number(auth.session?.user.user_metadata?.aviso) || 0)) return;
+      set(last);
+      // Marca ao mostrar: quem não toca em "Ok" também não vê de novo.
+      try { localStorage.setItem('lendo-aviso', String(last.id)); } catch { /* sem armazenamento */ }
+      sb.auth.updateUser({ data: { aviso: last.id } });
+    })();
   }, []);
   if (!a) return null;
-  const close = () => { try { localStorage.setItem('lendo-aviso', String(a.id)); } catch { /* sem armazenamento */ } set(null); };
   return (
     <div class="notice fd-announce">
       <span class="grow"><b>{a.title}</b><br />{a.body}</span>
-      <button class="btn ghost small" onClick={close}>Ok</button>
+      <button class="btn ghost small" onClick={() => set(null)}>Ok</button>
     </div>
   );
 }
