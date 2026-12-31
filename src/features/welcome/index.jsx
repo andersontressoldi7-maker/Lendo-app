@@ -1,8 +1,8 @@
-// Boas-vindas de conta nova: mostra, com exemplos, o que dá para fazer, e convida à primeira publicação.
+// Boas-vindas de conta nova: mostra, com exemplos, o que dá para fazer. Ninguém precisa publicar nada.
 import { useEffect, useState } from 'preact/hooks';
+import { go } from '../../lib/router.js';
 import { sb, me, q } from '../../lib/sb.js';
-import { Icon, Avatar, useAsync, run, toast } from '../../ui/index.jsx';
-import { fail } from '../../ui/validate.js';
+import { Icon, Avatar, useAsync, run } from '../../ui/index.jsx';
 import { forget } from '../feed/data.js';
 import './welcome.css';
 
@@ -15,7 +15,9 @@ export function needsTour() {
 
 const Example = ({ children }) => <div class="wc-example"><span class="wc-tag">Exemplo</span>{children}</div>;
 const Face = ({ name }) => <Avatar user={{ display_name: name }} />;
-const How = ({ steps }) => <ol class="wc-how">{steps.map((s) => <li key={s}>{s}</li>)}</ol>;
+const How = ({ items }) => (
+  <ul class="wc-feats">{items.map(([icon, title, text]) => <li key={title}><span><Icon name={icon} size={20} /></span><div><b>{title}</b><small>{text}</small></div></li>)}</ul>
+);
 
 function FeedDemo() {
   const [open, setOpen] = useState(false);
@@ -53,68 +55,73 @@ function People() {
   );
 }
 
+// [ícone, cor, título, explicação, conteúdo]
 const STEPS = [
-  ['book', 'Que bom ter você aqui', 'O Lendo é onde você acompanha suas leituras e conversa com quem lê. Veja em um minuto como funciona.', () => (
-    <ul class="wc-how"><li>Publicar o que está lendo</li><li>Seguir leitores e conversar</li><li>Entrar em clubes do livro</li><li>Criar metas e marcar os dias de leitura</li></ul>
+  ['book', 0, 'Que bom ter você aqui', 'O Lendo ajuda você a ler mais, do seu jeito, e a conversar com quem também gosta de ler.', () => (
+    <How items={[
+      ['target', 'Acompanhe sua leitura', 'Um toque para dizer que leu hoje'],
+      ['search', 'Descubra livros', 'Sugestões pelo que você gosta'],
+      ['users', 'Leia em companhia', 'Clubes, conversas e publicações'],
+    ]} />
   )],
-  ['home', 'Veja o que estão lendo', 'No Início aparecem as publicações. Spoilers ficam escondidos até você chegar naquela página.', () => (
-    <><FeedDemo /><How steps={['Seguindo: quem você segue', 'Explorar: publicações de todo mundo']} /></>
-  )],
-  ['user', 'Siga outros leitores', 'Quem você segue aparece no seu Início. A lupa no topo encontra pessoas pelo nome.', () => <People />],
-  ['users', 'Clubes de leitura', 'Leiam o mesmo livro juntos, com conversa por capítulos, enquetes e maratonas.', () => (
+  ['target', 1, 'Comece pequeno', 'Não precisa ser um grande leitor. Cinco páginas por dia já contam.', () => (
     <>
-      <Example><div class="row"><span class="wc-thumb"><Icon name="users" /></span><span class="grow"><b>Clube dos Clássicos</b><span class="muted wc-line">8 membros · Lendo: O Cortiço</span></span></div></Example>
-      <How steps={['Abra a aba Grupos', 'Toque em "Criar clube" e dê um nome', 'Escolha o livro e envie o convite aos amigos', 'Ou toque em "Entrar em um grupo"']} />
+      <Example>
+        <div class="wc-week">{['S', 'T', 'Q', 'Q', 'S', 'S', 'D'].map((d, i) => <span key={i} class={i < 4 ? 'on' : ''}>{i < 4 ? '✓' : d}</span>)}</div>
+        <p class="center"><b>🔥 4 dias seguidos</b></p>
+      </Example>
+      <How items={[
+        ['book', 'Botão "Li hoje"', 'Diga em que página parou. Pronto.'],
+        ['trophy', 'Desafio de 7 dias', 'Sete dias para criar o hábito'],
+        ['target', 'Aba Leitura', 'Metas, títulos de leitor e projeção do ano'],
+      ]} />
     </>
   )],
-  ['comment', 'Converse no privado', 'Quando duas pessoas se seguem, podem trocar mensagens. Os dois ✓✓ azuis mostram que foi visualizada.', () => (
-    <Example>
-      <p class="wc-bubble">Já terminou o capítulo 3?</p>
-      <p class="wc-bubble mine">Quase! Sem spoiler, por favor. <Icon name="checks" size={16} /></p>
-    </Example>
+  ['search', 2, 'Ache o próximo livro', 'Marque os gêneros que você curte e receba sugestões. Também dá para procurar pelo nome.', () => (
+    <How items={[
+      ['search', 'Descobrir livros', 'Fica na Estante e na Leitura'],
+      ['bookmark', 'Quero ler', 'Um toque guarda o livro na sua estante'],
+      ['share', 'Mostre suas leituras', 'Crie cartões da semana, do mês ou do ano'],
+    ]} />
   )],
-  ['target', 'Acompanhe sua leitura', 'Toque no botão verde "Registrar leitura" (no Início, na Estante ou em Metas) e diga a página em que parou.', () => (
-    <Example>
-      <div class="wc-week">{['S', 'T', 'Q', 'Q', 'S', 'S', 'D'].map((d, i) => <span key={i} class={i < 5 && i !== 2 ? 'on' : ''}>{d}</span>)}</div>
-      <p class="muted center">Na aba Metas ficam suas metas, o calendário e os dias seguidos.</p>
-    </Example>
+  ['home', 3, 'Veja o que estão lendo', 'No Início aparecem as publicações. Spoilers ficam escondidos até você tocar para ver.', () => <FeedDemo />],
+  ['user', 4, 'Siga outros leitores', 'Quem você segue aparece na aba "Seguindo". Quando os dois se seguem, dá para conversar no privado.', () => <People />],
+  ['users', 5, 'Clubes de leitura', 'Leiam o mesmo livro juntos, com salas de conversa, pergunta do dia e enquetes.', () => (
+    <>
+      <Example><div class="row"><span class="wc-thumb"><Icon name="users" /></span><span class="grow"><b>Clube dos Clássicos</b><span class="muted wc-line">8 membros · Lendo: O Cortiço</span></span></div></Example>
+      <How items={[
+        ['users', 'Aba Grupos', 'Entre em um clube aberto ou use um convite'],
+        ['plus', 'Crie o seu', 'Escolha o livro e chame os amigos'],
+      ]} />
+    </>
   )],
 ];
 
 export function Welcome() {
   const [step, setStep] = useState(0);
-  const [text, setText] = useState('');
-  const [busy, setBusy] = useState(false);
-  const last = step === STEPS.length;
+  const last = step === STEPS.length - 1;
   useEffect(() => { markTour(); }, []); // aparecer uma vez já basta, mesmo que a pessoa saia no meio
   const finish = () => location.replace('#/'); // sem voltar para o tutorial
-  async function publish() {
-    if (!text.trim()) return fail('[data-f=primeira]', 'Escreva algo para publicar, ou toque em "Agora não".');
-    setBusy(true);
-    const ok = await run(async () => { await q(sb.from('posts').insert({ type: 'reaction', content: text.trim() })); return true; });
-    setBusy(false);
-    if (ok) { forget(); toast('Sua primeira publicação está no ar!'); finish(); }
-  }
-  const [icon, title, hint, Body] = last ? ['edit', 'Faça sua primeira publicação', 'Conte o que está lendo ou o que quer ler. Você pode editar ou apagar depois.'] : STEPS[step];
+  const finishAt = (path) => { finish(); setTimeout(() => go(path), 0); };
+  const [icon, tone, title, hint, Body] = STEPS[step];
   return (
     <div class="wc">
-      <div class="row">
-        <div class="wc-dots grow" aria-label={`Passo ${step + 1} de ${STEPS.length + 1}`}>{[...STEPS, 0].map((_, i) => <i key={i} class={i <= step ? 'on' : ''} />)}</div>
-        <button type="button" class="btn ghost small" onClick={() => finish()}>Pular</button>
+      <div class={'wc-hero wc-t' + tone}>
+        <div class="row">
+          <div class="wc-dots grow" aria-label={`Passo ${step + 1} de ${STEPS.length}`}>{STEPS.map((_, i) => <i key={i} class={i <= step ? 'on' : ''} />)}</div>
+          <button type="button" class="wc-skip" onClick={finish}>Pular</button>
+        </div>
+        <div class="wc-head" key={step}>
+          <span class="wc-icon"><Icon name={icon} size={38} /></span>
+          <h1>{title}</h1>
+          <p>{hint}</p>
+        </div>
       </div>
-      <div class="wc-body" key={step}>
-        <span class="wc-icon"><Icon name={icon} size={30} /></span>
-        <h1>{title}</h1>
-        <p class="muted">{hint}</p>
-        {last ? <>
-          <textarea data-f="primeira" maxLength={600} value={text} onInput={(e) => setText(e.target.value)} placeholder="O que você está lendo agora?" aria-label="Sua primeira publicação" />
-          <div class="wrap">{['Comecei um livro novo!', 'Aceito indicações de leitura.', 'Minha meta: ler mais este ano.'].map((s) => <button type="button" key={s} class="chip" onClick={() => setText(s)}>{s}</button>)}</div>
-        </> : <Body />}
-      </div>
+      <div class="wc-body" key={step}><Body /></div>
       <div class="wc-actions">
         {last ? <>
-          <button type="button" class="btn big" disabled={busy} onClick={publish}>Publicar</button>
-          <button type="button" class="btn ghost" onClick={() => finish()}>Agora não</button>
+          <button type="button" class="btn big" onClick={() => finishAt('/discover')}>Escolher um livro</button>
+          <button type="button" class="btn ghost" onClick={finish}>Ir para o Início</button>
         </> : <>
           <button type="button" class="btn big" onClick={() => setStep(step + 1)}>{step ? 'Continuar' : 'Vamos lá'}</button>
           {step > 0 && <button type="button" class="btn ghost" onClick={() => setStep(step - 1)}>Voltar</button>}
