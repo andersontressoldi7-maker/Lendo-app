@@ -51,6 +51,33 @@ BOOKS = [
  ('livro-magoas',17610,'Livro de Mágoas','Florbela Espanca',1919,POE,'Sonetos intensos e confessionais.'),
  ('soror-saudade',68691,'Livro de Sóror Saudade','Florbela Espanca',1923,POE,'Amor e saudade em verso.'),
  ('cesario',8698,'O Livro de Cesário Verde','Cesário Verde',1887,POE,'A cidade e o campo em poemas.'),
+ ('iracema',67740,'Iracema','José de Alencar',1865,ROM,'A lenda do Ceará: uma índia e um guerreiro branco.'),
+ ('guarani-1',67724,'O Guarani, volume 1','José de Alencar',1857,ROM,'Peri, Ceci e a mata do século XVII.'),
+ ('guarani-2',67725,'O Guarani, volume 2','José de Alencar',1857,ROM,'O desfecho da história de Peri e Ceci.'),
+ ('ubirajara',38496,'Ubirajara','José de Alencar',1874,ROM,'Um guerreiro antes da chegada dos europeus.'),
+ ('pata-gazela',67831,'A Pata da Gazela','José de Alencar',1870,ROM,'Um sapatinho perdido e dois pretendentes.'),
+ ('cinco-minutos',44540,'Cinco Minutos','José de Alencar',1856,ROM,'Um atraso que muda uma vida.'),
+ ('cortico',69187,'O Cortiço','Aluísio Azevedo',1890,ROM,'Muitas vidas apertadas num mesmo quintal.'),
+ ('escrava-isaura',74475,'A Escrava Isaura','Bernardo Guimarães',1875,ROM,'A luta de uma jovem pela liberdade.'),
+ ('poesias-machado',61653,'Poesias Completas',M,1901,POE,'O Machado poeta.'),
+ ('brazileira-prazins',68905,'A Brasileira de Prazins',C,1882,ROM,'Um casamento arranjado no Minho.'),
+ ('bem-e-mal',62624,'O Bem e o Mal',C,1863,ROM,'Duas naturezas postas à prova.'),
+ ('homem-rico',63461,'O Romance de um Homem Rico',C,1861,ROM,'O dinheiro não compra o que ele mais quer.'),
+ ('olho-vidro',26110,'O Olho de Vidro',C,1866,ROM,'Aventura histórica cheia de reviravoltas.'),
+ ('regicida',26017,'O Regicida',C,1874,ROM,'Conspiração contra um rei.'),
+ ('estrelas-funestas',31694,'Estrelas Funestas',C,1862,ROM,'Destinos marcados desde cedo.'),
+ ('estrelas-propicias',33788,'Estrelas Propícias',C,1863,ROM,'Quando a sorte resolve ajudar.'),
+ ('agulha-palheiro',27541,'Agulha em Palheiro',C,1863,ROM,'A procura de um amor raro.'),
+ ('anos-prosa',26103,'Anos de Prosa',C,1863,ROM,'Entre a poesia e a vida prática.'),
+ ('lagrimas',22977,'Lágrimas Abençoadas',C,1857,ROM,'Fé e sofrimento numa história de família.'),
+ ('filha-arcediago',27364,'A Filha do Arcediago',C,1854,ROM,'Segredos de família no Porto.'),
+ ('neta-arcediago',29740,'A Neta do Arcediago',C,1856,ROM,'A geração seguinte e seus amores.'),
+ ('mulheres',29435,'O que Fazem Mulheres',C,1858,ROM,'Um romance com muita ironia.'),
+ ('cartas-inglaterra',25641,'Cartas de Inglaterra',E,1905,CON,'Crônicas de Eça sobre os ingleses.'),
+ ('prosas-barbaras',68986,'Prosas Bárbaras',E,1903,CON,'Os primeiros textos de Eça.'),
+ ('contos-fialho',70819,'Contos','Fialho de Almeida',1881,CON,'Contos intensos do fim do século.'),
+ ('menina-moca',27725,'Menina e Moça','Bernardim Ribeiro',1554,ROM,'Um clássico da saudade.'),
+ ('harpa-crente',22742,'A Harpa do Crente','Alexandre Herculano',1838,POE,'Poemas de fé e pátria.'),
 ]
 
 def roman(s):
@@ -156,6 +183,10 @@ for slug, number, title, author, year, kind, about in BOOKS:
     while kind != POE and len(chapters) > 3 and junk(chapters[0]): chapters.pop(0)
     for c in chapters:
         if re.search(r'TYPOGRAPH|LIVRARIA|GARNIER', c['title']): c['title'] = ''
+    # Folha de rosto ou sumário que escapou dos filtros acima.
+    if slug in ('contos-fialho', 'harpa-crente'): chapters.pop(0)
+    if slug == 'cortico':
+        chapters[0]['paras'] = [p for p in chapters[0]['paras'] if not re.match(r'CAPITULO |O CORTI|I$', p)]
     chapters = split_long(chapters)
     json.dump({'id': slug, 'title': title, 'author': author, 'year': year, 'chapters': chapters},
               open(f'public/livros/{slug}.json', 'w'), ensure_ascii=False, separators=(',', ':'))

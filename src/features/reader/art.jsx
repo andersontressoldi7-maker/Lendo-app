@@ -49,6 +49,13 @@ const BOOK_ART = {
   viagens: ['serra', 'terra'], 'frei-luis': ['teatro', 'vinho'], eurico: ['igreja', 'noite'], 'lendas-1': ['castelo', 'terra'], 'lendas-2': ['castelo', 'vinho'],
   'confissao-lucio': ['olhos', 'noite'], lusiadas: ['mar', 'mar'], 'sonetos-antero': ['estrelas', 'cinza'], 'livro-magoas': ['flor', 'vinho'],
   'soror-saudade': ['ave', 'rosa'], cesario: ['cidade', 'terra'],
+  iracema: ['palmeira', 'mar'], 'guarani-1': ['serra', 'mata'], 'guarani-2': ['palmeira', 'vinho'], ubirajara: ['serra', 'ouro'],
+  'pata-gazela': ['coracao', 'rosa'], 'cinco-minutos': ['cidade', 'noite'], cortico: ['casa', 'ouro'], 'escrava-isaura': ['ave', 'terra'],
+  'poesias-machado': ['estrelas', 'vinho'], 'brazileira-prazins': ['campo', 'rosa'], 'bem-e-mal': ['dois', 'noite'], 'homem-rico': ['castelo', 'ouro'],
+  'olho-vidro': ['olhos', 'terra'], regicida: ['castelo', 'cinza'], 'estrelas-funestas': ['estrelas', 'noite'], 'estrelas-propicias': ['estrelas', 'mata'],
+  'agulha-palheiro': ['campo', 'terra'], 'anos-prosa': ['livros', 'ouro'], lagrimas: ['vela', 'noite'], 'filha-arcediago': ['carta', 'vinho'],
+  'neta-arcediago': ['flor', 'terra'], mulheres: ['dois', 'rosa'], 'cartas-inglaterra': ['carta', 'mata'], 'prosas-barbaras': ['vela', 'mar'],
+  'contos-fialho': ['livros', 'cinza'], 'menina-moca': ['ave', 'mar'], 'harpa-crente': ['igreja', 'mar'],
 };
 
 export function Scene({ id }) {
