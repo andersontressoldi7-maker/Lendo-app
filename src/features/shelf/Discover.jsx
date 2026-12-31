@@ -1,22 +1,32 @@
 // Descobrir livros: a pessoa diz do que gosta e marca "Quero ler" em um toque.
-import { useState } from 'preact/hooks';
-import { sb, me, q, friendly } from '../../lib/sb.js';
+import { useEffect, useState } from 'preact/hooks';
+import { sb, me, q } from '../../lib/sb.js';
 import { go } from '../../lib/router.js';
 import { searchBooks, ensureBook } from '../../lib/books.js';
 import { Header, Icon, Loading, Cover, useAsync, run, toast } from '../../ui/index.jsx';
 import { saveMyBook } from './data.js';
-import { BookRow } from './parts.jsx';
 import { GENRES } from './genres.js';
 
 const clean = (s) => (s || '').normalize('NFD').replace(/[^a-zA-Z0-9]/g, '').toLowerCase();
 
 const load = async () => {
-  const [prefs, mine] = await Promise.all([
+  const [prefs, mine, follows] = await Promise.all([
     q(sb.from('reading_prefs').select('genres').eq('user_id', me.id).maybeSingle()),
-    q(sb.from('user_books').select('book:books(title)').eq('user_id', me.id).limit(1000)),
+    q(sb.from('user_books').select('status,rating, book:books(title,author)').eq('user_id', me.id).order('updated_at', { ascending: false }).limit(1000)),
+    q(sb.from('follows').select('following_id').eq('follower_id', me.id).limit(100)).catch(() => []),
   ]);
-  return { genres: (prefs?.genres || []).filter((id) => GENRES.some((g) => g.id === id)), owned: mine.map((m) => clean(m.book?.title)) };
+  const theirs = follows.length ? await q(sb.from('user_books').select('book:books(*)').in('user_id', follows.map((f) => f.following_id))
+    .in('status', ['reading', 'read']).order('updated_at', { ascending: false }).limit(60)).catch(() => []) : [];
+  const owned = mine.map((m) => clean(m.book?.title));
+  // Autores de quem a pessoa leu ou está lendo, os mais bem avaliados primeiro.
+  const authors = [...new Set(mine.filter((m) => m.status === 'read' || m.status === 'reading')
+    .sort((a, b) => (b.rating || 0) - (a.rating || 0)).map((m) => m.book?.author?.split(',')[0].trim()).filter(Boolean))].slice(0, 2);
+  const circle = [...new Map(theirs.filter((u) => u.book && !owned.includes(clean(u.book.title))).map((u) => [clean(u.book.title), u.book])).values()].slice(0, 6);
+  return { genres: (prefs?.genres || []).filter((id) => GENRES.some((g) => g.id === id)), owned, authors, circle };
 };
+
+// A ordem muda a cada dia, para as sugestões não serem sempre as mesmas.
+const rotate = (list, by = Math.floor(Date.now() / 86400000)) => list.map((_, i) => list[(i + by) % list.length]);
 
 /** Acha a edição nas buscas (capa e páginas); sem resposta, guarda título e autor. */
 async function findBook({ title, author }) {
@@ -52,7 +62,7 @@ function Card({ book, owned, onWant }) {
   async function act(open) {
     setBusy(true);
     await run(async () => {
-      const row = await findBook(book);
+      const row = book.id || book.external_id ? await ensureBook(book) : await findBook(book);
       if (open) return go('/book/' + row.id);
       const have = await q(sb.from('user_books').select('book_id').eq('user_id', me.id).eq('book_id', row.id).maybeSingle());
       if (!have) await saveMyBook(row.id, { status: 'want_to_read' });
@@ -73,24 +83,25 @@ function Card({ book, owned, onWant }) {
   );
 }
 
-/** Mais livros do gênero direto das bases públicas, só quando a pessoa pede. */
-function More({ genre }) {
-  const [state, set] = useState({ list: null, busy: false, error: '' });
-  async function fetchMore() {
-    set({ list: null, busy: true, error: '' });
-    try {
-      const list = await searchBooks(`subject:"${genre.subject}"`);
-      set({ list, busy: false, error: '' });
-    } catch (e) { set({ list: null, busy: false, error: friendly(e.message) }); }
-  }
-  const open = async (b) => { const row = await run(() => ensureBook(b)); if (row) go('/book/' + row.id); };
-  if (state.busy) return <Loading />;
-  if (!state.list) return <>{state.error && <p class="muted">{state.error}</p>}<button type="button" class="btn ghost" onClick={fetchMore}>Buscar mais de {genre.name}</button></>;
+/** Livros vindos das bases públicas: aparecem sozinhos, sem a pessoa pedir. */
+function Online({ title, query, author, isOwned, onWant }) {
+  const [list, setList] = useState(null);
+  const [failed, setFailed] = useState(false);
+  useEffect(() => {
+    let live = true;
+    searchBooks(query).then((found) => {
+      const by = author && clean(author.split(' ').pop());
+      if (live) setList(found.filter((b) => !by || clean(b.author).includes(by)));
+    }).catch(() => live && setFailed(true));
+    return () => { live = false; };
+  }, [query]);
+  const shown = list?.filter((b) => !isOwned(b)).slice(0, 8);
+  if (failed || (list && !shown.length)) return null;
   return (
-    <div class="st-stack">
-      {!state.list.length && <p class="muted">Não encontrei outros em português agora.</p>}
-      {state.list.map((b) => <BookRow key={b.external_id} book={b} onClick={() => open(b)} />)}
-    </div>
+    <section class="st-stack">
+      <h2>{title}</h2>
+      {!shown ? <Loading /> : <div class="dc-grid">{shown.map((b) => <Card key={b.external_id} book={b} onWant={onWant} />)}</div>}
+    </section>
   );
 }
 
@@ -103,25 +114,37 @@ export function Discover() {
   const header = <Header title="Descobrir livros" />;
   if (!data) return <>{header}<div class="page"><Loading error={error} onRetry={reload} /></div></>;
   const mine = picked || data.genres;
-  const owned = (b) => data.owned.includes(clean(b.title)) || added.includes(b.title);
+  const has = (b) => data.owned.includes(clean(b.title));
+  const owned = (b) => has(b) || added.includes(b.title);
+  const want = (x) => setAdded((a) => [...a, x.title]);
   const liked = GENRES.filter((g) => mine.includes(g.id));
-  // "Para você": intercala os gostos, deixando de fora o que já está na estante.
-  const forYou = liked.length ? Array.from({ length: 10 }, (_, i) => liked.map((g) => g.books[i])).flat()
-    .filter((b) => b && (!data.owned.includes(clean(b.title)))).slice(0, 12) : [];
+  // Intercala os gostos, deixando de fora o que já está na estante.
+  const taste = liked.length ? rotate(Array.from({ length: 10 }, (_, i) => liked.map((g) => g.books[i])).flat().filter((b) => b && !has(b))).slice(0, 8) : [];
   const genre = GENRES.find((g) => g.id === tab);
-  const books = genre ? genre.books : forYou;
+  const grid = (books) => <div class="dc-grid">{books.map((b) => <Card key={b.title} book={b} owned={owned(b)} onWant={want} />)}</div>;
   return (
     <>
       {header}
       <div class="page">
+        <button type="button" class="btn ghost" onClick={() => go('/add-book')}><Icon name="search" size={18} />Procurar um livro específico</button>
         {editing || !mine.length ? <Picker start={mine} onSave={(g) => { setPicked(g); setEditing(false); setTab('you'); }} />
-          : <button type="button" class="btn ghost" onClick={() => setEditing(true)}><Icon name="edit" size={18} />Meus gêneros</button>}
+          : <button type="button" class="btn link" onClick={() => setEditing(true)}>Mudar meus gêneros</button>}
         <div class="dc-tabs" role="tablist">
           {[{ id: 'you', name: 'Para você' }, ...GENRES].map((g) => <button type="button" role="tab" aria-selected={tab === g.id} key={g.id} class={'chip dc-chip' + (tab === g.id ? ' on' : '')} onClick={() => setTab(g.id)}>{g.name}</button>)}
         </div>
-        {!books.length && <p class="muted">{liked.length ? 'Você já tem todos os sugeridos. Veja outros gêneros.' : 'Escolha seus gêneros acima para montar o "Para você".'}</p>}
-        <div class="dc-grid">{books.map((b) => <Card key={b.title} book={b} owned={owned(b)} onWant={(x) => setAdded((a) => [...a, x.title])} />)}</div>
-        {genre && <More key={genre.id} genre={genre} />}
+        {genre ? (
+          <>
+            {grid(rotate(genre.books))}
+            <Online key={genre.id} title={'Mais de ' + genre.name} query={`subject:"${genre.subject}"`} isOwned={has} onWant={want} />
+          </>
+        ) : (
+          <>
+            {data.authors.map((a) => <Online key={a} title={'Porque você leu ' + a} query={a} author={a} isOwned={has} onWant={want} />)}
+            {data.circle.length > 0 && <section class="st-stack"><h2>Quem você segue está lendo</h2>{grid(data.circle)}</section>}
+            {taste.length > 0 && <section class="st-stack"><h2>Do seu gosto</h2>{grid(taste)}</section>}
+            {!taste.length && !data.circle.length && !data.authors.length && <p class="muted">Escolha seus gêneros acima para receber sugestões.</p>}
+          </>
+        )}
       </div>
     </>
   );

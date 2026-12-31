@@ -30,42 +30,74 @@ const fromOpen = (d) => {
 };
 
 const get = async (url) => {
-  const r = await fetch(url, { signal: AbortSignal.timeout(8000) });
+  const r = await fetch(url, { signal: AbortSignal.timeout(6000) });
   if (!r.ok) throw new Error('falhou');
   return r.json();
 };
-const google = async (s, isbn) =>
-  ((await get(`https://www.googleapis.com/books/v1/volumes?maxResults=20&printType=books&langRestrict=pt&q=${encodeURIComponent(isbn ? 'isbn:' + s : s)}`)).items || []).map(fromGoogle);
+const googleGet = async (query, restrict = '&langRestrict=pt') =>
+  ((await get(`https://www.googleapis.com/books/v1/volumes?maxResults=20&printType=books${restrict}&q=${encodeURIComponent(query)}`)).items || []).map(fromGoogle);
+const google = (s, isbn) => googleGet(isbn ? 'isbn:' + s : s);
 const openLibrary = async (s, isbn) =>
-  (await get(`https://openlibrary.org/search.json?limit=15&lang=pt&fields=key,title,author_name,cover_i,isbn,number_of_pages_median,first_publish_year,editions,editions.title,editions.cover_i,editions.isbn,editions.language&${isbn ? 'isbn' : 'q'}=${encodeURIComponent(s)}`)).docs.map(fromOpen);
+  (await get(`https://openlibrary.org/search.json?limit=20&lang=pt&fields=key,title,author_name,cover_i,isbn,number_of_pages_median,first_publish_year,editions,editions.title,editions.cover_i,editions.isbn,editions.language&${isbn ? 'isbn' : 'q'}=${encodeURIComponent(s)}`)).docs.map(fromOpen);
+// Só para código de barras: a BrasilAPI junta CBL, editoras e outras bases brasileiras.
+const brasilApi = async (isbn) => {
+  const b = await get('https://brasilapi.com.br/api/isbn/v1/' + isbn);
+  return [{
+    lang: isbn.startsWith('97885') || isbn.startsWith('97865') || isbn.length === 10 ? 'pt' : '',
+    external_id: 'br:' + isbn, isbn_13: isbn.length === 13 ? isbn : null,
+    title: (b.title || 'Sem título').slice(0, 300), author: (b.authors || []).join(', ').slice(0, 200),
+    cover_url: b.cover_url?.replace('http://', 'https://') || null,
+    total_pages: b.page_count > 0 && b.page_count <= 20000 ? b.page_count : null, published_year: b.year || null,
+  }];
+};
+// Livros que alguém já cadastrou no Lendo: chegam antes das bases de fora.
+const ours = async (s, isbn) => {
+  const word = s.replace(/[,()%*"\\:]/g, ' ').trim();
+  if (!word) return [];
+  const rows = await q(sb.from('books').select('*').or(isbn ? `isbn_13.eq.${word}` : `title.ilike.%${word}%,author.ilike.%${word}%`).limit(10));
+  return rows.filter((b) => !/\b(the|of|and)\b/i.test(b.title)).map((b) => ({ ...b, lang: 'pt' }));
+};
 
 const key = (b) => (b.title + '|' + b.author.split(',')[0]).normalize('NFD').replace(/[^a-zA-Z0-9|]/g, '').toLowerCase();
 
 // Só edições em português: o `langRestrict` do Google às vezes deixa passar outros idiomas.
 const inPortuguese = (b) => b.lang.startsWith('pt');
 
-/** Junta as duas fontes: o que falta em um resultado (capa, páginas) vem do repetido. */
-function merge(lists) {
-  const seen = new Map();
-  for (const b of lists.flat().filter(inPortuguese)) {
+/** Junta as fontes: o que falta em um resultado (capa, páginas) vem do repetido. O que já está na lista não muda de lugar. */
+function merge(seen, list) {
+  const score = (b) => (b.cover_url ? 2 : 0) + (b.total_pages ? 1 : 0);
+  for (const b of list.filter(inPortuguese).sort((a, b) => score(b) - score(a))) {
     const old = seen.get(key(b));
     if (!old) seen.set(key(b), { ...b });
     else for (const f of ['cover_url', 'total_pages', 'isbn_13', 'published_year']) old[f] ||= b[f];
   }
-  const score = (b) => (b.cover_url ? 2 : 0) + (b.total_pages ? 1 : 0);
-  return [...seen.values()].sort((a, b) => score(b) - score(a)).slice(0, 20).map(({ lang, ...b }) => b);
+  return [...seen.values()].slice(0, 30).map(({ lang, ...b }) => b);
 }
 
-/** Consulta o Google Books e a Open Library ao mesmo tempo. Aceita título, autor ou ISBN. */
-export async function searchBooks(term) {
+/**
+ * Consulta várias bases ao mesmo tempo. Aceita título, autor ou ISBN.
+ * Com `onPartial` (busca na tela), consulta mais fontes e entrega os resultados conforme chegam.
+ */
+export async function searchBooks(term, onPartial) {
   const t = term.trim();
   if (!t) return [];
   const isbn = /^\d{13}$|^\d{9}[\dXx]$/.test(t.replace(/-/g, ''));
   const s = isbn ? t.replace(/-/g, '') : t;
-  const results = await Promise.allSettled([google(s, isbn), openLibrary(s, isbn)]);
-  const ok = results.filter((r) => r.status === 'fulfilled').map((r) => r.value);
-  if (!ok.length) throw new Error('Não consegui consultar os livros agora. Confira a internet ou cadastre só o título.');
-  return merge(ok);
+  const sources = [google(s, isbn), openLibrary(s, isbn)];
+  if (onPartial) {
+    sources.unshift(ours(s, isbn));
+    if (isbn) sources.push(brasilApi(s));
+    else sources.push(googleGet('intitle:' + s), googleGet(s, ''), openLibrary(s + ' language:por'));
+  }
+  const seen = new Map();
+  let list = [], answered = 0;
+  await Promise.all(sources.map((p, i) => p.then((found) => {
+    if (!(onPartial && i === 0)) answered++; // a base do próprio Lendo não conta como "consultou"
+    list = merge(seen, found);
+    if (list.length) onPartial?.(list);
+  }).catch(() => {})));
+  if (!answered && !list.length) throw new Error('Não consegui consultar os livros agora. Confira a internet ou cadastre só o título.');
+  return list;
 }
 
 /** Recebe um resultado da busca (ou um livro digitado à mão) e devolve a linha da tabela `books`, criando se preciso. */

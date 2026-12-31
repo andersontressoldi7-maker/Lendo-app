@@ -20,9 +20,9 @@ export function BookSearch({ initial = '', onPick }) {
 
   async function search(t) {
     const n = ++seq.current;
-    setBusy(true); setError('');
+    setBusy(true); setError(''); setResults(null);
     try {
-      const r = await searchBooks(t);
+      const r = await searchBooks(t, (part) => { if (n === seq.current) setResults(part); });
       if (n === seq.current) setResults(r);
     } catch (e) {
       if (n === seq.current) { setResults(null); setError(friendly(e.message)); }
@@ -50,11 +50,12 @@ export function BookSearch({ initial = '', onPick }) {
     <div class="st-stack">
       <input type="search" value={term} placeholder="Digite o nome do livro" aria-label="Nome do livro, autor ou ISBN" autocomplete="off" autoFocus onInput={(e) => setTerm(e.target.value)} />
       {!results && !busy && !error && <p class="muted">Capa, autor e páginas vêm preenchidos. É só tocar no livro.</p>}
-      {busy && <Loading />}
+      {busy && !results && <Loading />}
+      {busy && results && <p class="muted center">Procurando em mais fontes…</p>}
       {error && !busy && <Loading error={error} onRetry={() => search(term)} />}
       {!busy && results?.length === 0 && <Empty title="Nenhum livro encontrado">Tente outro nome ou cadastre só o título.</Empty>}
-      {results?.map((b) => <BookRow key={b.external_id} book={b} onClick={() => pick(b)} />)}
-      {(error || results) && !busy && <button type="button" class="btn ghost" onClick={() => setManual(true)}>Não achei meu livro</button>}
+      {results?.map((b) => <BookRow key={b.external_id || b.id} book={b} onClick={() => pick(b)} />)}
+      {(error || results) && <button type="button" class="btn ghost" onClick={() => setManual(true)}>Não achei meu livro</button>}
     </div>
   );
 }

@@ -16,3 +16,5 @@
 - [x] Descobrir livros por gênero, com gostos preenchidos pela pessoa (Estante → Descobrir livros).
 - [x] Lançar leitura em um botão: "Li hoje" abre no livro atual e na página onde parou.
 - [x] Ranking: adultos entram sozinhos (dá para sair); menores escolhem.
+- [x] Busca em mais fontes, mostrando resultados conforme chegam (testar no aparelho).
+- [x] Sugestões pessoais: autores que a pessoa leu, quem ela segue e gêneros; ordem muda a cada dia.
