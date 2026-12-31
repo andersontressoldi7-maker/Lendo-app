@@ -145,7 +145,7 @@ export async function refreshPosts(items) {
 export const onlyPublic = (query) => query.or('group_id.is.null,share_globally.eq.true');
 
 /** Uma página de posts (sem respostas) para o filtro pedido. */
-export async function fetchPosts({ groupId, userId, bookId, following, top }, cursor) {
+export async function fetchPosts({ groupId, userId, bookId, following, top, type }, cursor) {
   // "Seguindo": junta autor -> follows no próprio banco, sem mandar a lista de seguidos na URL.
   const select = following
     ? POST.replace(`author:profiles!posts_user_id_fkey(${PERSON})`, `author:profiles!posts_user_id_fkey!inner(${PERSON}, f:follows!follows_following_id_fkey!inner(follower_id))`)
@@ -155,6 +155,7 @@ export async function fetchPosts({ groupId, userId, bookId, following, top }, cu
   if (groupId) query = query.eq('group_id', groupId);
   if (userId) query = query.eq('user_id', userId);
   if (bookId) query = query.eq('book_id', bookId);
+  if (type) query = query.eq('type', type);
   if (!groupId && !userId) query = onlyPublic(query);
   return hydrate(await q(top ? byLikes(query, cursor) : page(query, cursor)));
 }

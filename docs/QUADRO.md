@@ -8,3 +8,4 @@
 - [coordenador] Avatar/Cover corrigidos (px). Preact 11 NÃO põe px em style numérico: use sempre string com unidade. Banco: removido pela moderação não volta; silêncio persiste; dono protegido; create_invite reaproveita código.
 - [Revisor] Posts trazem grp{is_closed,allow_cross_post}: grupo fechado não mostra repost/compartilhar; moderação apaga post do grupo pelo menu.
 - [Estante] syncPage(bookId, page) pronto em features/shelf/data.js: só avança livro "reading" (limita ao total de páginas) e soma em reading_log; lança erro se falhar (chamar com run).
+- [Feed/Grupos] Banco: message_reactions (uma reação por pessoa; emojis fixos) e group_notes (recado fixado). Grupos importa ReadSheet/useOnRead de shelf/ReadLog.jsx e changeStatus de shelf/data.js; fetchPosts aceita filter.type.

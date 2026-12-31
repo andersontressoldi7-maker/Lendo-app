@@ -7,6 +7,9 @@ import { Header, Icon, Cover, Progress, Tabs, Sheet, Loading, Empty, useAsync, c
 import { PostList } from '../feed/index.jsx';
 import { PAGE, usePaged, More, useBusy, replace, dataBR, membros, rotulo, ehModeracao } from './util.jsx';
 import { Members, People } from './members.jsx';
+import { Together } from './together.jsx';
+import { Note } from './note.jsx';
+import { seen } from './rooms.js';
 
 const tabs = new Map(); // aba aberta de cada grupo, para o "voltar" cair no mesmo lugar
 
@@ -99,16 +102,11 @@ export function GroupPage({ id }) {
 
         <People group={g} label={membros(g.members_count)} onOpen={() => setSheet('members')} />
 
-        {g.books ? (
-          <button class="card row g-item g-current" onClick={() => go('/book/' + g.books.id)}>
-            <Cover book={g.books} width={44} />
-            <span class="grow">
-              <b class="g-block">Livro Atual: {g.books.title}{g.books.author && ` (${g.books.author})`}</b>
-              <Progress value={progress} />
-              <span class="muted g-block">{g.goal_text ? `Meta: ${g.goal_text}${g.goal_due ? ` até ${dataBR(g.goal_due)}` : ''} (${progress}% lido)` : `${progress}% lido pelo grupo`}</span>
-            </span>
-          </button>
-        ) : <p class="card muted">O grupo ainda não escolheu o livro da vez.</p>}
+        <Note gid={gid} mod={mod} />
+
+        {g.books
+          ? <Together key={g.books.id} g={g} member={member} progress={progress} onChange={reload} />
+          : <p class="card muted">O grupo ainda não escolheu o livro da vez.</p>}
 
         <div class="g-actions">
           <button disabled={busy} class={member ? 'on' : ''} onClick={member ? leave : join}><Icon name="users" />{member ? 'Membro' : 'Entrar'}</button>
@@ -159,7 +157,8 @@ export function GroupPage({ id }) {
 }
 
 function Rooms({ gid, member, mod }) {
-  const [rooms, reload, error] = useAsync(() => q(sb.from('channels').select('id,name').eq('group_id', gid).order('created_at').order('id')), [gid]);
+  const [rooms, reload, error] = useAsync(() => q(sb.from('channels').select('id,name,messages(id,user_id,content,profiles!messages_user_id_fkey(display_name))').eq('group_id', gid).order('created_at').order('id')
+    .order('created_at', { referencedTable: 'messages', ascending: false }).order('id', { referencedTable: 'messages', ascending: false }).limit(1, { referencedTable: 'messages' })), [gid]);
   const [name, setName] = useState('');
   const [busy, act] = useBusy();
   const create = (e) => {
@@ -177,11 +176,22 @@ function Rooms({ gid, member, mod }) {
     <>
       {!member && <p class="muted">Entre no grupo para conversar nas salas.</p>}
       {!rooms.length && <Empty title="Nenhuma sala ainda" />}
-      {rooms.map((r) => (
-        <button key={r.id} class="card row g-item" onClick={() => (member ? go('/channel/' + r.id) : toast('Entre no grupo para conversar.'))}>
-          <Icon name="comment" /><span class="grow g-clip">#{r.name}</span>{!member && <Icon name="lock" size={16} />}
-        </button>
-      ))}
+      {rooms.map((r) => {
+        const last = r.messages?.[0];
+        const mine = last?.user_id === me.id;
+        const unread = last && !mine && last.id > seen(r.id);
+        return (
+          <button key={r.id} class="card row g-item g-room" onClick={() => (member ? go('/channel/' + r.id) : toast('Entre no grupo para conversar.'))}>
+            <Icon name="comment" />
+            <span class="grow">
+              <b class="g-clip">#{r.name}</b>
+              {member && <span class="muted g-clip">{last ? `${mine ? 'Você' : last.profiles?.display_name || 'Alguém'}: ${last.content}` : 'Sem mensagens ainda'}</span>}
+            </span>
+            {unread && <span class="g-new">Nova</span>}
+            {!member && <Icon name="lock" size={16} />}
+          </button>
+        );
+      })}
       {mod && (
         <form class="row" onSubmit={create}>
           <input class="grow" value={name} onInput={(e) => setName(e.target.value)} maxLength={60} placeholder="Nome da nova sala" aria-label="Nome da nova sala" />

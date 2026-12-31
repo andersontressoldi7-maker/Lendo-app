@@ -10,6 +10,8 @@ import { useBusy, ehModeracao } from './util.jsx';
 import { BookPicker } from '../shelf/index.jsx';
 import { BookMsg, BOOK_FIELDS, bookText } from '../../ui/bookmsg.jsx';
 import { useQuoted, Quote, ReplyBar, Mentions, Suggest } from '../../ui/reply.jsx';
+import { useReactions, ReactionBar, ReactionPicker } from './reactions.jsx';
+import { markSeen } from './rooms.js';
 
 const SIZE = 30;
 const FIELDS = 'id,user_id,content,created_at,reply_to,profiles!messages_user_id_fkey(id,username,display_name,avatar_url),' + BOOK_FIELDS;
@@ -58,6 +60,9 @@ function Chat({ room, member, reload }) {
     q(sb.from('group_members').select('profiles!group_members_user_id_fkey(id,username,display_name)').eq('group_id', room.group_id).limit(500))
       .then((rows) => setPeople(rows.map((r) => r.profiles).filter((p) => p && p.id !== me.id)), () => {});
   }, [room.group_id]);
+  const reactions = useReactions(room.id, list);
+  const canTalk = status.social && !member.is_muted;
+  useEffect(() => { if (list?.length) markSeen(room.id, Math.max(...list.map((m) => m.id))); }, [list]);
   const [busy, act] = useBusy();
   const [loadingOld, actOld] = useBusy();
   const current = useRef([]);
@@ -162,7 +167,7 @@ function Chat({ room, member, reload }) {
           <>
             {error && <Loading error={error} onRetry={() => resync.current()} />}
             {more && <button class="btn small ghost" disabled={loadingOld} onClick={older}>{loadingOld ? 'Carregando…' : 'Mensagens anteriores'}</button>}
-            {list.some((m) => m.user_id !== me.id) && <p class="report-tip">Toque em ⋯ para responder ou denunciar uma mensagem. Use @ para mencionar alguém.</p>}
+            {list.some((m) => m.user_id !== me.id) && <p class="report-tip">Toque em ⋯ para reagir, responder ou denunciar. Use @ para mencionar alguém.</p>}
             {!list.length && <Empty title="Nenhuma mensagem ainda">Comece a conversa.</Empty>}
             {list.map((m) => {
               const mine = m.user_id === me.id;
@@ -177,6 +182,7 @@ function Chat({ room, member, reload }) {
                     {m.reply_to && <Quote of={quoted(m.reply_to)} who={who} />}
                     {m.book ? <BookMsg book={m.book} /> : <p class="g-text"><Mentions text={m.content} people={people} /></p>}
                     <time class="muted">{new Date(m.created_at).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })}</time>
+                    <ReactionBar items={reactions.of(m.id)} disabled={!canTalk} onToggle={(e) => reactions.toggle(m.id, e)} />
                   </div>
                 </div>
               );
@@ -201,6 +207,7 @@ function Chat({ room, member, reload }) {
 
       {selected && (
         <Sheet title="Mensagem" onClose={() => setSelected(null)}>
+          {canTalk && <ReactionPicker value={reactions.mine(selected.id)} onPick={(e) => { reactions.toggle(selected.id, e); setSelected(null); }} />}
           {status.social && !member.is_muted && <button class="btn" onClick={() => { setReplying(selected); setSelected(null); setTimeout(() => input.current?.focus(), 50); }}>Responder no grupo</button>}
           {status.social && selected.user_id !== me.id && <button class="btn ghost" onClick={() => { setSelected(null); go(`/dm/${selected.user_id}?from=${selected.id}`); }}>Responder no privado</button>}
           {(selected.user_id === me.id || ehModeracao(member)) && <button class="btn danger" onClick={() => remove(selected)}>Apagar mensagem</button>}

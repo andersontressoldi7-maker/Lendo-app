@@ -6,8 +6,12 @@ import { Icon, Avatar, Tabs, logo, ThemeButton } from '../../ui/index.jsx';
 import { Posts } from './lists.jsx';
 import { Trending } from './Trending.jsx';
 import { forget } from './data.js';
+import { ReadingNow, Suggestions } from './readers.jsx';
 
 let lastTab = 'explore';
+let lastType = '';
+// Filtro por tipo de publicação, com o texto da lista vazia.
+const TYPES = [['', 'Tudo'], ['review', 'Resenhas', 'Nenhuma resenha'], ['quote', 'Citações', 'Nenhuma citação'], ['poll', 'Enquetes', 'Nenhuma enquete'], ['milestone', 'Marcos', 'Nenhum marco']];
 
 function useUnread() {
   const [n, set] = useState(0);
@@ -45,6 +49,8 @@ function Notice() {
 
 export function Home() {
   const [tab, setTab] = useState(lastTab);
+  const [type, setType] = useState(lastType);
+  const none = TYPES.find(([k]) => k === type)[2];
   const unread = useUnread();
   const dms = useUnreadDMs();
   return (
@@ -67,9 +73,16 @@ export function Home() {
         <Avatar user={me} />
         <button class="fd-ask grow" onClick={() => go('/compose')}><span class="grow">O que você está lendo agora?</span><Icon name="camera" size={20} /><Icon name="book" size={20} /></button>
       </div>
-      {tab === 'following'
-        ? <Posts key="f" filter={{ following: true }} empty="Seu feed está quieto" hint="Siga outros leitores ou veja a aba Explorar." />
-        : <><Trending /><Posts key="e" filter={{ top: true }} hint="Seja a primeira pessoa a publicar." /></>}
+      <div class="fd-types" role="group" aria-label="Filtrar publicações">
+        {TYPES.map(([k, label]) => <button type="button" key={k} class={'chip' + (type === k ? ' on' : '')} aria-pressed={type === k} onClick={() => { lastType = k; setType(k); }}>{label}</button>)}
+      </div>
+      {tab === 'following' ? <>
+        {!type && <><ReadingNow /><Suggestions /></>}
+        <Posts key={'f' + type} filter={{ following: true, type }} empty={none || 'Seu feed está quieto'} hint={none ? 'De quem você segue, por enquanto.' : 'Siga outros leitores ou veja a aba Explorar.'} />
+      </> : <>
+        {!type && <Trending />}
+        <Posts key={'e' + type} filter={{ top: true, type }} empty={none} hint="Seja a primeira pessoa a publicar." />
+      </>}
     </>
   );
 }

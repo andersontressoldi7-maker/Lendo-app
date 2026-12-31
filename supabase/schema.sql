@@ -1618,3 +1618,71 @@ begin
   perform app.push(new.recipient_id, new.sender_id, 'message', prefix || new.content, '/dm/' || new.sender_id);
   return null;
 end $$;
+
+-- ===== Grupos: reações nas mensagens das salas e recado fixado =====
+create table public.message_reactions (
+  message_id bigint not null references public.messages(id) on delete cascade,
+  user_id uuid not null default auth.uid() references public.profiles(id) on delete cascade,
+  channel_id bigint not null references public.channels(id) on delete cascade,
+  emoji text not null check (emoji in ('❤️','😂','😮','😢','🔥','👏')),
+  created_at timestamptz not null default now(),
+  primary key (message_id, user_id));
+create index on public.message_reactions (channel_id, message_id);
+create index on public.message_reactions (user_id);
+alter table public.message_reactions enable row level security;
+revoke all on public.message_reactions from anon, authenticated;
+grant select, delete on public.message_reactions to authenticated;
+grant insert (message_id, emoji) on public.message_reactions to authenticated;
+grant update (emoji) on public.message_reactions to authenticated;
+
+create policy r on public.message_reactions for select to authenticated
+  using (not app.blocked(user_id) and exists(select 1 from public.messages m where m.id=message_id));
+create policy i on public.message_reactions for insert to authenticated
+  with check (user_id=auth.uid() and exists(select 1 from public.messages m join public.channels c on c.id=m.channel_id
+    join public.group_members g on g.group_id=c.group_id and g.user_id=auth.uid() where m.id=message_id and not g.is_muted));
+create policy u on public.message_reactions for update to authenticated using (user_id=auth.uid())
+  with check (user_id=auth.uid() and exists(select 1 from public.messages m join public.channels c on c.id=m.channel_id
+    join public.group_members g on g.group_id=c.group_id and g.user_id=auth.uid() where m.id=message_id and not g.is_muted));
+create policy d on public.message_reactions for delete to authenticated using (user_id=auth.uid());
+
+create function app.reaction_guard() returns trigger language plpgsql security definer set search_path='' as $$
+begin
+  perform app.require_social();
+  select channel_id into new.channel_id from public.messages where id=new.message_id;
+  return new;
+end $$;
+create trigger reaction_guard before insert or update on public.message_reactions for each row execute function app.reaction_guard();
+create trigger suspended before insert or update on public.message_reactions for each row execute function app.block_suspended();
+alter publication supabase_realtime add table public.message_reactions;
+
+create table public.group_notes (
+  group_id bigint primary key references public.groups(id) on delete cascade,
+  content text not null check (char_length(content) <= 300 and char_length(btrim(content, E' \t\r\n')) >= 1),
+  author_id uuid default auth.uid() references public.profiles(id) on delete set null,
+  updated_at timestamptz not null default now());
+create index on public.group_notes (author_id);
+alter table public.group_notes enable row level security;
+revoke all on public.group_notes from anon, authenticated;
+grant select, delete on public.group_notes to authenticated;
+grant insert (group_id, content) on public.group_notes to authenticated;
+grant update (group_id, content) on public.group_notes to authenticated;
+
+create policy r on public.group_notes for select to authenticated
+  using (app.can_see_group(group_id) and (author_id is null or not app.blocked(author_id)));
+create policy i on public.group_notes for insert to authenticated with check (author_id=auth.uid() and app.role_in(group_id) in ('admin','moderator'));
+create policy u on public.group_notes for update to authenticated using (app.role_in(group_id) in ('admin','moderator'))
+  with check (author_id=auth.uid() and app.role_in(group_id) in ('admin','moderator'));
+create policy d on public.group_notes for delete to authenticated using (app.role_in(group_id) in ('admin','moderator'));
+
+create function app.note_guard() returns trigger language plpgsql security definer set search_path='' as $$
+begin
+  if auth.uid() is null then return new; end if;
+  perform app.require_social();
+  new.author_id := auth.uid(); new.updated_at := now();
+  return new;
+end $$;
+-- A exclusão da conta zera author_id: o gatilho só olha mudanças de texto.
+create trigger note_guard before insert or update of content on public.group_notes for each row execute function app.note_guard();
+create trigger content_guard before insert or update of content on public.group_notes for each row execute function app.content_guard();
+create trigger suspended before insert or update of content on public.group_notes for each row execute function app.block_suspended();
+revoke execute on function app.reaction_guard(), app.note_guard() from public, anon, authenticated;
