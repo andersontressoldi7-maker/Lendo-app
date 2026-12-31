@@ -156,16 +156,13 @@ export async function fetchPosts({ groupId, userId, bookId, following, top }, cu
   if (userId) query = query.eq('user_id', userId);
   if (bookId) query = query.eq('book_id', bookId);
   if (!groupId && !userId) query = onlyPublic(query);
-  return hydrate(await q(top ? byLikes(query, cursor) : page(query, cursor)));
+  return hydrate(await q(top ? byHot(query, cursor) : page(query, cursor)));
 }
 
-// Explorar: mais curtidas primeiro; no empate, as mais novas.
-function byLikes(query, cursor) {
-  if (cursor) {
-    const at = `"${cursor.created_at}"`, n = cursor.likes_count;
-    query = query.or(`likes_count.lt.${n},and(likes_count.eq.${n},created_at.lt.${at}),and(likes_count.eq.${n},created_at.eq.${at},id.lt.${cursor.id})`);
-  }
-  return query.order('likes_count', { ascending: false }).order('created_at', { ascending: false }).order('id', { ascending: false }).limit(SIZE);
+// Explorar: relevância (coluna `hot` do banco), que soma novidade e engajamento.
+function byHot(query, cursor) {
+  if (cursor) query = query.or(`hot.lt.${cursor.hot},and(hot.eq.${cursor.hot},id.lt.${cursor.id})`);
+  return query.order('hot', { ascending: false }).order('id', { ascending: false }).limit(SIZE);
 }
 
 export const fetchReplies = async (postId, cursor) =>
