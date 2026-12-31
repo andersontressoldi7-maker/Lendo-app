@@ -1,0 +1,10 @@
+# Pedidos anotados (31/12) — próxima versão (versionCode 14, só gerar quando o Anderson pedir)
+
+- [x] Grupos: quantas pessoas, quem criou e quem entrou (chamado de suporte)
+- [x] Livros em alta: ordenar pelo número de publicações (chamado de suporte)
+- [x] Admin: ver denúncias resolvidas
+- [x] Admin: ver chamados já respondidos
+- [x] Play Store: ofuscação de código (R8) — testar o APK no celular antes de enviar
+- [ ] Play Store: avisos de ponta a ponta — sem mudança por enquanto
+- [ ] Explorar por relevância (ramo relevancia-explorar): falta autorizar a coluna no banco
+- [ ] Notificações no celular (mensagem, resposta, até 3 e depois agrupa): aguardando o google-services.json do Firebase

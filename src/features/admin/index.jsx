@@ -96,6 +96,31 @@ function UserSheet({ user, onClose, onDone }) {
 }
 
 function Reports() {
+  const [done, setDone] = useState(false);
+  return (
+    <>
+      <div class="segment"><button class={done ? '' : 'on'} onClick={() => setDone(false)}>Abertas</button><button class={done ? 'on' : ''} onClick={() => setDone(true)}>Resolvidas</button></div>
+      {done ? <ResolvedReports /> : <OpenReports />}
+    </>
+  );
+}
+
+// As resolvidas saem do registro da administração: decisão, motivo, quem decidiu e quando.
+const ResolvedReports = () => (
+  <Load fn={async () => (await rpc('admin_history')).filter((l) => l.action === 'removeu' || l.action === 'manteve')} empty="Nenhuma denúncia resolvida">{(list) => list.map((l) => {
+    const [kind, ref] = l.target.split(' ');
+    return (
+      <div key={l.id} class="card">
+        <p><b>{TIPO[kind] || kind}</b> · {l.action === 'removeu' ? 'apagado' : 'mantido'}</p>
+        {l.details && <p class="muted">Motivo: {l.details}</p>}
+        <p class="muted">Por @{l.admin_name} · {stamp(l.created_at)}</p>
+        {kind === 'post' && l.action === 'manteve' && <button class="btn ghost small" onClick={() => go('/post/' + ref)}>Ver publicação</button>}
+      </div>
+    );
+  })}</Load>
+);
+
+function OpenReports() {
   const [target, setTarget] = useState(null);
   return (
     <Load fn={() => rpc('admin_reports')} empty="Nenhuma denúncia aberta">{(items, reload) => <>
@@ -174,11 +199,15 @@ function Groups() {
 }
 
 function Tickets() {
-  const [open, setOpen] = useState(true);
+  const [view, setView] = useState('open');
+  const load = async () => {
+    const list = await rpc('admin_tickets', { only_open: view === 'open' });
+    return view === 'done' ? list.filter((t) => t.status !== 'open') : list;
+  };
   return (
     <>
-      <div class="segment"><button class={open ? 'on' : ''} onClick={() => setOpen(true)}>Abertos</button><button class={open ? '' : 'on'} onClick={() => setOpen(false)}>Todos</button></div>
-      <Load key={String(open)} fn={() => rpc('admin_tickets', { only_open: open })} deps={[open]} empty="Nenhum pedido">{(list) => list.map((t) => (
+      <div class="segment">{[['open', 'Abertos'], ['done', 'Respondidos'], ['all', 'Todos']].map(([k, l]) => <button key={k} class={view === k ? 'on' : ''} onClick={() => setView(k)}>{l}</button>)}</div>
+      <Load key={view} fn={load} deps={[view]} empty="Nenhum pedido">{(list) => list.map((t) => (
         <button key={t.id} class="card sp-item" onClick={() => go('/admin/ticket/' + t.id)}>
           <b>{t.subject}</b><span class="muted">@{t.username} · {t.email}</span><span class="muted">{STATUS[t.status]} · {stamp(t.updated_at)}</span>
         </button>

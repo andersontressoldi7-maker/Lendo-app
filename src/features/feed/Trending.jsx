@@ -1,4 +1,4 @@
-// "Em alta": os livros mais comentados e curtidos nas publicações dos últimos 7 dias.
+// "Em alta": livros com mais publicações nos últimos 7 dias; curtidas e comentários desempatam.
 import { sb, q } from '../../lib/sb.js';
 import { go } from '../../lib/router.js';
 import { Cover, useAsync } from '../../ui/index.jsx';
@@ -17,7 +17,7 @@ export function Trending() {
       item.posts++;
       sum.set(r.book_id, item);
     }
-    return [...sum.values()].sort((a, b) => b.score - a.score).slice(0, 8);
+    return [...sum.values()].sort((a, b) => b.posts - a.posts || b.score - a.score).slice(0, 8);
   }, []);
   if (!top?.length) return null; // sem nada na semana (ou sem conexão): o feed fala por si
   return (

@@ -51,3 +51,5 @@
 .g-post{min-height:48px}
 .g-members{min-height:48px;min-width:48px;display:inline-flex;align-items:center}
 .g-group p:has(>.g-members){display:flex;align-items:center;gap:4px}
+.g-people{display:flex;align-items:center;gap:12px;width:100%;text-align:left}
+.g-faces{display:flex;flex:none;padding-left:10px}.g-faces>*{width:30px;height:30px;font-size:13px;margin-left:-10px;border:2px solid var(--card)}

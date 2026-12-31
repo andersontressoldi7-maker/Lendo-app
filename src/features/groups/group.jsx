@@ -6,7 +6,7 @@ import { shareText } from '../../lib/share.js';
 import { Header, Icon, Cover, Progress, Tabs, Sheet, Loading, Empty, useAsync, confirmar, toast } from '../../ui/index.jsx';
 import { PostList } from '../feed/index.jsx';
 import { PAGE, usePaged, More, useBusy, replace, dataBR, membros, rotulo, ehModeracao } from './util.jsx';
-import { Members } from './members.jsx';
+import { Members, People } from './members.jsx';
 
 const tabs = new Map(); // aba aberta de cada grupo, para o "voltar" cair no mesmo lugar
 
@@ -96,6 +96,8 @@ export function GroupPage({ id }) {
           {g.ends_at && <p class="muted">Data final: {dataBR(g.ends_at)}</p>}
           {g.description && <p class="g-text">{g.description}</p>}
         </div>
+
+        <People group={g} label={membros(g.members_count)} onOpen={() => setSheet('members')} />
 
         {g.books ? (
           <button class="card row g-item g-current" onClick={() => go('/book/' + g.books.id)}>
