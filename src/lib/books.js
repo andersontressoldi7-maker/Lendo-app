@@ -15,7 +15,7 @@ const fromGoogle = (v) => {
 };
 const fromOpen = (d) => {
   const pt = d.editions?.docs?.find((e) => e.language?.includes('por'));
-  const cover = pt?.cover_i || d.cover_i;
+  const cover = pt?.cover_i;
   const isbns = [...(pt?.isbn || []), ...(d.isbn || [])].filter((x) => x.length === 13);
   return {
     lang: pt ? 'pt' : '',
@@ -35,21 +35,24 @@ const get = async (url) => {
   return r.json();
 };
 const google = async (s, isbn) =>
-  ((await get(`https://www.googleapis.com/books/v1/volumes?maxResults=20&printType=books&q=${encodeURIComponent(isbn ? 'isbn:' + s : s)}`)).items || []).map(fromGoogle);
+  ((await get(`https://www.googleapis.com/books/v1/volumes?maxResults=20&printType=books&langRestrict=pt&q=${encodeURIComponent(isbn ? 'isbn:' + s : s)}`)).items || []).map(fromGoogle);
 const openLibrary = async (s, isbn) =>
   (await get(`https://openlibrary.org/search.json?limit=15&lang=pt&fields=key,title,author_name,cover_i,isbn,number_of_pages_median,first_publish_year,editions,editions.title,editions.cover_i,editions.isbn,editions.language&${isbn ? 'isbn' : 'q'}=${encodeURIComponent(s)}`)).docs.map(fromOpen);
 
 const key = (b) => (b.title + '|' + b.author.split(',')[0]).normalize('NFD').replace(/[^a-zA-Z0-9|]/g, '').toLowerCase();
 
+// Só edições em português: o `langRestrict` do Google às vezes deixa passar outros idiomas.
+const inPortuguese = (b) => b.lang.startsWith('pt');
+
 /** Junta as duas fontes: o que falta em um resultado (capa, páginas) vem do repetido. */
 function merge(lists) {
   const seen = new Map();
-  for (const b of lists.flat()) {
+  for (const b of lists.flat().filter(inPortuguese)) {
     const old = seen.get(key(b));
     if (!old) seen.set(key(b), { ...b });
     else for (const f of ['cover_url', 'total_pages', 'isbn_13', 'published_year']) old[f] ||= b[f];
   }
-  const score = (b) => (b.cover_url ? 2 : 0) + (b.total_pages ? 1 : 0) + (b.lang.startsWith('pt') ? 2 : 0);
+  const score = (b) => (b.cover_url ? 2 : 0) + (b.total_pages ? 1 : 0);
   return [...seen.values()].sort((a, b) => score(b) - score(a)).slice(0, 20).map(({ lang, ...b }) => b);
 }
 
