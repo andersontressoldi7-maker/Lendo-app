@@ -1699,3 +1699,29 @@ begin
 end $$;
 revoke execute on function app.join_rank() from public, anon, authenticated;
 create trigger join_rank after insert on app.ages for each row execute function app.join_rank();
+
+-- Estilo e ritmo dos grupos; livros escritos pela própria pessoa (privados).
+alter table public.groups add column genre text check (char_length(genre) <= 40), add column pace text check (pace in ('week','fortnight','month','free'));
+create index on public.groups (genre);
+create table public.writings (
+  id bigint generated always as identity primary key,
+  user_id uuid not null default auth.uid() references public.profiles(id) on delete cascade,
+  title text not null check (char_length(btrim(title)) between 1 and 120),
+  synopsis text not null default '' check (char_length(synopsis) <= 600),
+  created_at timestamptz not null default now(), updated_at timestamptz not null default now(),
+  unique (id, user_id));
+create table public.writing_chapters (
+  id bigint generated always as identity primary key,
+  writing_id bigint not null, user_id uuid not null default auth.uid(),
+  title text not null default '' check (char_length(title) <= 120),
+  content text not null default '' check (char_length(content) <= 60000),
+  updated_at timestamptz not null default now(),
+  foreign key (writing_id, user_id) references public.writings(id, user_id) on delete cascade);
+create index on public.writings (user_id, updated_at desc);
+create index on public.writing_chapters (writing_id, id);
+alter table public.writings enable row level security;
+alter table public.writing_chapters enable row level security;
+create policy own on public.writings for all to authenticated using (user_id = auth.uid()) with check (user_id = auth.uid());
+create policy own on public.writing_chapters for all to authenticated using (user_id = auth.uid()) with check (user_id = auth.uid());
+revoke all on public.writings, public.writing_chapters from anon, authenticated;
+grant select, insert, update, delete on public.writings, public.writing_chapters to authenticated;

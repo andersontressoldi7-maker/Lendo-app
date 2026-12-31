@@ -27,8 +27,9 @@ import { startPush, stopPush } from './lib/push.js';
 import { storeAge, markUnderage } from './lib/age.js';
 import { routes as family } from './features/family/index.jsx';
 import { routes as reader } from './features/reader/index.jsx';
+import { routes as write } from './features/write/index.jsx';
 
-const routes = [...feed, ...shelf, ...groups, ...chat, ...support, ...admin, ...welcome, ...pro, ...family, ...reader];
+const routes = [...feed, ...shelf, ...groups, ...chat, ...support, ...admin, ...welcome, ...pro, ...family, ...reader, ...write];
 const TABS = [['/', 'home', 'Início'], ['/groups', 'users', 'Grupos'], ['/shelf', 'shelf', 'Estante'], ['/goals', 'target', 'Leitura'], ['/me', 'user', 'Perfil']];
 // Telas com o botão "Registrar leitura".
 const FAB = ['/', '/shelf', '/goals'];

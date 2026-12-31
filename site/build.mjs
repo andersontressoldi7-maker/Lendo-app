@@ -12,7 +12,7 @@ const pages = {
   '/': html('Lendo, a rede social de quem lê', '<p>Registre suas leituras, converse sobre livros sem tomar spoiler e leia junto em grupos.</p>'),
   '/privacidade': html('Política de privacidade', `
 <p>Esta política explica o que o aplicativo Lendo coleta e como usa. O responsável pelos dados é ${DEV}.</p>
-<h2>O que coletamos</h2><ul><li>Conta: e-mail, senha (guardada apenas como código protegido), nome e nome de usuário.</li><li>Perfil: foto e bio, se você quiser.</li><li>O que você publica: posts, comentários, fotos, mensagens nos grupos, curtidas, quem você segue ou bloqueia e denúncias.</li><li>Leitura: livros da estante, páginas, notas, metas, dias de leitura e os gêneros que você diz gostar.</li></ul>
+<h2>O que coletamos</h2><ul><li>Conta: e-mail, senha (guardada apenas como código protegido), nome e nome de usuário.</li><li>Perfil: foto e bio, se você quiser.</li><li>Livros que você escrever no app: título, sinopse e capítulos. São privados.</li><li>O que você publica: posts, comentários, fotos, mensagens nos grupos, curtidas, quem você segue ou bloqueia e denúncias.</li><li>Leitura: livros da estante, páginas, notas, metas, dias de leitura e os gêneros que você diz gostar.</li></ul>
 <p>O Lendo não coleta localização nem contatos, e não vende seus dados.</p>
 <h2>Anúncios</h2><p>O app Android exibe anúncios não personalizados do Google AdMob, sem criar perfil de interesses. Para mostrar, medir e evitar fraude, o Google pode coletar o identificador de publicidade do aparelho, o endereço IP (que indica a região aproximada), dados do aparelho e interações com os anúncios. O Lendo não envia ao AdMob suas mensagens, publicações ou leituras. Você pode redefinir ou apagar o identificador nas configurações do Android. Veja <a href="https://policies.google.com/technologies/partner-sites">como o Google usa esses dados</a>.</p>
 <h2>Para que usamos</h2><p>Para o app funcionar: entrar na conta, mostrar seu perfil e publicações, grupos, notificações dentro do app e moderação.</p>
@@ -43,7 +43,7 @@ const pages = {
   '/excluir-conta': html('Excluir sua conta do Lendo', `
 <h2>Pelo app</h2><p>Perfil → Configurações (engrenagem) → Excluir conta.</p>
 <h2>Sem o app</h2><p>Envie um e-mail para <a href="mailto:${EMAIL}?subject=Excluir%20minha%20conta%20do%20Lendo">${EMAIL}</a>, do mesmo endereço cadastrado, com o assunto "Excluir minha conta do Lendo". O pedido é atendido em até 15 dias.</p>
-<h2>O que é apagado</h2><p>Conta, perfil, publicações, comentários, mensagens, fotos, estante, metas e os grupos que você criou. Cópias de segurança do provedor expiram após um período limitado.</p>`),
+<h2>O que é apagado</h2><p>Conta, perfil, publicações, comentários, mensagens, fotos, estante, metas, livros que você escreveu e os grupos que você criou. Cópias de segurança do provedor expiram após um período limitado.</p>`),
 };
 writeFileSync(new URL('./worker.js', import.meta.url), `const P=${JSON.stringify(pages)};
 export default { fetch(req) { const p = new URL(req.url).pathname.replace(/(.)\\/+$/, '$1'); const h = P[p];

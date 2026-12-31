@@ -134,3 +134,26 @@ button.jr-starter .jr-steps i{height:28px}
 .jr-ladder{margin:0;padding-left:20px;display:flex;flex-direction:column;gap:6px;color:var(--muted)}
 .jr-ladder .done{color:var(--sage)}
 .jr-ladder .mine{color:var(--ink);font-weight:700}
+/* projeção e retrospectiva */
+.jr-year{display:flex;flex-direction:column;gap:8px;padding:18px;border-radius:20px;color:#fff;background:linear-gradient(135deg,#C2521F,#8A2E4E)}
+.jr-year>span{font-weight:700;opacity:.9}
+.jr-year-n{display:flex;align-items:baseline;gap:10px}.jr-year-n b{font-size:64px;line-height:1}.jr-year-n span{font-size:20px;font-weight:700}
+.jr-year-tips{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.jr-year-tips div{display:flex;flex-direction:column;align-items:center;padding:10px 4px;border-radius:14px;background:rgba(255,255,255,.18)}
+.jr-year-tips b{font-size:30px;line-height:1.1}.jr-year-tips small{font-size:11px;opacity:.9}
+.rv-hero{display:flex;flex-direction:column;align-items:center;gap:2px;padding:24px 16px;border-radius:24px;text-align:center;color:#fff;background:linear-gradient(160deg,#2D2A6B,#8A2E6B 60%,#C2521F)}
+.rv-hero>b{font-size:88px;line-height:1}.rv-hero>strong{font-size:19px}
+.rv-fan{display:flex;justify-content:center;gap:6px;margin-top:14px}
+.rv-fan button{padding:0;border:0;background:none}
+.rv-grid .rv-stat{display:flex;flex-direction:column;align-items:center;gap:2px;padding:14px 8px;border-radius:18px;text-align:center;color:#fff;background:#2F5D50}
+.rv-grid .rv-stat:nth-child(6n+2){background:#8A3B2E}.rv-grid .rv-stat:nth-child(6n+3){background:#4A3F73}
+.rv-grid .rv-stat:nth-child(6n+4){background:#23456B}.rv-grid .rv-stat:nth-child(6n+5){background:#8A5A22}.rv-grid .rv-stat:nth-child(6n){background:#7A2E5A}
+.rv-stat i{font-style:normal;font-size:22px}.rv-stat b{font-size:28px}.rv-stat span{font-size:13px;opacity:.92}
+.rv-months{display:grid;grid-template-columns:repeat(12,1fr);gap:4px;height:120px}
+.rv-months div{display:flex;flex-direction:column;align-items:center;gap:4px}
+.rv-months span{flex:1;display:flex;align-items:flex-end;width:100%;border-radius:6px;background:rgba(127,127,127,.12)}
+.rv-months i{display:block;width:100%;border-radius:6px;background:var(--forest)}
+.rv-months .best i{background:#C2521F}
+.rv-you{display:flex;flex-direction:column;gap:12px;padding:18px;border-radius:20px;color:#fff;background:#23456B}
+.rv-you p{margin:0;display:flex;flex-direction:column}.rv-you span{font-size:13px;opacity:.85}.rv-you b{font-size:20px}
+.rv-grid .rv-stat b{color:#fff}

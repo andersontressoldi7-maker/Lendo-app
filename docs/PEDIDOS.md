@@ -26,3 +26,7 @@
 - [x] Tour de boas-vindas mais bonito e explicativo, sem pedir a primeira publicação.
 - [x] Área "Autores novos" (ideia do Dario).
 - [x] Ler dentro do app: 45 obras em domínio público, por capítulos, sem internet, com busca, trecho favorito e estante.
+- [x] Grupos: busca sempre no topo, filtro por estilo e ritmo, lista compacta, "um livro por semana".
+- [x] Destaque para ler no app e escrever o próprio livro (capítulos privados, salvando sozinho).
+- [x] Projeção de livros no ano em destaque, nunca zero.
+- [x] Retrospectiva com visual novo.

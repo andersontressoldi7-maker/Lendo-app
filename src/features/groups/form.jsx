@@ -4,6 +4,12 @@ import { sb, me, q, uploadImage } from '../../lib/sb.js';
 import { Header, Icon, Cover, Loading, Empty, useAsync, toast } from '../../ui/index.jsx';
 import { BookPicker } from '../shelf/index.jsx';
 import { useBusy, replace, hoje, ehModeracao } from './util.jsx';
+import { GENRES, PACES } from './styles.js';
+
+const nextSunday = () => {
+  const d = new Date(); d.setHours(12, 0, 0, 0); d.setDate(d.getDate() + (7 - d.getDay() || 7));
+  return new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 10);
+};
 
 /** /group-new?kind=club|marathon cria; /group-new?id=N edita (moderação). */
 export function GroupForm({ kind = 'club', id }) {
@@ -26,6 +32,7 @@ function Fields({ group, kind, isAdmin }) {
     name: group?.name || '', description: group?.description || '', is_closed: group?.is_closed || false,
     allow_cross_post: group ? group.allow_cross_post : true, goal_text: group?.goal_text || '',
     goal_due: group?.goal_due || '', ends_at: group?.ends_at || '',
+    genre: group?.genre || '', pace: group?.pace || '',
   });
   const [book, setBook] = useState(group?.books || null);
   const [file, setFile] = useState(null);
@@ -48,7 +55,7 @@ function Fields({ group, kind, isAdmin }) {
       const row = {
         name: f.name.trim(), description: f.description.trim() || null, is_closed: f.is_closed,
         allow_cross_post: !f.is_closed && f.allow_cross_post, current_book_id: book?.id || null,
-        goal_text: f.goal_text.trim() || null, goal_due: f.goal_due || null, ends_at: marathon ? f.ends_at || null : null,
+        genre: f.genre || null, pace: f.pace || null, goal_text: f.goal_text.trim() || null, goal_due: f.goal_due || null, ends_at: marathon ? f.ends_at || null : null,
       };
       if (file) row.cover_url = await uploadImage(file);
       const saved = await q((group ? sb.from('groups').update(row).eq('id', group.id) : sb.from('groups').insert({ ...row, kind })).select('id').single());
@@ -67,6 +74,16 @@ function Fields({ group, kind, isAdmin }) {
         </label>
         <label class="field">Nome<input data-f="nome" {...bind('name')} required maxLength={100} /></label>
         <label class="field">Descrição<textarea {...bind('description')} maxLength={400} /></label>
+        <label class="field">Estilo
+          <select {...bind('genre')}><option value="">Escolha o estilo</option>{GENRES.map(([g, icon]) => <option key={g} value={g}>{icon} {g}</option>)}</select>
+        </label>
+        {!marathon && <label class="field">Ritmo de leitura
+          <select value={f.pace} onChange={(e) => {
+            const pace = e.target.value;
+            const weekly = pace === 'week' && !f.goal_text && !f.goal_due;
+            set({ ...f, pace, ...(weekly && { goal_text: 'Terminar o livro até domingo', goal_due: nextSunday() }) });
+          }}><option value="">Sem ritmo definido</option>{PACES.map(([k, label]) => <option key={k} value={k}>{label}</option>)}</select>
+        </label>}
         {marathon && <label class="field">Data final<input type="date" {...bind('ends_at')} required min={group ? undefined : hoje()} /></label>}
         <div class="card row">
           {book ? <Cover book={book} width={44} /> : <Icon name="book" />}

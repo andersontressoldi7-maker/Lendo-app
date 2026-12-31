@@ -29,9 +29,24 @@ export function level(xp) {
 /** XP em que o nível n começa. */
 const floorOf = (n) => (n - 1) * 200 + (150 * (n - 1) * (n - 2)) / 2;
 
-/** Título atual, o próximo e quantos livros o ritmo de agora rende. */
-export function Titles({ xp, log, read, finished }) {
+/** Título atual e o caminho até o próximo. */
+export function Titles({ xp }) {
   const i = NAMES.indexOf(level(xp).name);
+  return (
+    <section class="card st-stack jr-title">
+      <span class="context">Seu título</span>
+      <h2>{NAMES[i]}</h2>
+      {i < NAMES.length - 1 && <p class="muted">Faltam {floorOf(i * 2 + 3) - xp} pontos para <b>{NAMES[i + 1]}</b>.</p>}
+      <details>
+        <summary>Ver todos os títulos</summary>
+        <ol class="jr-ladder">{NAMES.map((name, k) => <li key={name} class={k === i ? 'mine' : k < i ? 'done' : ''}>{name}{k === i ? ' · você está aqui' : k < i ? ' ✓' : ''}</li>)}</ol>
+      </details>
+    </section>
+  );
+}
+
+/** Quantos livros cabem no ano. Nunca mostra zero: sem ritmo ainda, mostra o que dá para alcançar. */
+export function Projection({ log, read, finished }) {
   let pages = 0;
   const d = noon();
   for (let k = 0; k < 30; k++) { pages += log.get(day(d))?.pages || 0; d.setDate(d.getDate() - 1); }
@@ -43,20 +58,27 @@ export function Titles({ xp, log, read, finished }) {
   // Perto da virada, "até o fim do ano" não diz nada: projeta os próximos 12 meses.
   const short = left < 60;
   const books = (rate) => Math.floor((short ? 0 : read) + (rate * (short ? 365 : left)) / size);
-  const n = books(perDay), more = books(perDay + 5);
-  const count = (v) => `${v} ${v === 1 ? 'livro' : 'livros'}`;
+  const n = perDay > 0 ? books(perDay) : 0;
+  const when = short ? 'nos próximos 12 meses' : `em ${year}`;
+  const count = (v) => (v === 1 ? 'livro' : 'livros');
+  const tips = [10, 20, 30].map((rate) => [rate, books(rate)]).filter(([, v]) => v >= 1);
   return (
-    <section class="card st-stack jr-title">
-      <span class="context">Seu título</span>
-      <h2>{NAMES[i]}</h2>
-      {i < NAMES.length - 1 && <p class="muted">Faltam {floorOf(i * 2 + 3) - xp} pontos para <b>{NAMES[i + 1]}</b>.</p>}
-      {pages > 0
-        ? <p class="jr-proj">{short ? `Nesse ritmo, você lê cerca de ${count(n)} nos próximos 12 meses.` : `Nesse ritmo, você chega a ${count(n)} em ${year}.`}{more > n && ` Com 5 páginas a mais por dia, seriam ${more}.`}</p>
-        : <p class="jr-proj">Anote as páginas que você ler para ver quantos livros cabem no seu ano.</p>}
-      <details>
-        <summary>Ver todos os títulos</summary>
-        <ol class="jr-ladder">{NAMES.map((name, k) => <li key={name} class={k === i ? 'mine' : k < i ? 'done' : ''}>{name}{k === i ? ' · você está aqui' : k < i ? ' ✓' : ''}</li>)}</ol>
-      </details>
+    <section class="jr-year">
+      <span>📚 Sua projeção</span>
+      {n >= 1 ? (
+        <>
+          <div class="jr-year-n"><b>{n}</b><span>{count(n)} {when}</span></div>
+          <p>Nesse ritmo de {Math.round(perDay) > 1 ? `${Math.round(perDay)} páginas` : '1 página'} por dia.{books(perDay + 5) > n && ` Com 5 a mais, seriam ${books(perDay + 5)}.`}</p>
+          {n < 6 && <div class="jr-year-tips">{tips.filter(([, v]) => v > n).map(([rate, v]) => <div key={rate}><b>{v}</b><span>{count(v)}</span><small>{rate} pág. por dia</small></div>)}</div>}
+        </>
+      ) : (
+        <>
+          <h2>Quantos livros cabem no seu ano?</h2>
+          <p>Escolha um ritmo. Poucas páginas por dia já somam muito:</p>
+          <div class="jr-year-tips">{tips.map(([rate, v]) => <div key={rate}><b>{v}</b><span>{count(v)}</span><small>{rate} pág. por dia</small></div>)}</div>
+          <p>Anote o que ler hoje e a sua projeção aparece aqui.</p>
+        </>
+      )}
     </section>
   );
 }

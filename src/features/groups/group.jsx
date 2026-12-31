@@ -11,6 +11,7 @@ import { Together } from './together.jsx';
 import { Note } from './note.jsx';
 import { seen } from './rooms.js';
 import { Prompt } from './prompt.jsx';
+import { emoji, paceName } from './styles.js';
 
 const tabs = new Map(); // aba aberta de cada grupo, para o "voltar" cair no mesmo lugar
 
@@ -98,6 +99,7 @@ export function GroupPage({ id }) {
         <div>
           <h1>{g.name}</h1>
           <p class="muted">{rotulo(g)} • <button class="g-members" onClick={() => setSheet('members')}>{membros(g.members_count)}</button></p>
+          {(g.genre || g.pace) && <p class="g-pills">{g.genre && <i>{emoji(g.genre)} {g.genre}</i>}{g.pace && <i class={g.pace === 'week' ? 'hot' : ''}>{paceName(g.pace)}</i>}</p>}
           {g.ends_at && <p class="muted">Data final: {dataBR(g.ends_at)}</p>}
           {g.description && <p class="g-text">{g.description}</p>}
         </div>

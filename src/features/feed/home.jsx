@@ -8,6 +8,7 @@ import { Trending } from './Trending.jsx';
 import { forget } from './data.js';
 import { ReadingNow, Suggestions } from './readers.jsx';
 import { Starter } from '../shelf/Starter.jsx';
+import { Tiles } from '../reader/Tiles.jsx';
 
 let lastTab = 'explore';
 let lastType = '';
@@ -79,6 +80,7 @@ export function Home() {
         </button>
       </header>
       <Notice />
+      <div class="fd-tiles"><Tiles /></div>
       <StarterInvite />
       <Tabs items={[['explore', 'Explorar'], ['following', 'Seguindo']]} value={tab} onChange={(t) => { forget(); lastTab = t; setTab(t); }} />
       <div class="row fd-start">

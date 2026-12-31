@@ -7,6 +7,7 @@ import { ReadingCard, NewShelfSheet, More } from './parts.jsx';
 import { useOnRead } from './ReadLog.jsx';
 import { DrawSheet } from './Draw.jsx';
 import { comma } from './insights.js';
+import { Tiles } from '../reader/Tiles.jsx';
 
 const select = () => sb.from('user_books').select('*, book:books(*)').eq('user_id', me.id);
 const recent = (query) => query.order('updated_at', { ascending: false }).order('book_id', { ascending: false });
@@ -94,7 +95,7 @@ export function Shelf() {
     <>
       {header}
       <div class="page">
-        <button type="button" class="btn" onClick={() => go('/ler')}><Icon name="book" size={18} />Ler agora: clássicos grátis</button>
+        <Tiles />
         <button type="button" class="btn ghost" onClick={() => go('/discover')}><Icon name="search" size={18} />Descobrir livros</button>
         <div class="st-filters" role="tablist">
           {STATUS.map(([k, , label]) => <button type="button" key={k} role="tab" aria-selected={k === filter} class={'chip st-chip' + (k === filter ? ' on' : '')} onClick={() => setFilter(k)}><Glyph name={k} />{label} ({counts[k]})</button>)}

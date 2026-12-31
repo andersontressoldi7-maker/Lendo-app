@@ -1,0 +1,177 @@
+// Escrever o próprio livro: capítulos privados que salvam sozinhos.
+import { useEffect, useRef, useState } from 'preact/hooks';
+import { sb, me, q } from '../../lib/sb.js';
+import { go } from '../../lib/router.js';
+import { Header, Icon, Loading, Empty, useAsync, run, toast, confirmar } from '../../ui/index.jsx';
+import { draftKey, saveDraft } from '../feed/draft.js';
+import './write.css';
+
+const count = (text) => (text.trim() ? text.trim().split(/\s+/).length : 0);
+const words = (n) => `${n.toLocaleString('pt-BR')} ${n === 1 ? 'palavra' : 'palavras'}`;
+const load = (key) => { try { return JSON.parse(localStorage.getItem(key)); } catch { return null; } };
+const keep = (key, value) => { try { if (value) localStorage.setItem(key, JSON.stringify(value)); else localStorage.removeItem(key); } catch { /* sem armazenamento */ } };
+
+export function MyWritings() {
+  const [list, reload, error] = useAsync(() => q(sb.from('writings').select('id,title,updated_at,writing_chapters(content)').eq('user_id', me.id).order('updated_at', { ascending: false }).limit(50)), []);
+  const [title, setTitle] = useState('');
+  const [busy, setBusy] = useState(false);
+  async function create(e) {
+    e.preventDefault();
+    if (!title.trim()) return toast('Dê um nome ao seu livro. Dá para mudar depois.', 'error');
+    setBusy(true);
+    await run(async () => {
+      const row = await q(sb.from('writings').insert({ title: title.trim() }).select('id').single());
+      go('/escrever/' + row.id);
+    });
+    setBusy(false);
+  }
+  return (
+    <>
+      <Header title="Escrever meu livro" />
+      <div class="page">
+        <div class="wr-intro"><b>✍️ Sua história começa aqui</b><span>Escreva por capítulos. Salva sozinho e só você vê.</span></div>
+        <form class="card st-stack" onSubmit={create}>
+          <label class="field">Nome do novo livro<input value={title} maxLength={120} onInput={(e) => setTitle(e.target.value)} placeholder="Ex.: A casa da rua 7" /></label>
+          <button class="btn" disabled={busy}><Icon name="plus" size={18} />Começar a escrever</button>
+        </form>
+        {!list ? <Loading error={error} onRetry={reload} /> : list.map((w) => (
+          <button type="button" key={w.id} class="card row wr-book" onClick={() => go('/escrever/' + w.id)}>
+            <span class="wr-spine" aria-hidden="true">📖</span>
+            <span class="grow"><b>{w.title}</b><span class="muted">{w.writing_chapters.length} {w.writing_chapters.length === 1 ? 'capítulo' : 'capítulos'} · {words(w.writing_chapters.reduce((s, c) => s + count(c.content), 0))}</span></span>
+          </button>
+        ))}
+      </div>
+    </>
+  );
+}
+
+export function Writing({ id }) {
+  const [data, reload, error] = useAsync(async () => {
+    const [book, chapters] = await Promise.all([
+      q(sb.from('writings').select('*').eq('id', id).maybeSingle()),
+      q(sb.from('writing_chapters').select('id,title,content').eq('writing_id', id).order('id')),
+    ]);
+    return { book, chapters };
+  }, [id]);
+  if (!data) return <><Header title="Meu livro" /><div class="page"><Loading error={error} onRetry={reload} /></div></>;
+  if (!data.book) return <><Header title="Meu livro" /><Empty title="Livro não encontrado">Ele pode ter sido apagado.</Empty></>;
+  return <Book book={data.book} chapters={data.chapters} />;
+}
+
+function Book({ book, chapters }) {
+  const [title, setTitle] = useState(book.title);
+  const [synopsis, setSynopsis] = useState(book.synopsis);
+  const [busy, setBusy] = useState(false);
+  const total = chapters.reduce((s, c) => s + count(c.content), 0);
+  const saveInfo = () => {
+    if (!title.trim()) return setTitle(book.title);
+    run(() => q(sb.from('writings').update({ title: title.trim(), synopsis: synopsis.trim(), updated_at: new Date().toISOString() }).eq('id', book.id)));
+  };
+  const add = async () => {
+    setBusy(true);
+    await run(async () => {
+      const row = await q(sb.from('writing_chapters').insert({ writing_id: book.id }).select('id').single());
+      go(`/escrever/${book.id}/${row.id}`);
+    });
+    setBusy(false);
+  };
+  const present = () => {
+    saveDraft(draftKey(null), { type: 'author', text: `Estou escrevendo "${title.trim()}".\n\n${synopsis.trim()}`.trim(), book: null, pageNo: '', spoiler: false, dest: 'feed', options: [{ label: '' }, { label: '' }] });
+    go('/compose?type=author');
+  };
+  const remove = async () => {
+    if (!(await confirmar(`Apagar "${book.title}" e todos os capítulos? Não dá para desfazer.`, 'Apagar livro'))) return;
+    run(async () => { await q(sb.from('writings').delete().eq('id', book.id)); history.back(); });
+  };
+  return (
+    <>
+      <Header title="Meu livro" />
+      <div class="page">
+        <label class="field">Nome do livro<input value={title} maxLength={120} onInput={(e) => setTitle(e.target.value)} onBlur={saveInfo} /></label>
+        <label class="field">Sinopse<textarea value={synopsis} maxLength={600} placeholder="Sobre o que é a sua história?" onInput={(e) => setSynopsis(e.target.value)} onBlur={saveInfo} /></label>
+        <div class="row"><h2 class="grow">Capítulos</h2><span class="muted">{words(total)}</span></div>
+        {!chapters.length && <p class="muted">Comece pelo primeiro. Não precisa sair perfeito: depois você arruma.</p>}
+        {chapters.map((c, i) => (
+          <button type="button" key={c.id} class="card row wr-book" onClick={() => go(`/escrever/${book.id}/${c.id}`)}>
+            <span class="wr-num">{i + 1}</span>
+            <span class="grow"><b>{c.title || `Capítulo ${i + 1}`}</b><span class="muted">{words(count(c.content))}</span></span>
+            <Icon name="edit" size={18} />
+          </button>
+        ))}
+        <button type="button" class="btn" disabled={busy} onClick={add}><Icon name="plus" size={18} />Novo capítulo</button>
+        <button type="button" class="btn ghost" onClick={present}>Apresentar em Autores novos</button>
+        <p class="muted">Só a apresentação vai para o feed. Seus capítulos continuam privados.</p>
+        <button type="button" class="btn link" onClick={remove}>Apagar livro</button>
+      </div>
+    </>
+  );
+}
+
+export function Chapter({ id, chapter }) {
+  const [data, reload, error] = useAsync(() => q(sb.from('writing_chapters').select('*').eq('id', chapter).eq('writing_id', id).maybeSingle()).then((row) => ({ row })), [chapter]);
+  if (!data) return <><Header title="Capítulo" /><div class="page"><Loading error={error} onRetry={reload} /></div></>;
+  if (!data.row) return <><Header title="Capítulo" /><Empty title="Capítulo não encontrado">Ele pode ter sido apagado.</Empty></>;
+  return <Editor key={data.row.id} row={data.row} />;
+}
+
+function Editor({ row }) {
+  const key = `lendo-escrita-${me.id}-${row.id}`;
+  // Se o app fechou antes de salvar, a cópia do aparelho é a mais nova.
+  const [start] = useState(() => { const local = load(key); return local && local.base === row.updated_at ? local : row; });
+  const [title, setTitle] = useState(start.title);
+  const [content, setContent] = useState(start.content);
+  const [state, setState] = useState(start === row ? 'Salvo' : 'Salvando…');
+  const latest = useRef();
+  latest.current = { title, content };
+  const saved = useRef({ title: row.title, content: row.content });
+  const base = useRef(row.updated_at);
+  const queue = useRef(Promise.resolve());
+  const removed = useRef(false);
+
+  const flush = () => {
+    queue.current = queue.current.then(async () => {
+      const now = latest.current;
+      if (removed.current || (now.title === saved.current.title && now.content === saved.current.content)) return setState('Salvo');
+      try {
+        const out = await q(sb.from('writing_chapters').update({ ...now, updated_at: new Date().toISOString() }).eq('id', row.id).select('updated_at').single());
+        saved.current = now; base.current = out.updated_at;
+        if (latest.current.title === now.title && latest.current.content === now.content) { keep(key, null); setState('Salvo'); }
+        q(sb.from('writings').update({ updated_at: out.updated_at }).eq('id', row.writing_id)).catch(() => {});
+      } catch { setState('Sem conexão: guardado no aparelho'); }
+    });
+    return queue.current;
+  };
+  useEffect(() => {
+    if (title === saved.current.title && content === saved.current.content) return;
+    keep(key, { title, content, base: base.current });
+    setState('Salvando…');
+    const t = setTimeout(flush, 1200);
+    return () => clearTimeout(t);
+  }, [title, content]);
+  useEffect(() => {
+    const hidden = () => { if (document.hidden) flush(); };
+    document.addEventListener('visibilitychange', hidden);
+    addEventListener('online', flush);
+    return () => { document.removeEventListener('visibilitychange', hidden); removeEventListener('online', flush); flush(); };
+  }, []);
+  const remove = async () => {
+    if (!(await confirmar('Apagar este capítulo? Não dá para desfazer.', 'Apagar capítulo'))) return;
+    run(async () => {
+      await queue.current;
+      await q(sb.from('writing_chapters').delete().eq('id', row.id));
+      removed.current = true; keep(key, null); history.back();
+    });
+  };
+  return (
+    <>
+      <Header title="Escrevendo" right={<span class="wr-state" aria-live="polite">{state}</span>} />
+      <div class="wr-editor">
+        <input class="wr-title" value={title} maxLength={120} placeholder="Nome do capítulo" aria-label="Nome do capítulo" onInput={(e) => setTitle(e.target.value)} />
+        <textarea class="wr-text" value={content} maxLength={60000} placeholder="Era uma vez…" aria-label="Texto do capítulo" onInput={(e) => setContent(e.target.value)} />
+        <div class="row"><span class="grow muted">{words(count(content))}</span><button type="button" class="btn link" onClick={remove}>Apagar capítulo</button></div>
+      </div>
+    </>
+  );
+}
+
+export const routes = [['/escrever', MyWritings], ['/escrever/:id', Writing], ['/escrever/:id/:chapter', Chapter]];
