@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { sb, me, q, friendly } from '../../lib/sb.js';
+import { streaks } from './goals-data.js';
 
 export const STATUS = [['reading', 'Lendo', 'Lendo'], ['want_to_read', 'Quero Ler', 'Quero Ler'], ['read', 'Lido', 'Lidos'], ['dnf', 'Abandonado', 'Abandonados']];
 export const SHELF_IDEAS = ['Livros que me destruíram', 'Comprei pela capa e não li', 'Ressaca literária', 'Favoritos da vida'];
@@ -70,16 +71,10 @@ export async function syncPage(bookId, page) {
   if (target > ub.current_page) await updatePage(ub, target);
 }
 
-/** Dias seguidos com registro, contando até hoje (ou até ontem, se hoje ainda não houve leitura). */
+/** Dias seguidos com registro (mesma regra da aba Leitura). */
 export async function streak() {
   const rows = await q(sb.from('reading_log').select('day').eq('user_id', me.id).lte('day', day()).order('day', { ascending: false }).limit(1000));
-  const days = new Set(rows.map((r) => r.day));
-  const d = new Date();
-  d.setHours(12, 0, 0, 0);
-  if (!days.has(day(d))) d.setDate(d.getDate() - 1);
-  let n = 0;
-  while (days.has(day(d))) { n++; d.setDate(d.getDate() - 1); }
-  return n;
+  return streaks(rows.map((r) => r.day)).current;
 }
 
 /** Quantidade de livros concluídos no ano. */

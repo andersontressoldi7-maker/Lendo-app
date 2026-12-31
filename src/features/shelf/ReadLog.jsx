@@ -54,6 +54,20 @@ export function ReadFab() {
   );
 }
 
+/** Soma páginas no livro atual com um toque. */
+export async function quickPages(ub, amount) {
+  const total = ub.book.total_pages;
+  const page = Math.min(total || 20000, ub.current_page + amount);
+  if (page <= ub.current_page) return;
+  await updatePage(ub, page);
+  emit('leitura');
+  toast(`+${page - ub.current_page} pág. em ${ub.book.title}`);
+  if (total && page >= total && await confirmar('Você terminou o livro?', 'Sim, terminei!')) {
+    await changeStatus('read', { ...ub, current_page: page }, ub.book);
+    go('/done/' + ub.book_id);
+  }
+}
+
 const load = async () => {
   const mine = (status) => q(sb.from('user_books').select('*, book:books(*)').eq('user_id', me.id).eq('status', status).order('updated_at', { ascending: false }).limit(30));
   const [reading, wanted, today] = await Promise.all([

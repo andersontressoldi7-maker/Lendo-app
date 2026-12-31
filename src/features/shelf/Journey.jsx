@@ -1,0 +1,204 @@
+// Partes visuais de "Minha leitura": resumo do dia, lançamento rápido, gráfico, estante, conquistas e ranking.
+import { useState } from 'preact/hooks';
+import { sb, me, q } from '../../lib/sb.js';
+import { go } from '../../lib/router.js';
+import { Icon, Cover, Progress, Avatar, useAsync, run } from '../../ui/index.jsx';
+import { day, percent } from './data.js';
+import { quickPages, ReadSheet } from './ReadLog.jsx';
+import { MONTHS } from './insights.js';
+
+const PHRASES = [
+  'Dez páginas também contam.',
+  'Ler um pouco hoje vale mais que prometer muito amanhã.',
+  'Seu ritmo é seu. Sem comparação, sem pressa.',
+  'Todo livro grande foi lido uma página de cada vez.',
+  'Voltar depois de uma pausa também é ler.',
+  'Um capítulo pode mudar o seu dia.',
+  'Deixe o livro por perto: a vontade vem junto.',
+];
+export const phraseOfDay = () => PHRASES[Math.floor(Date.now() / 86400000) % PHRASES.length];
+
+const NAMES = ['Curioso', 'Folheador', 'Leitor', 'Devorador', 'Maratonista', 'Bibliófilo', 'Mestre das páginas', 'Lenda da estante'];
+/** Cada nível pede um pouco mais que o anterior. */
+export function level(xp) {
+  let n = 1, floor = 0, need = 200;
+  while (xp >= floor + need) { floor += need; need += 150; n++; }
+  return { n, name: NAMES[Math.min(NAMES.length - 1, Math.floor((n - 1) / 2))], into: xp - floor, need };
+}
+
+export function Hero({ today, goals, streak, stats }) {
+  const done = Math.min(1, Math.max(goals.daily_pages ? today.pages / goals.daily_pages : 0, goals.daily_minutes ? today.minutes / goals.daily_minutes : 0));
+  const lv = level(stats.xp);
+  const R = 52, C = 2 * Math.PI * R;
+  return (
+    <section class="card jr-hero">
+      <div class="jr-top">
+        <div class="jr-ring" role="img" aria-label={`Meta de hoje: ${Math.round(done * 100)}%`}>
+          <svg viewBox="0 0 120 120"><circle cx="60" cy="60" r={R} /><circle class="on" cx="60" cy="60" r={R} stroke-dasharray={C} stroke-dashoffset={C * (1 - done)} /></svg>
+          <div><b>{today.pages}</b><span>{goals.daily_pages ? `de ${goals.daily_pages} pág.` : 'pág. hoje'}</span>{goals.daily_minutes > 0 && <span>{today.minutes}/{goals.daily_minutes} min</span>}</div>
+        </div>
+        <div class="jr-streak">
+          <b>{streak.current ? '🔥' : '🌱'} {streak.current}</b>
+          <span>{streak.current === 1 ? 'dia de sequência' : 'dias de sequência'}</span>
+          <span class="muted">Recorde: {streak.best}</span>
+          {done >= 1 && <span class="jr-done">Meta de hoje batida!</span>}
+        </div>
+      </div>
+      <div class="row"><strong class="grow">Nível {lv.n} · {lv.name}</strong><span class="muted">{lv.into}/{lv.need} pontos</span></div>
+      <Progress value={(lv.into * 100) / lv.need} />
+      <p class="jr-phrase">{phraseOfDay()}</p>
+    </section>
+  );
+}
+
+export function QuickLog({ books }) {
+  const [busy, setBusy] = useState(false);
+  const [open, setOpen] = useState(null);
+  const add = async (ub, n) => { setBusy(true); await run(() => quickPages(ub, n)); setBusy(false); };
+  return (
+    <section class="st-stack">
+      <h2>Lendo agora</h2>
+      {!books.length && <button type="button" class="btn" onClick={() => go('/add-book')}><Icon name="plus" size={18} />Escolher um livro</button>}
+      {books.map((ub) => (
+        <div key={ub.book_id} class="card st-stack">
+          <button type="button" class="jr-book" onClick={() => go('/book/' + ub.book_id)}>
+            <Cover book={ub.book} width={52} />
+            <span class="grow">
+              <strong class="st-title">{ub.book.title}</strong>
+              <span class="muted st-block">Página {ub.current_page}{ub.book.total_pages ? ` de ${ub.book.total_pages} · ${percent(ub)}%` : ''}</span>
+              {ub.book.total_pages > 0 && <Progress value={percent(ub)} />}
+            </span>
+          </button>
+          <div class="jr-quick">
+            <button type="button" class="btn small ghost" disabled={busy} onClick={() => add(ub, 10)}>+10 pág.</button>
+            <button type="button" class="btn small ghost" disabled={busy} onClick={() => add(ub, 20)}>+20 pág.</button>
+            <button type="button" class="btn small" onClick={() => setOpen(ub.book_id)}>Parei na…</button>
+          </div>
+        </div>
+      ))}
+      {open && <ReadSheet bookId={open} onClose={() => setOpen(null)} />}
+    </section>
+  );
+}
+
+const noon = () => { const d = new Date(); d.setHours(12, 0, 0, 0); return d; };
+
+export function Chart({ log }) {
+  const [mode, setMode] = useState('days');
+  const pages = (date) => log.get(day(date))?.pages || 0;
+  const bars = [];
+  if (mode === 'days') {
+    for (let i = 6; i >= 0; i--) { const d = noon(); d.setDate(d.getDate() - i); bars.push({ label: 'DSTQQSS'[d.getDay()], value: pages(d), name: day(d) }); }
+  } else if (mode === 'weeks') {
+    for (let w = 7; w >= 0; w--) {
+      const start = noon(); start.setDate(start.getDate() - ((start.getDay() + 6) % 7) - w * 7);
+      let sum = 0;
+      for (let i = 0; i < 7; i++) { const d = new Date(start); d.setDate(d.getDate() + i); sum += pages(d); }
+      bars.push({ label: `${start.getDate()}/${start.getMonth() + 1}`, value: sum, name: 'semana' + w });
+    }
+  } else {
+    const y = new Date().getFullYear();
+    MONTHS.forEach((name, i) => {
+      const prefix = `${y}-${String(i + 1).padStart(2, '0')}`;
+      let sum = 0;
+      for (const [date, r] of log) if (date.startsWith(prefix)) sum += r.pages;
+      bars.push({ label: name[0], value: sum, name });
+    });
+  }
+  const max = Math.max(1, ...bars.map((b) => b.value));
+  const total = bars.reduce((s, b) => s + b.value, 0);
+  return (
+    <section class="card st-stack">
+      <div class="row"><h2 class="grow">Páginas lidas</h2><b>{total}</b></div>
+      <div class="jr-modes">{[['days', '7 dias'], ['weeks', '8 semanas'], ['months', 'No ano']].map(([k, label]) => <button type="button" key={k} class={'chip' + (mode === k ? ' on' : '')} aria-pressed={mode === k} onClick={() => setMode(k)}>{label}</button>)}</div>
+      <div class="jr-chart">
+        {bars.map((b) => (
+          <div key={b.name} class="jr-col" aria-label={`${b.name}: ${b.value} páginas`}>
+            <span class="jr-val">{b.value || ''}</span>
+            <span class="jr-track"><i style={{ height: (b.value * 100) / max + '%' }} /></span>
+            <span class="muted">{b.label}</span>
+          </div>
+        ))}
+      </div>
+    </section>
+  );
+}
+
+const SPINES = ['#2F5D50', '#8A3B2E', '#4A3F73', '#23456B', '#8A5A22', '#3F7355'];
+/** Os livros terminados no ano, como lombadas numa prateleira. */
+export function Spines({ books }) {
+  if (!books.length) return <p class="muted">Os livros que você terminar vão enchendo esta prateleira.</p>;
+  return (
+    <div class="jr-shelf">
+      {books.map((ub, i) => (
+        <button type="button" key={ub.book_id} onClick={() => go('/book/' + ub.book_id)} aria-label={ub.book.title}
+          style={{ background: SPINES[ub.book_id % SPINES.length], height: 110 + ((ub.book.total_pages || 200) % 40) + 'px' }}>
+          <span>{ub.book.title}</span>
+        </button>
+      ))}
+    </div>
+  );
+}
+
+export function Badges({ stats, best }) {
+  const list = [
+    ['👣', 'Primeiro passo', 'Anote um dia de leitura', best, 1],
+    ['🔥', 'Semana firme', '7 dias de sequência', best, 7],
+    ['🏆', 'Mês de ouro', '30 dias de sequência', best, 30],
+    ['📕', 'Primeiro livro', 'Termine um livro', stats.books, 1],
+    ['📚', 'Pilha alta', 'Termine 5 livros', stats.books, 5],
+    ['🏛️', 'Biblioteca viva', 'Termine 12 livros', stats.books, 12],
+    ['📄', 'Cem páginas', 'Leia 100 páginas', stats.pages, 100],
+    ['🚀', 'Mil páginas', 'Leia 1.000 páginas', stats.pages, 1000],
+    ['⏳', 'Dez horas', 'Cronometre 10 horas', stats.minutes, 600],
+  ];
+  return (
+    <section class="card st-stack">
+      <div class="row"><h2 class="grow">Conquistas</h2><b>{list.filter((b) => b[3] >= b[4]).length}/{list.length}</b></div>
+      <div class="jr-badges">
+        {list.map(([emoji, name, how, have, need]) => (
+          <div key={name} class={'jr-badge' + (have >= need ? ' won' : '')}>
+            <span class="jr-emoji">{emoji}</span>
+            <b>{name}</b>
+            <span class="muted">{have >= need ? 'Conquistado' : how}</span>
+          </div>
+        ))}
+      </div>
+    </section>
+  );
+}
+
+export function Ranking({ joined, onChange }) {
+  const [rows, reload, error] = useAsync(() => (joined ? q(sb.rpc('reading_rank')) : Promise.resolve([])), [joined]);
+  const [busy, setBusy] = useState(false);
+  async function join(on) {
+    setBusy(true);
+    await run(async () => { await q(sb.from('reading_prefs').upsert({ user_id: me.id, in_rank: on }, { onConflict: 'user_id' })); onChange(); });
+    setBusy(false);
+  }
+  if (!joined) return (
+    <section class="card st-stack">
+      <h2>Ranking da semana</h2>
+      <p class="muted">Dispute pontos de leitura com quem você segue. Quem também participar vê seu nome e seus pontos da semana, nunca os seus livros.</p>
+      <button type="button" class="btn" disabled={busy} onClick={() => join(true)}>Entrar no ranking</button>
+    </section>
+  );
+  return (
+    <section class="card st-stack">
+      <h2>Ranking da semana</h2>
+      {!rows && <p class="muted">{error || 'Carregando…'}</p>}
+      {error && <button type="button" class="btn small ghost" onClick={reload}>Tentar de novo</button>}
+      {rows?.map((r, i) => (
+        <button type="button" key={r.user_id} class={'jr-rank' + (r.user_id === me.id ? ' mine' : '')} onClick={() => go('/user/' + r.user_id)}>
+          <b>{['🥇', '🥈', '🥉'][i] || i + 1}</b>
+          <Avatar user={r} size={34} />
+          <span class="grow">{r.user_id === me.id ? 'Você' : r.display_name}</span>
+          <span class="muted">{r.xp} pts</span>
+        </button>
+      ))}
+      {rows?.length === 1 && <p class="muted">Siga leitores que participam para ter companhia no ranking.</p>}
+      <p class="muted">Recomeça toda segunda. Valem os dias lidos, páginas, minutos e livros terminados.</p>
+      <button type="button" class="btn link" disabled={busy} onClick={() => join(false)}>Sair do ranking</button>
+    </section>
+  );
+}

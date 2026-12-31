@@ -20,8 +20,8 @@ export async function loadGoals(y) {
   return { ...DEFAULTS, ...prefs, yearly_books: goal?.target_books ?? DEFAULTS.yearly_books };
 }
 
-export async function saveGoals(y, { daily_pages, daily_minutes, monthly_books, yearly_books }) {
-  await q(sb.from('reading_prefs').upsert({ user_id: me.id, daily_pages, daily_minutes, monthly_books }, { onConflict: 'user_id' }));
+export async function saveGoals(y, { daily_pages, daily_minutes, monthly_books, yearly_books, reminder_hour }) {
+  await q(sb.from('reading_prefs').upsert({ user_id: me.id, daily_pages, daily_minutes, monthly_books, reminder_hour }, { onConflict: 'user_id' }));
   await q(sb.from('reading_goals').upsert({ user_id: me.id, year: y, target_books: yearly_books }, { onConflict: 'user_id,year' }));
 }
 
@@ -43,13 +43,18 @@ export async function addMinutes(minutes) {
   await q(sb.from('reading_log').upsert({ user_id: me.id, day: date, minutes: Math.min(1440, (log?.minutes || 0) + minutes) }, { onConflict: 'user_id,day' }));
 }
 
-/** Sequência atual e recorde, a partir dos dias marcados. */
+/** Sequência atual e recorde. Um dia sem ler não zera (no máximo uma folga a cada 7 dias). */
 export function streaks(dates) {
   const n = (s) => Math.round(Date.parse(s + 'T12:00:00Z') / 86400000);
   const all = [...new Set(dates)].map(n).sort((a, b) => a - b);
-  let best = 0, run = 0;
-  for (let i = 0; i < all.length; i++) { run = i && all[i] === all[i - 1] + 1 ? run + 1 : 1; best = Math.max(best, run); }
-  const today = n(day());
-  const last = all[all.length - 1];
-  return { best, current: last === today || last === today - 1 ? run : 0 };
+  let best = 0, run = 0, rest = -Infinity;
+  for (let i = 0; i < all.length; i++) {
+    const gap = i ? all[i] - all[i - 1] : 0;
+    if (gap === 1) run++;
+    else if (gap === 2 && all[i] - 1 - rest >= 7) { run++; rest = all[i] - 1; }
+    else { run = 1; rest = -Infinity; }
+    best = Math.max(best, run);
+  }
+  const today = n(day()), idle = today - all[all.length - 1];
+  return { best, current: idle <= 1 || (idle === 2 && today - 1 - rest >= 7) ? run : 0 };
 }

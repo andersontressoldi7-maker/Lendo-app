@@ -3,7 +3,8 @@ import { sb, me, q } from '../../lib/sb.js';
 import { go } from '../../lib/router.js';
 import { Header, Icon, Sheet, Loading, Progress, Cover, ThemeButton, useAsync, run, toast } from '../../ui/index.jsx';
 import { fail } from '../../ui/validate.js';
-import { day, year, readInYear } from './data.js';
+import { day, year } from './data.js';
+import { Hero, QuickLog, Chart, Spines, Badges, Ranking } from './Journey.jsx';
 import { loadGoals, saveGoals, setDay, streaks } from './goals-data.js';
 import { Label } from './parts.jsx';
 import { ReadSheet, useOnRead } from './ReadLog.jsx';
@@ -13,16 +14,16 @@ import { recapYear } from './Year.jsx';
 
 async function load() {
   const y = year();
-  const [goals, log, read, month, now, quotes] = await Promise.all([
+  const [goals, log, finished, now, quotes, stats] = await Promise.all([
     loadGoals(y),
     q(sb.from('reading_log').select('day,pages,minutes').eq('user_id', me.id).order('day', { ascending: false }).limit(1000)),
-    readInYear(y),
-    q(sb.from('user_books').select('book_id').eq('user_id', me.id).eq('status', 'read').gte('finished_at', day().slice(0, 8) + '01').lte('finished_at', day())),
+    q(sb.from('user_books').select('book_id,finished_at, book:books(title,total_pages)').eq('user_id', me.id).eq('status', 'read').gte('finished_at', `${y}-01-01`).lte('finished_at', `${y}-12-31`).order('finished_at').limit(500)),
     q(sb.from('user_books').select('*, book:books(*)').eq('user_id', me.id).eq('status', 'reading').order('updated_at', { ascending: false }).limit(3)),
     // Lembrança do dia: se falhar, a tela abre sem ela.
     q(sb.from('quotes').select('id,content,page,book:books(title,author)').eq('user_id', me.id).order('created_at', { ascending: false }).limit(200)).catch(() => []),
+    q(sb.rpc('reading_stats')),
   ]);
-  return { y, goals, log: new Map(log.map((r) => [r.day, r])), read, month: month.length, now, quote: quoteOfDay(quotes) };
+  return { y, goals, log: new Map(log.map((r) => [r.day, r])), read: finished.length, finished, month: finished.filter((u) => u.finished_at.startsWith(day().slice(0, 7))).length, now, quote: quoteOfDay(quotes), stats };
 }
 
 const Goal = ({ label, done, target, unit }) => (
@@ -103,10 +104,11 @@ const FIELDS = {
 
 function GoalsSheet({ y, goals, onClose, onSaved }) {
   const [f, set] = useState(() => Object.fromEntries(Object.keys(FIELDS).map((k) => [k, String(goals[k])])));
+  const [reminder, setReminder] = useState(goals.reminder_hour ?? '');
   const [busy, setBusy] = useState(false);
   async function save(e) {
     e.preventDefault();
-    const out = {};
+    const out = { reminder_hour: reminder === '' ? null : Number(reminder) };
     for (const [k, [label, min, max]] of Object.entries(FIELDS)) {
       const v = number(f[k]);
       if (!Number.isInteger(v) || v < min || v > max) return fail(`[data-f=${k}]`, `${label}: de ${min} a ${max}.`);
@@ -126,6 +128,12 @@ function GoalsSheet({ y, goals, onClose, onSaved }) {
         <h3>Quantos livros terminar</h3>
         <div class="row mt-pair">{input('monthly_books')}{input('yearly_books')}</div>
         <p class="muted">Coloque 0 para não ter meta por dia ou por mês.</p>
+        <Label label="Lembrete para ler">
+          <select value={reminder} onChange={(e) => setReminder(e.target.value)}>
+            <option value="">Desligado</option>
+            {[7, 9, 12, 15, 18, 19, 20, 21, 22].map((h) => <option key={h} value={h}>Às {h}h (horário de Brasília)</option>)}
+          </select>
+        </Label>
         <button class="btn" disabled={busy}>Salvar metas</button>
       </form>
     </Sheet>
@@ -138,13 +146,13 @@ export function Goals() {
   const [editing, setEditing] = useState(false);
   const [registering, setRegistering] = useState(false);
   useOnRead(reload);
-  const header = <Header title="Metas" noBack right={<ThemeButton />} />;
+  const header = <Header title="Minha leitura" noBack right={<ThemeButton />} />;
   if (!data) return <>{header}<div class="page"><Loading error={error} onRetry={reload} /></div></>;
-  const { y, goals, log, read, month, now, quote } = data;
+  const { y, goals, log, read, finished, month, now, quote, stats } = data;
   // Em dezembro e janeiro a retrospectiva ganha destaque no topo.
   const season = [11, 0].includes(new Date().getMonth());
   const today = log.get(day()) || { pages: 0, minutes: 0 };
-  const { current, best } = streaks([...log.keys()]);
+  const run_ = streaks([...log.keys()]);
   // Hoje sem registro abre o fluxo normal; dia já anotado (ou passado) abre a correção.
   const pick = (d) => (d === day() && !log.has(d) ? setRegistering(true) : setPicked(d));
   return (
@@ -158,23 +166,23 @@ export function Goals() {
             <button type="button" class="btn" onClick={() => go('/retrospectiva')}>Ver retrospectiva</button>
           </section>
         )}
-        <section class="card st-stack">
-          <h2>Hoje</h2>
-          {goals.daily_pages > 0 && <Goal label="Páginas" done={today.pages} target={goals.daily_pages} unit="pág." />}
-          {goals.daily_minutes > 0 && <Goal label="Tempo" done={today.minutes} target={goals.daily_minutes} unit="min" />}
-          {!goals.daily_pages && !goals.daily_minutes && <p>{today.pages} pág. · {today.minutes} min</p>}
-          <p class="streak">{current ? `🔥 ${current} ${current === 1 ? 'dia seguido' : 'dias seguidos'}` : 'Leia hoje para começar uma sequência'}{best > current ? ` · recorde ${best}` : ''}</p>
-        </section>
+        <Hero today={today} goals={goals} streak={run_} stats={stats} />
+        <QuickLog books={now} />
+        <Ranking joined={!!goals.in_rank} onChange={reload} />
+        <Chart log={log} />
 
         <section class="card st-stack">
           <h2>Livros</h2>
           {goals.monthly_books > 0 && <Goal label="Neste mês" done={month} target={goals.monthly_books} unit="" />}
           <Goal label={`Em ${y}`} done={read} target={goals.yearly_books} unit="" />
+          <Spines books={finished} />
           <button type="button" class="btn ghost" onClick={() => setEditing(true)}><Icon name="edit" size={18} />Editar metas</button>
           {!season && <button type="button" class="btn ghost" onClick={() => go('/retrospectiva')}><Icon name="trophy" size={18} />Retrospectiva</button>}
         </section>
 
         <Calendar log={log} goals={goals} onPick={pick} />
+
+        <Badges stats={stats} best={run_.best} />
 
         {now.length > 0 && <h2>Quando você termina</h2>}
         {now.map((ub) => (

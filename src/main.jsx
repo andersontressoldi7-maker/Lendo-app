@@ -28,7 +28,7 @@ import { storeAge, markUnderage } from './lib/age.js';
 import { routes as family } from './features/family/index.jsx';
 
 const routes = [...feed, ...shelf, ...groups, ...chat, ...support, ...admin, ...welcome, ...pro, ...family];
-const TABS = [['/', 'home', 'Início'], ['/groups', 'users', 'Grupos'], ['/shelf', 'shelf', 'Estante'], ['/goals', 'target', 'Metas'], ['/me', 'user', 'Perfil']];
+const TABS = [['/', 'home', 'Início'], ['/groups', 'users', 'Grupos'], ['/shelf', 'shelf', 'Estante'], ['/goals', 'target', 'Leitura'], ['/me', 'user', 'Perfil']];
 // Telas com o botão "Registrar leitura".
 const FAB = ['/', '/shelf', '/goals'];
 const NotFound = () => <><Header title="Ops" /><Empty title="Página não encontrada" /></>;
