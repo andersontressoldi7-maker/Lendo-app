@@ -6,13 +6,14 @@ import { ensureBook } from '../../lib/books.js';
 import { Header, Icon, Loading, Sheet, Progress, ThemeButton, useAsync, run, toast } from '../../ui/index.jsx';
 import { changeStatus, syncPage } from '../shelf/data.js';
 import { BOOKS } from './books.js';
+import { Scene } from './art.jsx';
 import './reader.css';
 
 const load = (key, fallback) => { try { return JSON.parse(localStorage.getItem(key)) ?? fallback; } catch { return fallback; } };
 const save = (key, value) => { try { localStorage.setItem(key, JSON.stringify(value)); } catch { /* sem armazenamento */ } };
 const posKey = (id) => 'lendo-ler-' + id;
 
-const Art = ({ b }) => <span class={'rd-cover rd-t' + (b.title.length % 3)}><b>{b.title}</b><small>{b.author}</small></span>;
+const Art = ({ b }) => <span class="rd-cover"><Scene id={b.id} /><span><b>{b.title}</b><small>{b.author}</small></span></span>;
 
 const KINDS = ['Tudo', 'Romance', 'Contos e narrativas', 'Poesia', 'Teatro'];
 const plain = (t) => t.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();

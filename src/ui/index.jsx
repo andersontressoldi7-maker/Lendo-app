@@ -1,4 +1,5 @@
 import { useCover } from './covers.js';
+import { Scene } from '../features/reader/art.jsx';
 // Componentes compartilhados. Só o coordenador edita.
 import { render } from 'preact';
 import { useEffect, useState, useCallback, useRef } from 'preact/hooks';
@@ -62,8 +63,9 @@ export const Avatar = ({ user, size = 40 }) => (
   </span>
 );
 export function Cover({ book, width = 56 }) {
-  const url = useCover(book);
-  return <span class="cover" style={{ width: width + 'px', height: width * 1.5 + 'px' }}>{url ? <img src={url} alt="" /> : width < 50 ? <Icon name="book" size={18} /> : <em>{book?.title}</em>}</span>;
+  const classic = book?.external_id?.startsWith('lendo:') && book.external_id.slice(6);
+  const url = useCover(classic ? null : book);
+  return <span class="cover" style={{ width: width + 'px', height: width * 1.5 + 'px' }}>{classic ? <Scene id={classic} /> : url ? <img src={url} alt="" /> : width < 50 ? <Icon name="book" size={18} /> : <em>{book?.title}</em>}</span>;
 }
 export const Progress = ({ value }) => <div class="bar"><i style={{ width: Math.min(100, Math.max(0, value || 0)) + '%' }} /></div>;
 export const Tabs = ({ items, value, onChange }) => (
