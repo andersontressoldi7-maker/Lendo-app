@@ -129,3 +129,8 @@
 .jr-steps i.on{background:var(--terra);color:#fff}
 button.jr-starter{display:flex;flex-direction:column;gap:8px;width:100%;text-align:left;font:inherit;color:inherit}
 button.jr-starter .jr-steps i{height:28px}
+.jr-proj{font-weight:600}
+.jr-title summary{display:flex;align-items:center;min-height:44px;font-weight:600;color:var(--forest);cursor:pointer}
+.jr-ladder{margin:0;padding-left:20px;display:flex;flex-direction:column;gap:6px;color:var(--muted)}
+.jr-ladder .done{color:var(--sage)}
+.jr-ladder .mine{color:var(--ink);font-weight:700}

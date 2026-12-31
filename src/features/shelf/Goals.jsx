@@ -4,7 +4,7 @@ import { go } from '../../lib/router.js';
 import { Header, Icon, Sheet, Loading, Progress, Cover, ThemeButton, useAsync, run, toast } from '../../ui/index.jsx';
 import { fail } from '../../ui/validate.js';
 import { day, year } from './data.js';
-import { Hero, WeekTiles, Challenge, QuickLog, Chart, Spines, Badges, Ranking } from './Journey.jsx';
+import { Hero, WeekTiles, Challenge, QuickLog, Chart, Spines, Badges, Ranking, Titles } from './Journey.jsx';
 import { Starter } from './Starter.jsx';
 import { loadGoals, saveGoals, setDay, streaks } from './goals-data.js';
 import { Label } from './parts.jsx';
@@ -166,6 +166,7 @@ export function Goals() {
         <WeekTiles log={log} />
         <button type="button" class="btn ghost" onClick={() => go('/compartilhar')}><Icon name="share" size={18} />Compartilhar minha leitura</button>
         <Challenge year={y} read={read} target={goals.yearly_books} finished={finished} />
+        <Titles xp={stats.xp} log={log} read={read} finished={finished} />
         {season && (
           <section class="card st-stack rv-season">
             <h2>Sua retrospectiva de {recapYear()}</h2>

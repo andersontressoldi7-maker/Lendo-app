@@ -22,3 +22,4 @@
 - [x] Painel de leitura mais bonito: semana em bolinhas, resumo semanal e desafio do ano.
 - [x] Grupos: cartões com capa (foto ou cor), rostos dos membros, "Adicionar foto" e pergunta do dia para puxar assunto.
 - [x] Desafio para quem está começando: 7 dias, 5 páginas por dia.
+- [x] Títulos de leitor sem diminuir ninguém e projeção de livros no ritmo atual.
