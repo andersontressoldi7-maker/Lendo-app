@@ -53,3 +53,34 @@
 .g-group p:has(>.g-members){display:flex;align-items:center;gap:4px}
 .g-people{display:flex;align-items:center;gap:12px;width:100%;text-align:left}
 .g-faces{display:flex;flex:none;padding-left:10px}.g-faces>*{width:30px;height:30px;font-size:13px;margin-left:-10px;border:2px solid var(--card)}
+
+/* Leitura junto */
+.g-together{display:flex;flex-direction:column;gap:10px}
+.g-together .g-item{min-height:48px}
+.g-together .g-item b{overflow-wrap:anywhere}
+.g-pos{display:flex;align-items:center;gap:10px;width:100%;min-height:48px;padding:6px 0;text-align:left}
+.sheet .g-pos{flex:none}
+.g-pos .grow,.g-pos .grow>.bar{display:block}
+.g-pos .grow>.bar{margin-top:4px}
+.g-pos-head{display:flex;align-items:baseline;gap:8px}
+.g-pos-head b{flex:1;min-width:0;font-size:14px}
+.g-pos-head .muted{flex:none;font-size:12px}
+.g-all{width:100%;margin-top:6px}
+/* Recado fixado */
+.g-note{display:flex;flex-direction:column;gap:6px;border-left:3px solid var(--terra)}
+.g-note h3{display:flex;align-items:center;gap:6px;color:var(--terra)}
+.g-link{min-width:48px;min-height:48px;margin:-8px 0;font-size:13px;font-weight:600;color:var(--forest)}
+.g-link.muted{color:var(--muted)}
+/* Salas */
+.g-room{min-height:64px}
+.g-room>svg{flex:none;color:var(--sage)}
+.g-new{flex:none;padding:2px 8px;border-radius:99px;background:var(--terra);color:#fff;font-size:11px;font-weight:700}
+/* Reações: o alvo tem 44px de altura; a pílula desenhada é menor. */
+.g-reacts{display:flex;flex-wrap:wrap;gap:4px;margin:0 0 -8px}
+.g-reacts button{display:flex;align-items:center;min-width:44px;min-height:44px}
+.g-reacts span{width:100%;padding:2px 8px;border:1px solid var(--line);border-radius:99px;background:var(--cream);font-size:13px;text-align:center}
+.g-reacts .on span{border-color:var(--sage);background:color-mix(in srgb,var(--sage) 20%,var(--card));font-weight:700}
+.g-reacts button:disabled{cursor:default}
+.g-picker{display:flex;justify-content:space-between;gap:4px}
+.g-picker button{flex:1;min-width:44px;height:48px;border:1px solid var(--line);border-radius:12px;font-size:22px}
+.g-picker button.on{border-color:var(--sage);background:color-mix(in srgb,var(--sage) 20%,transparent)}

@@ -11,8 +11,8 @@ export function More({ list, empty, hint }) {
 }
 
 export function Posts({ filter, empty = 'Nenhuma publicação ainda', hint }) {
-  const list = useCursor((c) => fetchPosts(filter, c), [filter.groupId, filter.userId, filter.bookId, filter.following, filter.top], {
-    keep: `posts:${filter.groupId || ''}:${filter.userId || ''}:${filter.bookId || ''}:${filter.following ? 1 : 0}:${filter.top ? 1 : 0}`,
+  const list = useCursor((c) => fetchPosts(filter, c), [filter.groupId, filter.userId, filter.bookId, filter.following, filter.top, filter.type], {
+    keep: `posts:${filter.groupId || ''}:${filter.userId || ''}:${filter.bookId || ''}:${filter.following ? 1 : 0}:${filter.top ? 1 : 0}:${filter.type || ''}`,
     refresh: refreshPosts,
   });
   const ops = listOps(list.update);
