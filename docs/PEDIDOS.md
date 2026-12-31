@@ -18,3 +18,5 @@
 - [x] Ranking: adultos entram sozinhos (dá para sair); menores escolhem.
 - [x] Busca em mais fontes, mostrando resultados conforme chegam (testar no aparelho).
 - [x] Sugestões pessoais: autores que a pessoa leu, quem ela segue e gêneros; ordem muda a cada dia.
+- [x] Cartões de leitura da semana, do mês e do ano para Stories, com a marca do Lendo (testar no aparelho).
+- [x] Painel de leitura mais bonito: semana em bolinhas, resumo semanal e desafio do ano.

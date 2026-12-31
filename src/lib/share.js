@@ -13,11 +13,11 @@ export async function shareText(text) {
 const report = (e) => { if (!/cancel|abort/i.test(e?.message || e?.name || '')) toast('Não foi possível compartilhar.'); };
 
 /** Compartilha um PNG desenhado em <canvas>. */
-export async function shareCanvas(canvas, name = 'lendo.png') {
+export async function shareCanvas(canvas, name = 'lendo.png', text) {
   try {
     if (Capacitor.isNativePlatform()) {
       const { uri } = await Filesystem.writeFile({ path: name, data: canvas.toDataURL('image/png').split(',')[1], directory: Directory.Cache });
-      await Share.share({ files: [uri] });
+      await Share.share({ files: [uri], text });
     } else {
       const a = document.createElement('a'); a.href = canvas.toDataURL('image/png'); a.download = name; a.click();
     }

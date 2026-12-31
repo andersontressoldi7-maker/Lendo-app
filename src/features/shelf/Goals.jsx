@@ -4,7 +4,7 @@ import { go } from '../../lib/router.js';
 import { Header, Icon, Sheet, Loading, Progress, Cover, ThemeButton, useAsync, run, toast } from '../../ui/index.jsx';
 import { fail } from '../../ui/validate.js';
 import { day, year } from './data.js';
-import { Hero, QuickLog, Chart, Spines, Badges, Ranking } from './Journey.jsx';
+import { Hero, WeekTiles, Challenge, QuickLog, Chart, Spines, Badges, Ranking } from './Journey.jsx';
 import { loadGoals, saveGoals, setDay, streaks } from './goals-data.js';
 import { Label } from './parts.jsx';
 import { ReadSheet, useOnRead } from './ReadLog.jsx';
@@ -159,6 +159,11 @@ export function Goals() {
     <>
       {header}
       <div class="page">
+        <Hero today={today} goals={goals} streak={run_} stats={stats} log={log} />
+        <QuickLog books={now} />
+        <WeekTiles log={log} />
+        <button type="button" class="btn ghost" onClick={() => go('/compartilhar')}><Icon name="share" size={18} />Compartilhar minha leitura</button>
+        <Challenge year={y} read={read} target={goals.yearly_books} finished={finished} />
         {season && (
           <section class="card st-stack rv-season">
             <h2>Sua retrospectiva de {recapYear()}</h2>
@@ -166,15 +171,12 @@ export function Goals() {
             <button type="button" class="btn" onClick={() => go('/retrospectiva')}>Ver retrospectiva</button>
           </section>
         )}
-        <Hero today={today} goals={goals} streak={run_} stats={stats} />
-        <QuickLog books={now} />
         <Ranking joined={!!goals.in_rank} onChange={reload} />
         <Chart log={log} />
 
         <section class="card st-stack">
           <h2>Livros</h2>
           {goals.monthly_books > 0 && <Goal label="Neste mês" done={month} target={goals.monthly_books} unit="" />}
-          <Goal label={`Em ${y}`} done={read} target={goals.yearly_books} unit="" />
           <Spines books={finished} />
           <button type="button" class="btn ghost" onClick={() => setEditing(true)}><Icon name="edit" size={18} />Editar metas</button>
           {!season && <button type="button" class="btn ghost" onClick={() => go('/retrospectiva')}><Icon name="trophy" size={18} />Retrospectiva</button>}

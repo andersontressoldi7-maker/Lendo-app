@@ -26,12 +26,20 @@ export function level(xp) {
   return { n, name: NAMES[Math.min(NAMES.length - 1, Math.floor((n - 1) / 2))], into: xp - floor, need };
 }
 
-export function Hero({ today, goals, streak, stats }) {
+const noon = () => { const d = new Date(); d.setHours(12, 0, 0, 0); return d; };
+/** Os 7 dias desta semana (de segunda a domingo), deslocados `back` semanas. */
+function weekDays(back = 0) {
+  const start = noon(); start.setDate(start.getDate() - ((start.getDay() + 6) % 7) - back * 7);
+  return Array.from({ length: 7 }, (_, i) => { const d = new Date(start); d.setDate(d.getDate() + i); return day(d); });
+}
+
+export function Hero({ today, goals, streak, stats, log }) {
   const done = Math.min(1, Math.max(goals.daily_pages ? today.pages / goals.daily_pages : 0, goals.daily_minutes ? today.minutes / goals.daily_minutes : 0));
   const lv = level(stats.xp);
   const R = 52, C = 2 * Math.PI * R;
+  const now = day();
   return (
-    <section class="card jr-hero">
+    <section class="jr-hero">
       <div class="jr-top">
         <div class="jr-ring" role="img" aria-label={`Meta de hoje: ${Math.round(done * 100)}%`}>
           <svg viewBox="0 0 120 120"><circle cx="60" cy="60" r={R} /><circle class="on" cx="60" cy="60" r={R} stroke-dasharray={C} stroke-dashoffset={C * (1 - done)} /></svg>
@@ -40,13 +48,54 @@ export function Hero({ today, goals, streak, stats }) {
         <div class="jr-streak">
           <b>{streak.current ? '🔥' : '🌱'} {streak.current}</b>
           <span>{streak.current === 1 ? 'dia de sequência' : 'dias de sequência'}</span>
-          <span class="muted">Recorde: {streak.best}</span>
+          <small>Recorde: {streak.best}</small>
           {done >= 1 && <span class="jr-done">Meta de hoje batida!</span>}
         </div>
       </div>
-      <div class="row"><strong class="grow">Nível {lv.n} · {lv.name}</strong><span class="muted">{lv.into}/{lv.need} pontos</span></div>
-      <Progress value={(lv.into * 100) / lv.need} />
+      <div class="jr-week">
+        {weekDays().map((d, i) => (
+          <span key={d} class={(log.has(d) ? 'read' : '') + (d === now ? ' today' : '')} aria-label={`${d}: ${log.has(d) ? 'leu' : 'sem leitura'}`}>
+            <small>{'STQQSSD'[i]}</small><i>{log.has(d) ? '✓' : ''}</i>
+          </span>
+        ))}
+      </div>
+      <div class="jr-level"><strong>Nível {lv.n} · {lv.name}</strong><span>{lv.into}/{lv.need}</span></div>
+      <div class="jr-bar"><i style={{ width: (lv.into * 100) / lv.need + '%' }} /></div>
       <p class="jr-phrase">{phraseOfDay()}</p>
+    </section>
+  );
+}
+
+/** A semana em três números, comparada com a anterior. */
+export function WeekTiles({ log }) {
+  const sum = (back, field) => weekDays(back).reduce((s, d) => s + (log.get(d)?.[field] || 0), 0);
+  const days = weekDays().filter((d) => log.has(d)).length;
+  const pages = sum(0, 'pages');
+  // Compara com os mesmos dias da semana passada, não com a semana inteira.
+  const before = weekDays(1).slice(0, weekDays().indexOf(day()) + 1).reduce((s, d) => s + (log.get(d)?.pages || 0), 0);
+  const change = before ? Math.round(((pages - before) * 100) / before) : null;
+  return (
+    <div class="jr-tiles">
+      <div><b>{pages}</b><span>páginas na semana</span>{change !== null && <small class={change >= 0 ? 'up' : ''}>{change >= 0 ? '▲' : '▼'} {Math.abs(change)}%</small>}</div>
+      <div><b>{sum(0, 'minutes')}</b><span>minutos lendo</span></div>
+      <div><b>{days}/7</b><span>dias com leitura</span></div>
+    </div>
+  );
+}
+
+/** Desafio de livros do ano: quanto falta e se está no ritmo. */
+export function Challenge({ year, read, target, finished }) {
+  if (!target) return null;
+  const elapsed = (Date.now() - new Date(year, 0, 1)) / (new Date(year + 1, 0, 1) - new Date(year, 0, 1));
+  const diff = read - Math.floor(target * Math.min(1, elapsed));
+  const pace = read >= target ? 'Desafio concluído! 🎉' : diff > 0 ? `${diff} à frente do ritmo` : diff < 0 ? `${-diff} atrás do ritmo` : 'No ritmo';
+  return (
+    <section class="card st-stack jr-challenge">
+      <span class="context">Desafio {year}</span>
+      <div class="jr-count"><b>{read}</b><span>de {target} {target === 1 ? 'livro' : 'livros'}</span></div>
+      <Progress value={Math.min(100, (read * 100) / target)} />
+      <p class="muted">{pace}</p>
+      {finished.length > 0 && <div class="jr-covers">{finished.slice(-6).reverse().map((ub) => <button type="button" key={ub.book_id} onClick={() => go('/book/' + ub.book_id)} aria-label={ub.book.title}><Cover book={ub.book} width={46} /></button>)}</div>}
     </section>
   );
 }
@@ -75,8 +124,6 @@ export function QuickLog({ books }) {
     </section>
   );
 }
-
-const noon = () => { const d = new Date(); d.setHours(12, 0, 0, 0); return d; };
 
 export function Chart({ log }) {
   const [mode, setMode] = useState('days');
