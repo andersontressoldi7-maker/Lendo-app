@@ -1491,3 +1491,72 @@ revoke execute on function public.dm_block_reason(uuid), public.my_age(), public
   public.guardian_code(), public.guardian_link(text), public.guardian_children(), public.guardian_set(uuid,boolean), public.guardian_unlink(uuid) from public, anon;
 grant execute on function public.dm_block_reason(uuid), public.my_age(), public.set_birth(date), public.store_age(int), public.people_badges(uuid[]),
   public.guardian_code(), public.guardian_link(text), public.guardian_children(), public.guardian_set(uuid,boolean), public.guardian_unlink(uuid) to authenticated;
+
+-- Notificações no celular. O envio é feito pela função supabase/functions/push.
+create table public.push_tokens (
+  token text primary key check (char_length(token) between 20 and 4096),
+  user_id uuid not null references public.profiles(id) on delete cascade,
+  updated_at timestamptz not null default now());
+create index on public.push_tokens (user_id);
+alter table public.push_tokens enable row level security;
+revoke all on public.push_tokens from anon, authenticated;
+grant delete, select on public.push_tokens to service_role;
+
+create function public.register_push(t text) returns void language sql security definer set search_path='' as $$
+  insert into public.push_tokens(token, user_id) select t, auth.uid() where auth.uid() is not null
+  on conflict (token) do update set user_id=excluded.user_id, updated_at=now();
+$$;
+create function public.unregister_push(t text) returns void language sql security definer set search_path='' as
+$$ delete from public.push_tokens where token=t and user_id=auth.uid() $$;
+revoke execute on function public.register_push(text), public.unregister_push(text) from public, anon;
+grant execute on function public.register_push(text), public.unregister_push(text) to authenticated;
+
+select vault.create_secret(gen_random_uuid()::text || gen_random_uuid()::text, 'push_hook');
+
+create function public.push_data(hook text, target uuid) returns jsonb language plpgsql security definer set search_path='' as $$
+begin
+  if hook is distinct from (select decrypted_secret from vault.decrypted_secrets where name='push_hook') then return null; end if;
+  return jsonb_build_object(
+    'account', (select decrypted_secret from vault.decrypted_secrets where name='fcm_service_account'),
+    'tokens', coalesce((select jsonb_agg(token) from public.push_tokens where user_id=target), '[]'::jsonb));
+end $$;
+revoke execute on function public.push_data(text,uuid) from public, anon, authenticated;
+grant execute on function public.push_data(text,uuid) to service_role;
+
+create function app.push(target uuid, actor uuid, kind text, body text, route text) returns void language plpgsql security definer set search_path='' as $$
+declare who text;
+begin
+  if not exists(select 1 from public.push_tokens where user_id=target)
+    or exists(select 1 from public.blocks where (blocker_id=target and blocked_id=actor) or (blocker_id=actor and blocked_id=target)) then return; end if;
+  select display_name into who from public.profiles where id=actor;
+  perform net.http_post(
+    url := 'https://asxqattaemdmponblgxn.supabase.co/functions/v1/push',
+    headers := jsonb_build_object('Content-Type','application/json',
+      'x-hook',(select decrypted_secret from vault.decrypted_secrets where name='push_hook')),
+    body := jsonb_build_object('user', target, 'title', coalesce(who,'Lendo'), 'body', left(body,160), 'kind', kind, 'route', route));
+exception when others then raise warning 'notificacao falhou: %', sqlerrm;
+end $$;
+revoke execute on function app.push(uuid,uuid,text,text,text) from public, anon, authenticated;
+
+create function app.push_dm() returns trigger language plpgsql security definer set search_path='' as $$
+begin
+  perform app.push(new.recipient_id, new.sender_id, 'message', new.content, '/dm/' || new.sender_id);
+  return null;
+end $$;
+create trigger zz_push_dm after insert on public.direct_messages for each row execute function app.push_dm();
+
+create function app.push_notification() returns trigger language plpgsql security definer set search_path='' as $$
+declare txt text; reply text;
+begin
+  if new.kind = 'reply' then
+    select content into reply from public.posts where parent_post_id=new.post_id and user_id=new.actor_id and not is_hidden order by id desc limit 1;
+    txt := 'Respondeu sua publicação: ' || coalesce(reply,'');
+  elsif new.kind = 'repost' then txt := 'Repostou sua publicação';
+  elsif new.kind = 'follow' then txt := 'Começou a seguir você';
+  else return null; -- curtida não toca o celular
+  end if;
+  perform app.push(new.user_id, new.actor_id, new.kind, txt,
+    case when new.kind='follow' then '/user/' || new.actor_id else '/post/' || new.post_id end);
+  return null;
+end $$;
+create trigger zz_push_notification after insert on public.notifications for each row execute function app.push_notification();

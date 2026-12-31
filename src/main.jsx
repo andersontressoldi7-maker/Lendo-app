@@ -23,6 +23,7 @@ import { routes as welcome, needsTour } from './features/welcome/index.jsx';
 import { status, loadStatus } from './lib/status.js';
 import { routes as pro } from './features/pro/index.jsx';
 import { startAds } from './lib/ads.js';
+import { startPush, stopPush } from './lib/push.js';
 import { storeAge, markUnderage } from './lib/age.js';
 import { routes as family } from './features/family/index.jsx';
 
@@ -43,7 +44,7 @@ const Suspended = () => (
   <div class="page">
     <Empty title="Sua conta está suspensa">{status.until ? `Até ${new Date(status.until).toLocaleDateString('pt-BR')}. ` : ''}{status.reason ? `Motivo: ${status.reason}` : ''}</Empty>
     <button class="btn" onClick={() => go('/support')}>Falar com o suporte</button>
-    <button class="btn ghost" onClick={async () => { await sb.auth.signOut({ scope: 'local' }); go('/'); }}>Sair</button>
+    <button class="btn ghost" onClick={async () => { await stopPush(); await sb.auth.signOut({ scope: 'local' }); go('/'); }}>Sair</button>
     <button class="btn danger" onClick={async () => {
       if (!(await confirmar('Excluir sua conta e tudo que você publicou?', 'Excluir'))) return;
       await run(async () => { await q(sb.rpc('delete_my_account')); await sb.auth.signOut({ scope: 'local' }); go('/'); });
@@ -91,7 +92,7 @@ function App() {
       if (status.askBirth && !status.suspended) go('/birth');
       else if (needsTour() && !status.suspended) go('/welcome');
       setReady(true);
-      if (!status.suspended) startAds();
+      if (!status.suspended) { startAds(); startPush(); }
     }, (e) => setError(e.message));
   }, [user?.id, attempt]);
   const again = () => { setError(''); setAttempt(attempt + 1); };
@@ -102,7 +103,7 @@ function App() {
   if (minor) return (
     <div class="page">
       <Empty title="O Lendo é para 13 anos ou mais">A Play Store informou que este aparelho é de uma criança.</Empty>
-      <button class="btn ghost" onClick={() => sb.auth.signOut({ scope: 'local' })}>Sair</button>
+      <button class="btn ghost" onClick={async () => { await stopPush(); await sb.auth.signOut({ scope: 'local' }); }}>Sair</button>
     </div>
   );
   if (status.suspended && !url.startsWith('/support')) return <Suspended />;

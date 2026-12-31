@@ -5,4 +5,5 @@ android/.gradle/
 *.apk
 *.keystore
 *.jks
+android/app/google-services.json
 test-output/

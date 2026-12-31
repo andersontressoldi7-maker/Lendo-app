@@ -1,3 +1,4 @@
+import { stopPush } from '../../lib/push.js';
 import { themeChoice, setTheme } from '../../ui/theme.js';
 import { fail } from '../../ui/validate.js';
 import { useState } from 'preact/hooks';
@@ -131,7 +132,7 @@ export function Settings() {
           <a href={SITE + '/privacidade'} target="_blank" rel="noopener">Política de privacidade</a>
           <a href={SITE + '/seguranca-infantil'} target="_blank" rel="noopener">Segurança infantil</a>
         </section>
-        <button class="btn ghost" onClick={async () => { if (await confirmar('Sair da conta?', 'Sair')) { forget(); clearDrafts(); await sb.auth.signOut({ scope: 'local' }); go('/'); } }}>Sair</button>
+        <button class="btn ghost" onClick={async () => { if (await confirmar('Sair da conta?', 'Sair')) { forget(); clearDrafts(); await stopPush(); await sb.auth.signOut({ scope: 'local' }); go('/'); } }}>Sair</button>
         <button class="btn danger" onClick={deleteAccount}>Excluir conta</button>
       </div>
     </>
