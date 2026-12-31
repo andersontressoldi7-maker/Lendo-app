@@ -20,8 +20,8 @@
 .rd-chip{flex:none;min-height:44px;padding:0 14px;border:1px solid var(--line);border-radius:999px;background:var(--card);color:inherit;font:inherit}
 .rd-chip.on{background:var(--forest);border-color:var(--forest);color:var(--card);font-weight:700}
 .rd-tiles{display:grid;grid-template-columns:1fr 1fr;gap:10px}
-.rd-tile{display:flex;flex-direction:column;gap:2px;align-items:flex-start;padding:14px;border:0;border-radius:18px;font:inherit;text-align:left;color:#fff}
-.rd-tile span{font-size:26px}.rd-tile b{font-size:18px}.rd-tile small{font-size:13px;opacity:.92}
+.rd-tile{display:grid;grid-template-columns:auto 1fr;column-gap:8px;align-items:center;min-height:52px;padding:8px 12px;border:0;border-radius:14px;font:inherit;text-align:left;color:#fff}
+.rd-tile span{grid-row:span 2;font-size:20px}.rd-tile b{font-size:15px;line-height:1.2}.rd-tile small{font-size:11px;opacity:.92}
 .rd-tile.read{background:linear-gradient(135deg,#1F6B4A,#0E3A29)}
 .rd-tile.write{background:linear-gradient(135deg,#8A3B5E,#4A3F73)}
 .fd-tiles{padding:12px 16px 0}
