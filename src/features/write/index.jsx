@@ -5,7 +5,7 @@ import { go } from '../../lib/router.js';
 import { Header, Icon, Loading, Empty, useAsync, run, toast, confirmar } from '../../ui/index.jsx';
 import { draftKey, saveDraft } from '../feed/draft.js';
 import { Inspire } from './Inspire.jsx';
-import { AiConnect, AiTag } from './Ai.jsx';
+import { AiSheet, AiNotice, AiTag } from './Ai.jsx';
 import './write.css';
 
 const count = (text) => (text.trim() ? text.trim().split(/\s+/).length : 0);
@@ -37,8 +37,8 @@ export function MyWritings() {
           <label class="field">Nome do novo livro<input value={title} maxLength={120} onInput={(e) => setTitle(e.target.value)} placeholder="Ex.: A casa da rua 7" /></label>
           <button class="btn" disabled={busy}><Icon name="plus" size={18} />Começar a escrever</button>
         </form>
-        <button type="button" class="btn ghost" onClick={() => setAi(true)}>Escrever com IA (MCP)</button>
-        {ai && <AiConnect onClose={() => { setAi(false); reload(); }} />}
+        <AiNotice onClick={() => setAi(true)} />
+        {ai && <AiSheet onClose={() => { setAi(false); reload(); }} />}
         {!list ? <Loading error={error} onRetry={reload} /> : list.map((w) => (
           <button type="button" key={w.id} class="card row wr-book" onClick={() => go('/escrever/' + w.id)}>
             <span class="wr-spine" aria-hidden="true"><Icon name="edit" size={20} /></span>
@@ -68,6 +68,8 @@ function Book({ book, chapters }) {
   const [synopsis, setSynopsis] = useState(book.synopsis);
   const [busy, setBusy] = useState(false);
   const [muse, setMuse] = useState(false);
+  const [help, setHelp] = useState(false);
+  const [ai, setAi] = useState(book.ai);
   const total = chapters.reduce((s, c) => s + count(c.content), 0);
   const saveInfo = () => {
     if (!title.trim()) return setTitle(book.title);
@@ -82,7 +84,7 @@ function Book({ book, chapters }) {
     setBusy(false);
   };
   const present = () => {
-    saveDraft(draftKey(null), { type: 'author', ai: book.ai, aiLock: book.ai, text: `Estou escrevendo "${title.trim()}".\n\n${synopsis.trim()}`.trim(), book: null, pageNo: '', spoiler: false, dest: 'feed', options: [{ label: '' }, { label: '' }] });
+    saveDraft(draftKey(null), { type: 'author', ai, aiLock: ai, text: `Estou escrevendo "${title.trim()}".\n\n${synopsis.trim()}`.trim(), book: null, pageNo: '', spoiler: false, dest: 'feed', options: [{ label: '' }, { label: '' }] });
     go('/compose?type=author');
   };
   const remove = async () => {
@@ -93,7 +95,9 @@ function Book({ book, chapters }) {
     <>
       <Header title="Meu livro" />
       <div class="page">
-        {book.ai && <p class="muted"><AiTag /> Este livro foi feito com ajuda de inteligência artificial.</p>}
+        {ai && <p class="muted"><AiTag /> Este livro tem ajuda de inteligência artificial.</p>}
+        <AiNotice onClick={() => setHelp(true)} />
+        {help && <AiSheet book={{ id: book.id, title: title.trim() || book.title, synopsis: synopsis.trim(), ai }} onMark={() => setAi(true)} onClose={() => setHelp(false)} />}
         <label class="field">Nome do livro<input value={title} maxLength={120} onInput={(e) => setTitle(e.target.value)} onBlur={saveInfo} /></label>
         <label class="field">Sinopse<textarea value={synopsis} maxLength={600} placeholder="Sobre o que é a sua história?" onInput={(e) => setSynopsis(e.target.value)} onBlur={saveInfo} /></label>
         <div class="row"><h2 class="grow">Capítulos</h2><span class="muted">{words(total)}</span></div>
@@ -117,13 +121,18 @@ function Book({ book, chapters }) {
 }
 
 export function Chapter({ id, chapter }) {
-  const [data, reload, error] = useAsync(() => q(sb.from('writing_chapters').select('*').eq('id', chapter).eq('writing_id', id).maybeSingle()).then((row) => ({ row })), [chapter]);
+  const [data, reload, error] = useAsync(() => Promise.all([
+    q(sb.from('writing_chapters').select('*').eq('id', chapter).eq('writing_id', id).maybeSingle()),
+    q(sb.from('writings').select('id,title,synopsis,ai').eq('id', id).maybeSingle()),
+  ]).then(([row, book]) => ({ row, book })), [chapter]);
   if (!data) return <><Header title="Capítulo" /><div class="page"><Loading error={error} onRetry={reload} /></div></>;
   if (!data.row) return <><Header title="Capítulo" /><Empty title="Capítulo não encontrado">Ele pode ter sido apagado.</Empty></>;
-  return <Editor key={data.row.id} row={data.row} />;
+  return <Editor key={data.row.id} row={data.row} book={data.book} />;
 }
 
-function Editor({ row }) {
+function Editor({ row, book }) {
+  const [help, setHelp] = useState(false);
+  const [ai, setAi] = useState(!!book?.ai);
   const key = `lendo-escrita-${me.id}-${row.id}`;
   // Se o app fechou antes de salvar, a cópia do aparelho é a mais nova.
   const [start] = useState(() => { const local = load(key); return local && local.base === row.updated_at ? local : row; });
@@ -180,6 +189,8 @@ function Editor({ row }) {
         <input class="wr-title" value={title} maxLength={120} placeholder="Nome do capítulo" aria-label="Nome do capítulo" onInput={(e) => setTitle(e.target.value)} />
         <textarea class="wr-text" value={content} maxLength={60000} placeholder="Era uma vez…" aria-label="Texto do capítulo" onInput={(e) => setContent(e.target.value)} />
         <button type="button" class="btn ghost" onClick={() => setMuse(true)}>Me inspire</button>
+        {book && <AiNotice onClick={() => setHelp(true)} />}
+        {help && <AiSheet book={{ ...book, ai }} onMark={() => setAi(true)} onClose={() => setHelp(false)} />}
         {muse && <Inspire onClose={() => setMuse(false)} onUse={use} />}
         <div class="row"><span class="grow muted">{words(count(content))}</span><button type="button" class="btn link" onClick={remove}>Apagar capítulo</button></div>
       </div>
