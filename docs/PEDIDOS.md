@@ -7,10 +7,10 @@
 - [x] Play Store: ofuscação de código (R8) — testar o APK no celular antes de enviar
 - [ ] Play Store: avisos de ponta a ponta — sem mudança por enquanto
 - [ ] Explorar por relevância (ramo relevancia-explorar): falta autorizar a coluna no banco
-- [ ] Notificações no celular (mensagem, resposta, até 3 e depois agrupa): aguardando o google-services.json do Firebase
+- [x] Notificações no celular (mensagem, resposta, até 3 e depois agrupa): falta testar no aparelho
 - [x] Menção com @ nas salas dos grupos (com aviso no celular).
 - [x] Responder uma mensagem específica na sala e no privado; "Responder no privado" a partir da sala.
 - [x] "Minha leitura": lançamento rápido, níveis, conquistas, sequência com folga, gráficos, estante, ranking e lembrete.
 - [x] Feed e grupos: leitura junto, reações nas salas, recado fixado, selo "Nova", filtros no Início, "Lendo agora" em Seguindo.
-- [ ] Antes de enviar à loja: citar o ranking opcional na política de privacidade do site.
+- [x] Antes de enviar à loja: citar o ranking opcional na política de privacidade do site.
 - [x] Descobrir livros por gênero, com gostos preenchidos pela pessoa (Estante → Descobrir livros).
