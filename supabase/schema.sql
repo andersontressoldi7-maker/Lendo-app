@@ -1688,3 +1688,14 @@ create trigger suspended before insert or update of content on public.group_note
 revoke execute on function app.reaction_guard(), app.note_guard() from public, anon, authenticated;
 
 alter table public.reading_prefs add column genres text[] not null default '{}' check (cardinality(genres) <= 20);
+
+-- Adultos entram no ranking sozinhos (podem sair); menores continuam escolhendo.
+create function app.join_rank() returns trigger language plpgsql security definer set search_path='' as $$
+begin
+  if app.age_of(new.user_id) >= 18 then
+    insert into public.reading_prefs(user_id, in_rank) values (new.user_id, true) on conflict (user_id) do update set in_rank = true;
+  end if;
+  return null;
+end $$;
+revoke execute on function app.join_rank() from public, anon, authenticated;
+create trigger join_rank after insert on app.ages for each row execute function app.join_rank();

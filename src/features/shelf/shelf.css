@@ -76,7 +76,6 @@
 .jr-done{font-weight:700;color:var(--sage)}
 .jr-phrase{font-style:italic;color:var(--muted)}
 .jr-book{display:flex;gap:12px;align-items:center;width:100%;padding:0;text-align:left;font:inherit;color:inherit;border:0;background:none}
-.jr-quick{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
 .jr-modes{display:flex;gap:6px;flex-wrap:wrap}
 .jr-modes .chip.on{background:var(--fill);border-color:var(--fill);color:#fff}
 .jr-chart{display:flex;gap:4px;align-items:stretch;height:150px}
@@ -101,3 +100,6 @@
 .dc-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:16px 12px}
 .dc-card{display:flex;flex-direction:column;gap:6px;min-width:0}
 .dc-open{display:flex;flex-direction:column;align-items:center;gap:4px;flex:1;padding:0;text-align:center;font:inherit;font-size:13px;color:inherit;border:0;background:none}
+.rl-page{font-size:36px;font-weight:700;text-align:center;min-height:72px}
+.rl-more summary{min-height:44px;display:flex;align-items:center;justify-content:center;color:var(--muted);cursor:pointer}
+.rl-more>div{padding-top:8px}

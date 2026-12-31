@@ -113,7 +113,7 @@ function App() {
     <>
       <main class={path === '/' && status.social ? 'has-fab two' : FAB.includes(path) ? 'has-fab' : ''}><Page key={url + ':' + rev} {...params} /></main>
       {path === '/' && status.social && <button type="button" class="fab second" onClick={() => go('/compose')}><Icon name="edit" />Postar algo</button>}
-      {FAB.includes(path) && <ReadFab />}
+      {FAB.includes(path) && path !== '/goals' && <ReadFab />} {/* na aba Leitura o "Li hoje" fica no próprio livro */}
       {TABS.some(([p]) => p === path) && (
         <nav class="bottom">{TABS.map(([p, icon, label]) => <button key={p} class={p === path ? 'on' : ''} aria-current={p === path ? 'page' : undefined} onClick={() => go(p)}><span class="pill"><Icon name={icon} size={24} /></span>{label}</button>)}</nav>
       )}

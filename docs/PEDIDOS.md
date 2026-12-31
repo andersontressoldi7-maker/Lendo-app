@@ -14,3 +14,5 @@
 - [x] Feed e grupos: leitura junto, reações nas salas, recado fixado, selo "Nova", filtros no Início, "Lendo agora" em Seguindo.
 - [x] Antes de enviar à loja: citar o ranking opcional na política de privacidade do site.
 - [x] Descobrir livros por gênero, com gostos preenchidos pela pessoa (Estante → Descobrir livros).
+- [x] Lançar leitura em um botão: "Li hoje" abre no livro atual e na página onde parou.
+- [x] Ranking: adultos entram sozinhos (dá para sair); menores escolhem.

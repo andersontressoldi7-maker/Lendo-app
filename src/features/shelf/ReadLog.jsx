@@ -47,54 +47,37 @@ export function ReadFab() {
   return (
     <>
       <button type="button" class="fab" onClick={() => setOpen(true)}>
-        <Icon name={start ? 'clock' : 'book'} />{start ? <span>Lendo <b>{clock}</b></span> : 'Registrar leitura'}
+        <Icon name={start ? 'clock' : 'book'} />{start ? <span>Lendo <b>{clock}</b></span> : 'Li hoje'}
       </button>
       {open && <ReadSheet onClose={() => setOpen(false)} />}
     </>
   );
 }
 
-/** Soma páginas no livro atual com um toque. */
-export async function quickPages(ub, amount) {
-  const total = ub.book.total_pages;
-  const page = Math.min(total || 20000, ub.current_page + amount);
-  if (page <= ub.current_page) return;
-  await updatePage(ub, page);
-  emit('leitura');
-  toast(`+${page - ub.current_page} pág. em ${ub.book.title}`);
-  if (total && page >= total && await confirmar('Você terminou o livro?', 'Sim, terminei!')) {
-    await changeStatus('read', { ...ub, current_page: page }, ub.book);
-    go('/done/' + ub.book_id);
-  }
-}
-
 const load = async () => {
   const mine = (status) => q(sb.from('user_books').select('*, book:books(*)').eq('user_id', me.id).eq('status', status).order('updated_at', { ascending: false }).limit(30));
-  const [reading, wanted, today] = await Promise.all([
-    mine('reading'), mine('want_to_read'),
-    q(sb.from('reading_log').select('pages,minutes').eq('user_id', me.id).eq('day', day()).maybeSingle()),
-  ]);
-  return { reading, wanted, today };
+  const [reading, wanted] = await Promise.all([mine('reading'), mine('want_to_read')]);
+  return { reading, wanted };
 };
 
 /** `bookId` já escolhe o livro (página do livro). */
 export function ReadSheet({ bookId, onClose }) {
   const [data, reload, error] = useAsync(load, []);
   return (
-    <Sheet title="Registrar leitura" onClose={onClose}>
+    <Sheet title="Li hoje" onClose={onClose}>
       {!data ? <Loading error={error} onRetry={reload} /> : <Form data={data} bookId={bookId} onClose={onClose} />}
     </Sheet>
   );
 }
 
 function Form({ data, bookId, onClose }) {
-  const { reading, wanted, today } = data;
+  const { reading, wanted } = data;
   const all = [...reading, ...wanted];
   const [id, setId] = useState(() => {
     const prefer = [bookId, read(BOOK)].map(Number).find((n) => all.some((u) => u.book_id === n));
     return prefer || reading[0]?.book_id || 0;
   });
-  const [page, setPage] = useState('');
+  const [typed, setPage] = useState(null); // null = a pessoa ainda não mexeu
   const [minutes, setMinutes] = useState(() => String(read(STOPPED) || ''));
   const [busy, setBusy] = useState(false);
   const [saved] = useState(() => ({})); // o que já foi gravado, para uma nova tentativa não somar de novo
@@ -102,6 +85,8 @@ function Form({ data, bookId, onClose }) {
   const ub = all.find((u) => u.book_id === id);
   const total = ub?.book.total_pages;
   const current = ub ? saved[id] ?? ub.current_page : 0;
+  const page = typed ?? String(current);
+  const step = (n) => setPage(String(Math.max(0, Math.min(total || 20000, (Number(page) || 0) + n))));
 
   const begin = () => { keep(STOPPED, 0); startTimer(id); onClose(); };
   function stop() {
@@ -120,7 +105,7 @@ function Form({ data, bookId, onClose }) {
     const p = page === '' ? null : Number(page), m = Math.min(1440, (minutes === '' ? 0 : Number(minutes)) + running);
     if (p !== null && !(Number.isInteger(p) && p >= 0 && p <= (total || 20000))) return fail('[data-f=pagina]', `Digite a página em que parou, de 0 a ${total || 20000}.`);
     if (!(Number.isInteger(m) && m >= 0 && m <= 1440)) return fail('[data-f=minutos]', 'Um dia tem no máximo 1440 minutos.');
-    if ((p === null || p === current) && !m) return fail(ub ? '[data-f=pagina]' : '[data-f=minutos]', ub ? 'Digite a página em que parou ou quantos minutos leu.' : 'Digite quantos minutos você leu.');
+    if ((p === null || p === current) && !m) return onlyMark(); // salvar sem mudar nada marca o dia
     setBusy(true);
     let row = ub;
     const ok = await run(async () => {
@@ -153,35 +138,44 @@ function Form({ data, bookId, onClose }) {
 
   return (
     <form class="rl" onSubmit={save} noValidate>
-      {all.length ? (
-        <label class="field">Qual livro?
-          <select value={id} onChange={(e) => { setId(Number(e.target.value)); setPage(''); }}>
-            {!reading.length && <option value="0">Escolha um livro</option>}
-            {reading.length > 0 && <optgroup label="Estou lendo">{reading.map((u) => <option key={u.book_id} value={u.book_id}>{u.book.title}</option>)}</optgroup>}
-            {wanted.length > 0 && <optgroup label="Começar um da lista Quero Ler">{wanted.map((u) => <option key={u.book_id} value={u.book_id}>{u.book.title}</option>)}</optgroup>}
+      {ub ? (
+        <>
+          {all.length > 1 ? (
+            <label class="field">Livro
+              <select value={id} onChange={(e) => { setId(Number(e.target.value)); setPage(null); }}>
+                {reading.length > 0 && <optgroup label="Estou lendo">{reading.map((u) => <option key={u.book_id} value={u.book_id}>{u.book.title}</option>)}</optgroup>}
+                {wanted.length > 0 && <optgroup label="Começar um da lista Quero Ler">{wanted.map((u) => <option key={u.book_id} value={u.book_id}>{u.book.title}</option>)}</optgroup>}
+              </select>
+            </label>
+          ) : <strong class="center">{ub.book.title}</strong>}
+          <label class="field center">Parei na página{total ? ` (de ${total})` : ''}
+            <input class="rl-page" type="number" inputMode="numeric" min="0" max={total || 20000} data-f="pagina" value={page} onFocus={(e) => e.target.select()} onInput={(e) => setPage(e.target.value)} />
+          </label>
+          <div class="rl-quick">{[-1, 1, 10].map((n) => <button type="button" key={n} class="chip" onClick={() => step(n)}>{n > 0 ? '+' + n : n}</button>)}</div>
+        </>
+      ) : all.length ? (
+        <label class="field">Qual livro você leu?
+          <select value={id} onChange={(e) => { setId(Number(e.target.value)); setPage(null); }}>
+            <option value="0">Escolha um livro</option>
+            {wanted.map((u) => <option key={u.book_id} value={u.book_id}>{u.book.title}</option>)}
           </select>
         </label>
-      ) : <p class="muted">Você ainda não tem um livro na estante. Adicione um para anotar a página.</p>}
+      ) : <p class="muted">Você ainda não tem um livro na estante. Dá para marcar o dia mesmo assim.</p>}
 
-      {ub && (
-        <>
-          <label class="field">Em que página você parou?
-            <input type="number" inputMode="numeric" min="0" max={total || 20000} data-f="pagina" value={page} placeholder={`Estava na ${current}${total ? ' de ' + total : ''}`} onInput={(e) => setPage(e.target.value)} />
+      <button class="btn big" disabled={busy}>Salvar</button>
+
+      <details class="rl-more" open={!!timer.start || !!minutes}>
+        <summary>Tempo, cronômetro e outro livro</summary>
+        <div class="st-stack">
+          <label class="field">Quantos minutos leu?
+            <input type="number" inputMode="numeric" min="0" data-f="minutos" value={minutes} onInput={(e) => setMinutes(e.target.value)} />
           </label>
-          <div class="rl-quick">{[5, 10, 20].map((n) => <button type="button" key={n} class="chip" onClick={() => setPage(String(Math.min(total || 20000, (page === '' ? current : Number(page)) + n)))}>+{n} pág.</button>)}</div>
-        </>
-      )}
-
-      <label class="field">Quantos minutos leu? {ub && '(se quiser)'}
-        <input type="number" inputMode="numeric" min="0" data-f="minutos" value={minutes} onInput={(e) => setMinutes(e.target.value)} />
-      </label>
-      {timer.start
-        ? <button type="button" class="btn danger" onClick={stop}><Icon name="clock" size={20} />Parar cronômetro · {timer.clock}</button>
-        : <button type="button" class="btn ghost" onClick={begin}><Icon name="clock" size={20} />Vou ler agora: ligar cronômetro</button>}
-
-      <button class="btn big" disabled={busy}>Salvar leitura</button>
-      {!today && <button type="button" class="btn ghost" disabled={busy} onClick={onlyMark}>Só marcar que li hoje</button>}
-      <button type="button" class="btn link" onClick={() => leave('/add-book')}>Adicionar outro livro</button>
+          {timer.start
+            ? <button type="button" class="btn danger" onClick={stop}><Icon name="clock" size={20} />Parar cronômetro · {timer.clock}</button>
+            : <button type="button" class="btn ghost" onClick={begin}><Icon name="clock" size={20} />Vou ler agora: ligar cronômetro</button>}
+          <button type="button" class="btn link" onClick={() => leave('/add-book')}>Adicionar outro livro</button>
+        </div>
+      </details>
     </form>
   );
 }

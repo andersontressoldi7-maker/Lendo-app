@@ -4,7 +4,7 @@ import { sb, me, q } from '../../lib/sb.js';
 import { go } from '../../lib/router.js';
 import { Icon, Cover, Progress, Avatar, useAsync, run } from '../../ui/index.jsx';
 import { day, percent } from './data.js';
-import { quickPages, ReadSheet } from './ReadLog.jsx';
+import { ReadSheet } from './ReadLog.jsx';
 import { MONTHS } from './insights.js';
 
 const PHRASES = [
@@ -52,9 +52,7 @@ export function Hero({ today, goals, streak, stats }) {
 }
 
 export function QuickLog({ books }) {
-  const [busy, setBusy] = useState(false);
   const [open, setOpen] = useState(null);
-  const add = async (ub, n) => { setBusy(true); await run(() => quickPages(ub, n)); setBusy(false); };
   return (
     <section class="st-stack">
       <h2>Lendo agora</h2>
@@ -70,11 +68,7 @@ export function QuickLog({ books }) {
               {ub.book.total_pages > 0 && <Progress value={percent(ub)} />}
             </span>
           </button>
-          <div class="jr-quick">
-            <button type="button" class="btn small ghost" disabled={busy} onClick={() => add(ub, 10)}>+10 pág.</button>
-            <button type="button" class="btn small ghost" disabled={busy} onClick={() => add(ub, 20)}>+20 pág.</button>
-            <button type="button" class="btn small" onClick={() => setOpen(ub.book_id)}>Parei na…</button>
-          </div>
+          <button type="button" class="btn big" onClick={() => setOpen(ub.book_id)}>Li hoje</button>
         </div>
       ))}
       {open && <ReadSheet bookId={open} onClose={() => setOpen(null)} />}
