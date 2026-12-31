@@ -2,10 +2,12 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { sb, me, q } from '../../lib/sb.js';
 import { go } from '../../lib/router.js';
-import { Header, Icon, Loading, Empty, useAsync, run, toast, confirmar } from '../../ui/index.jsx';
+import { Header, Sheet, Icon, Loading, Empty, useAsync, run, toast, confirmar } from '../../ui/index.jsx';
 import { draftKey, saveDraft } from '../feed/draft.js';
 import { Inspire } from './Inspire.jsx';
 import { AiSheet, AiNotice, AiTag } from './Ai.jsx';
+import { NewPlan, EditPlan } from './Plan.jsx';
+import { STEPS, filled } from './fields.js';
 import './write.css';
 
 const count = (text) => (text.trim() ? text.trim().split(/\s+/).length : 0);
@@ -15,28 +17,14 @@ const keep = (key, value) => { try { if (value) localStorage.setItem(key, JSON.s
 
 export function MyWritings() {
   const [list, reload, error] = useAsync(() => q(sb.from('writings').select('id,title,ai,updated_at,writing_chapters(content)').eq('user_id', me.id).order('updated_at', { ascending: false }).limit(50)), []);
-  const [title, setTitle] = useState('');
-  const [busy, setBusy] = useState(false);
   const [ai, setAi] = useState(false);
-  async function create(e) {
-    e.preventDefault();
-    if (!title.trim()) return toast('Dê um nome ao seu livro. Dá para mudar depois.', 'error');
-    setBusy(true);
-    await run(async () => {
-      const row = await q(sb.from('writings').insert({ title: title.trim() }).select('id').single());
-      go('/escrever/' + row.id);
-    });
-    setBusy(false);
-  }
   return (
     <>
       <Header title="Escrever meu livro" />
       <div class="page">
         <div class="wr-intro"><b>Sua história começa aqui</b><span>Escreva por capítulos, salve sem pensar nisso e peça uma ideia quando travar.</span></div>
-        <form class="card st-stack" onSubmit={create}>
-          <label class="field">Nome do novo livro<input value={title} maxLength={120} onInput={(e) => setTitle(e.target.value)} placeholder="Ex.: A casa da rua 7" /></label>
-          <button class="btn" disabled={busy}><Icon name="plus" size={18} />Começar a escrever</button>
-        </form>
+        <button type="button" class="btn big" onClick={() => go('/escrever/novo')}><Icon name="plus" size={18} />Criar meu livro</button>
+        <p class="muted center">Algumas perguntas ajudam você a entender a sua história antes de escrever.</p>
         <AiNotice onClick={() => setAi(true)} />
         {ai && <AiSheet onClose={() => { setAi(false); reload(); }} />}
         {!list ? <Loading error={error} onRetry={reload} /> : list.map((w) => (
@@ -97,7 +85,12 @@ function Book({ book, chapters }) {
       <div class="page">
         {ai && <p class="muted"><AiTag /> Este livro tem ajuda de inteligência artificial.</p>}
         <AiNotice onClick={() => setHelp(true)} />
-        {help && <AiSheet book={{ id: book.id, title: title.trim() || book.title, synopsis: synopsis.trim(), ai }} onMark={() => setAi(true)} onClose={() => setHelp(false)} />}
+        {help && <AiSheet book={{ id: book.id, title: title.trim() || book.title, synopsis: synopsis.trim(), plan: book.plan, ai }} onMark={() => setAi(true)} onClose={() => setHelp(false)} />}
+        <button type="button" class="card wr-plan" onClick={() => go(`/escrever/${book.id}/ficha`)}>
+          <span class="wr-plan-head"><b>Ficha do livro</b><small>{filled(book.plan).length} de {STEPS.length} respondidas · Editar</small></span>
+          {filled(book.plan).slice(0, 3).map((s) => <span key={s.key} class="wr-plan-line"><i>{s.short}</i>{book.plan[s.key]}</span>)}
+          {!filled(book.plan).length && <span class="muted">Responda algumas perguntas para clarear a sua história.</span>}
+        </button>
         <label class="field">Nome do livro<input value={title} maxLength={120} onInput={(e) => setTitle(e.target.value)} onBlur={saveInfo} /></label>
         <label class="field">Sinopse<textarea value={synopsis} maxLength={600} placeholder="Sobre o que é a sua história?" onInput={(e) => setSynopsis(e.target.value)} onBlur={saveInfo} /></label>
         <div class="row"><h2 class="grow">Capítulos</h2><span class="muted">{words(total)}</span></div>
@@ -123,7 +116,7 @@ function Book({ book, chapters }) {
 export function Chapter({ id, chapter }) {
   const [data, reload, error] = useAsync(() => Promise.all([
     q(sb.from('writing_chapters').select('*').eq('id', chapter).eq('writing_id', id).maybeSingle()),
-    q(sb.from('writings').select('id,title,synopsis,ai').eq('id', id).maybeSingle()),
+    q(sb.from('writings').select('id,title,synopsis,plan,ai').eq('id', id).maybeSingle()),
   ]).then(([row, book]) => ({ row, book })), [chapter]);
   if (!data) return <><Header title="Capítulo" /><div class="page"><Loading error={error} onRetry={reload} /></div></>;
   if (!data.row) return <><Header title="Capítulo" /><Empty title="Capítulo não encontrado">Ele pode ter sido apagado.</Empty></>;
@@ -132,6 +125,7 @@ export function Chapter({ id, chapter }) {
 
 function Editor({ row, book }) {
   const [help, setHelp] = useState(false);
+  const [sheet, setSheet] = useState(false);
   const [ai, setAi] = useState(!!book?.ai);
   const key = `lendo-escrita-${me.id}-${row.id}`;
   // Se o app fechou antes de salvar, a cópia do aparelho é a mais nova.
@@ -189,6 +183,8 @@ function Editor({ row, book }) {
         <input class="wr-title" value={title} maxLength={120} placeholder="Nome do capítulo" aria-label="Nome do capítulo" onInput={(e) => setTitle(e.target.value)} />
         <textarea class="wr-text" value={content} maxLength={60000} placeholder="Era uma vez…" aria-label="Texto do capítulo" onInput={(e) => setContent(e.target.value)} />
         <button type="button" class="btn ghost" onClick={() => setMuse(true)}>Me inspire</button>
+        {filled(book?.plan).length > 0 && <button type="button" class="btn ghost" onClick={() => setSheet(true)}>Ver a ficha do livro</button>}
+        {sheet && <Sheet title="Ficha do livro" onClose={() => setSheet(false)}><dl class="wr-sheet">{filled(book.plan).map((s) => <div key={s.key}><dt>{s.short}</dt><dd>{book.plan[s.key]}</dd></div>)}</dl></Sheet>}
         {book && <AiNotice onClick={() => setHelp(true)} />}
         {help && <AiSheet book={{ ...book, ai }} onMark={() => setAi(true)} onClose={() => setHelp(false)} />}
         {muse && <Inspire onClose={() => setMuse(false)} onUse={use} />}
@@ -198,4 +194,4 @@ function Editor({ row, book }) {
   );
 }
 
-export const routes = [['/escrever', MyWritings], ['/escrever/:id', Writing], ['/escrever/:id/:chapter', Chapter]];
+export const routes = [['/escrever', MyWritings], ['/escrever/novo', NewPlan], ['/escrever/:id/ficha', EditPlan], ['/escrever/:id', Writing], ['/escrever/:id/:chapter', Chapter]];

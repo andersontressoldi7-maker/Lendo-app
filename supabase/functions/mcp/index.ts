@@ -11,7 +11,7 @@ const tool = (name: string, description: string, properties: Record<string, unkn
   ({ name, description, inputSchema: { type: 'object', properties, required, additionalProperties: false } });
 
 const TOOLS = [
-  tool('listar_livros', 'Lista os livros que a pessoa está escrevendo no Lendo, com os capítulos.', {}),
+  tool('listar_livros', 'Lista os livros que a pessoa está escrevendo no Lendo, com a ficha (estilo, ideia, personagem, final) e os capítulos. Use a ficha para escrever do jeito que a pessoa quer.', {}),
   tool('criar_livro', 'Cria um livro privado. Ele fica marcado como feito com IA.', { titulo: str('Título', 120), sinopse: str('Sinopse', 600) }, ['titulo']),
   tool('adicionar_capitulo', 'Acrescenta um capítulo ao fim do livro.', { livro_id: num('Id do livro'), titulo: str('Título do capítulo', 120), texto: str('Texto do capítulo', 60000) }, ['livro_id', 'texto']),
   tool('ler_capitulo', 'Lê o texto de um capítulo.', { capitulo_id: num('Id do capítulo') }, ['capitulo_id']),
@@ -39,7 +39,7 @@ const touch = async (book: number, user: string) =>
 
 async function call(user: string, name: string, a: Record<string, unknown>) {
   if (name === 'listar_livros') {
-    const books = must(await db.from('writings').select('id,title,synopsis,ai,writing_chapters(id,title)').eq('user_id', user).order('updated_at', { ascending: false }).limit(MAX_BOOKS * 2));
+    const books = must(await db.from('writings').select('id,title,synopsis,plan,ai,writing_chapters(id,title)').eq('user_id', user).order('updated_at', { ascending: false }).limit(MAX_BOOKS * 2));
     return JSON.stringify(books);
   }
   if (name === 'criar_livro') {

@@ -1762,3 +1762,6 @@ $$ select k.user_id from app.mcp_keys k where k.hash = key_hash
 revoke execute on function public.mcp_key_new(), public.mcp_key_status(), public.mcp_key_revoke(), public.mcp_user(text) from public, anon, authenticated;
 grant execute on function public.mcp_key_new(), public.mcp_key_status(), public.mcp_key_revoke() to authenticated;
 grant execute on function public.mcp_user(text) to service_role;
+
+-- Ficha do livro: respostas do passo a passo.
+alter table public.writings add column plan jsonb not null default '{}' check (jsonb_typeof(plan) = 'object' and pg_column_size(plan) < 8000);

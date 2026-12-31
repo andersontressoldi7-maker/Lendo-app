@@ -33,3 +33,5 @@
 - [x] Retrospectiva, imagens de compartilhar e projeção com visual mais sóbrio.
 - [x] Escrita com inspiração sob pedido.
 - [x] MCP para escrever livros com a IA da própria pessoa, com marca "IA" permanente.
+- [x] Guia para escrever com IA (copiar e colar ou MCP), selo IA discreto.
+- [x] Passo a passo de perguntas para descrever o livro (ficha).

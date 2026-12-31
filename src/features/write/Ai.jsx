@@ -3,6 +3,7 @@
 import { useState } from 'preact/hooks';
 import { sb, q, SB_URL } from '../../lib/sb.js';
 import { Sheet, Icon, toast, run, useAsync, confirmar } from '../../ui/index.jsx';
+import { planText } from './fields.js';
 
 export const AiTag = () => <span class="wr-ai" title="Feito com inteligência artificial">IA</span>;
 
@@ -11,7 +12,7 @@ const copyText = async (value, done) => {
 };
 
 const ask = (book) => `Estou escrevendo um livro chamado "${book.title}".${book.synopsis ? ` Sinopse: ${book.synopsis}` : ''}
-Me ajude a escrever o próximo capítulo, em português do Brasil.
+${planText(book.plan) ? `\nFicha da história:\n${planText(book.plan)}\n\n` : ''}Me ajude a escrever o próximo capítulo, em português do Brasil.
 Escreva só texto original, sem copiar outros autores, adequado para adolescentes.
 Antes de escrever, me pergunte o que eu quero que aconteça.`;
 
