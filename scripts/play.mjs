@@ -25,7 +25,12 @@ const b64 = (o) => Buffer.from(JSON.stringify(o)).toString('base64url');
 async function call(url, init) {
   const r = await fetch(url, init);
   const text = await r.text();
-  if (!r.ok) throw new Error(`${r.status} em ${url.split('?')[0]}: ${text.slice(0, 800)}`);
+  if (!r.ok) {
+    // Só a mensagem do Google: o corpo inteiro é mascarado no registro do GitHub.
+    let why = '';
+    try { const e = JSON.parse(text).error; why = [e.message, e.status, ...(e.details || []).map((d) => d.reason), ...(e.errors || []).map((d) => d.reason)].filter(Boolean).join(' | '); } catch { why = text.slice(0, 300); }
+    throw new Error(`${r.status} em ${url.split('?')[0]}: ${why.slice(0, 600)}`);
+  }
   return text ? JSON.parse(text) : {};
 }
 async function token() {
