@@ -6,8 +6,20 @@ const PKG = 'br.com.andersontressoldi.lendo';
 const TRACK = 'alpha'; // "Teste fechado - Alpha". A produção não é enviada por aqui.
 const API = 'https://androidpublisher.googleapis.com/androidpublisher/v3/applications/' + PKG;
 
-let account;
-try { account = JSON.parse(process.env.PLAY_SERVICE_ACCOUNT_JSON); } catch { throw new Error('O segredo PLAY_SERVICE_ACCOUNT_JSON está faltando ou não é o arquivo .json completo.'); }
+// O repositório é público: o diagnóstico só mostra tamanho e sim/não, nunca o conteúdo.
+function readAccount() {
+  const raw = (process.env.PLAY_SERVICE_ACCOUNT_JSON || '').replace(/^\uFEFF/, '').replaceAll('\u00a0', ' ').trim();
+  const quotes = raw.replace(/[\u201C\u201D]/g, '"');
+  // Editores de celular podem quebrar linhas no meio de um texto, o que invalida o JSON.
+  const joined = quotes.replace(/"(?:[^"\\]|\\.)*"/g, (t) => t.replace(/[\r\n]+/g, ''));
+  for (const text of [raw, quotes, joined]) {
+    try { const a = JSON.parse(text); if (a.client_email && a.private_key) return a; } catch { /* tenta a próxima forma */ }
+  }
+  const yes = (v) => (v ? 'sim' : 'não');
+  console.log(`Diagnóstico do segredo: ${raw.length} caracteres (o arquivo tem cerca de 2400); começa com { ${yes(raw.startsWith('{'))}; termina com } ${yes(raw.endsWith('}'))}; tem private_key ${yes(raw.includes('private_key'))}; tem client_email ${yes(raw.includes('client_email'))}; aspas curvas ${yes(raw !== quotes)}.`);
+  throw new Error('O segredo PLAY_SERVICE_ACCOUNT_JSON está faltando ou não é o arquivo .json completo.');
+}
+const account = readAccount();
 
 const b64 = (o) => Buffer.from(JSON.stringify(o)).toString('base64url');
 async function call(url, init) {
