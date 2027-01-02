@@ -18,7 +18,19 @@ const mouth = (m) => {
   return P('M222 344 Q256 418 290 344 Q256 356 222 344Z', '#6b2318') + P('M238 370 Q256 356 274 370 Q256 394 238 370Z', '#ff7d7d');
 };
 
-export function capivara(m) {
+export const ACCESSORIES = [['oculos', 'Óculos'], ['marinheiro', 'Chapéu de marinheiro'], ['pirata', 'Chapéu de pirata'], ['coroa', 'Coroa'], ['cachecol', 'Cachecol']];
+export const HATS = ['marinheiro', 'pirata', 'coroa'];
+
+const WEAR = {
+  oculos: `<g fill="none" stroke="#1f2a36" stroke-width="10"><circle cx="172" cy="204" r="48"/><circle cx="340" cy="204" r="48"/><path d="M220 198 Q256 180 292 198"/></g>`,
+  marinheiro: '<g stroke="#1d4e89" stroke-width="7" stroke-linejoin="round">' + P('M172 106 C176 46 336 46 340 106Z', '#fff') + P('M158 100 Q256 78 354 100 L350 132 Q256 112 162 132Z', '#fff') + '</g>' + line('M164 122 Q256 101 348 122', '#1d4e89', 12) + `<circle cx="256" cy="74" r="12" fill="#1d4e89"/>`,
+  pirata: P('M120 126 C132 46 196 88 256 46 C316 88 380 46 392 126 Q256 92 120 126Z', '#1c1c22') + line('M122 124 Q256 92 390 124', '#d9a441', 8) + `<circle cx="256" cy="80" r="14" fill="#fff"/>` + line('M238 98 L274 108 M274 98 L238 108', '#fff', 6),
+  coroa: P('M182 112 L176 48 L220 78 L256 42 L292 78 L336 48 L330 112 Q256 94 182 112Z', '#f5bd2f') + `<circle cx="256" cy="82" r="9" fill="#c0392b"/>`,
+  cachecol: P('M130 412 Q256 454 382 412 L392 446 Q256 492 120 446Z', '#c9473a') + P('M326 448 L372 436 L388 492 L342 492Z', '#a93a30'),
+};
+
+export function capivara(m, wear = []) {
+  const hat = wear.some((w) => HATS.includes(w));
   const ear = (s) => {
     const x = 256 + s * 122, y = m ? 122 : 160;
     return `<g class="orelha"><g transform="rotate(${s * (m ? 10 : 40)} ${x} ${y})">${E(x, y, 34, 40, '#8a5a36')}${E(x, y + 6, 18, 22, '#5c3a24')}</g></g>`;
@@ -28,6 +40,6 @@ export function capivara(m) {
     + P('M150 300 C160 256 200 252 256 252 C312 252 352 256 362 300 C380 370 340 414 256 414 C172 414 132 370 150 300Z', '#d3a478')
     + `<g class="olhos">${eyes(m)}</g>` + (m ? E(126, 300, 24, 13, '#ff6f61', 'opacity=".38"') + E(386, 300, 24, 13, '#ff6f61', 'opacity=".38"') : '')
     + E(222, 292, 13, 17, D) + E(290, 292, 13, 17, D) + line('M256 304 V332', D, 7) + mouth(m)
-    + (m === 2 ? P('M232 96 q10 -46 34 -34 q26 -10 22 24 q-26 22 -56 10z', '#ff9f1c') + P('M262 62 q14 -20 30 -12 q-6 20 -30 12z', '#3f8f4a') : '')
-    + '</svg>';
+    + (m === 2 && !hat ? P('M232 96 q10 -46 34 -34 q26 -10 22 24 q-26 22 -56 10z', '#ff9f1c') + P('M262 62 q14 -20 30 -12 q-6 20 -30 12z', '#3f8f4a') : '')
+    + ACCESSORIES.map(([id]) => (wear.includes(id) ? WEAR[id] : '')).join('') + '</svg>';
 }

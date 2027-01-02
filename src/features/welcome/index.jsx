@@ -5,6 +5,8 @@ import { sb, me, q } from '../../lib/sb.js';
 import { Icon, Avatar, useAsync, run } from '../../ui/index.jsx';
 import { forget } from '../feed/data.js';
 import './welcome.css';
+import { setTheme } from '../../ui/theme.js';
+import { NamePicker } from '../shelf/BuddyName.jsx';
 
 const key = () => 'lendo-tour-' + me.id;
 export function markTour() { try { localStorage.setItem(key(), '1'); } catch { /* sem armazenamento */ } }
@@ -55,6 +57,21 @@ function People() {
   );
 }
 
+function ThemePick() {
+  const read = () => document.documentElement.dataset.theme === 'dark';
+  const [dark, set] = useState(read);
+  useEffect(() => { const f = () => set(read()); addEventListener('tema', f); return () => removeEventListener('tema', f); }, []);
+  return (
+    <div class="wc-themes" role="group" aria-label="Tema">
+      {[['light', 'Claro', false], ['dark', 'Escuro', true]].map(([id, label, isDark]) => (
+        <button type="button" key={id} class={'wc-theme ' + id + (dark === isDark ? ' on' : '')} aria-pressed={dark === isDark} onClick={() => setTheme(id)}>
+          <span class="wc-page"><i /><i /><i /></span><b>{label}</b>
+        </button>
+      ))}
+    </div>
+  );
+}
+
 // [ícone, cor, título, explicação, conteúdo]
 const STEPS = [
   ['book', 0, 'Que bom ter você aqui', 'O Lendo ajuda você a ler mais, do seu jeito, e a conversar com quem também gosta de ler.', () => (
@@ -64,6 +81,8 @@ const STEPS = [
       ['users', 'Leia em companhia', 'Clubes, conversas e publicações'],
     ]} />
   )],
+  ['sun', 2, 'Claro ou escuro?', 'Escolha como prefere ler. Dá para trocar quando quiser, no sol ou na lua do topo.', () => <ThemePick />],
+  ['heart', 4, 'Escolha o nome', 'Essa capivara vai acompanhar a sua leitura. Ela fica no topo das telas e conversa com você.', () => <NamePicker />],
   ['target', 1, 'Comece pequeno', 'Não precisa ser um grande leitor. Cinco páginas por dia já contam.', () => (
     <>
       <Example>

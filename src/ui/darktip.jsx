@@ -4,9 +4,11 @@ import { setTheme } from './theme.js';
 import './darktip.css';
 
 let shown = false; // uma vez por abertura do app
+// Quem já escolheu um tema (no guia ou no botão) não precisa do aviso.
+const chose = () => { try { return !!localStorage.getItem('lendo-tema'); } catch { return false; } };
 
 export function DarkTip() {
-  const [open, setOpen] = useState(() => !shown && document.documentElement.dataset.theme !== 'dark');
+  const [open, setOpen] = useState(() => !shown && !chose() && document.documentElement.dataset.theme !== 'dark');
   useEffect(() => {
     if (!open) return;
     shown = true;

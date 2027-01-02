@@ -46,3 +46,12 @@
 .bd-prefs{display:flex;justify-content:center;gap:20px}
 .bd-prefs .btn{margin:0;padding:2px 0;font-size:13px}
 .sheet:has(.bd-talklog){height:88dvh;gap:10px;padding-bottom:calc(10px + var(--sab))}
+.bd-name{display:flex;flex-direction:column;align-items:center;gap:12px}
+.bd-name p{margin:0}
+.bd-name-art{width:104px}
+.bd-name-row{display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:8px}
+.bd-name .bd-input{align-self:stretch}
+.bd-name h3{margin:4px 0 0;align-self:flex-start}
+.bd-sample{background:var(--card2);border-radius:14px;padding:10px 14px;text-align:center;min-height:2.8em}
+/* O aviso do modo escuro não fica por cima de um painel aberto. */
+body:has(.veil) .darktip,body:has(.bd-peek) .darktip{display:none}

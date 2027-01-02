@@ -29,3 +29,13 @@
 .wc-week span{width:34px;height:34px;border-radius:50%;display:grid;place-items:center;font-size:13px;border:1px solid var(--line)}
 .wc-week span.on{background:var(--fill);color:#fff;border-color:var(--fill)}
 .wc-actions{display:flex;flex-direction:column;gap:8px}
+.wc-themes{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.wc-theme{display:flex;flex-direction:column;align-items:center;gap:10px;padding:14px;border:2px solid var(--line);border-radius:18px;background:var(--card);color:var(--ink);font:inherit;cursor:pointer}
+.wc-theme.on{border-color:var(--forest);box-shadow:0 0 0 4px var(--glow)}
+.wc-page{display:flex;flex-direction:column;gap:9px;width:100%;padding:18px 14px;border-radius:10px;border:1px solid #0000001f}
+.wc-page i{height:7px;border-radius:4px}
+.wc-page i:last-child{width:65%}
+.wc-theme.light .wc-page{background:#F6F5F1}
+.wc-theme.light .wc-page i{background:#1C211E99}
+.wc-theme.dark .wc-page{background:#101311}
+.wc-theme.dark .wc-page i{background:#E9ECE999}

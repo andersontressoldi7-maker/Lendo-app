@@ -2210,3 +2210,7 @@ create trigger zz_push_moderation after insert on public.support_messages for ea
 -- ===== Avisos e suspensão por gravidade =====
 -- migração no Supabase: avisos_suspensao_por_gravidade (app.strikes, app.removed_content, app.admin_moderate + public.admin_moderate,
 -- admin_removed, admin_accept_appeal, profile_suspended, notify_suspension, motivo de denúncia plagiarism)
+
+-- Nome do bichinho que acompanha a leitura
+alter table public.reading_prefs add column buddy_name text check (char_length(btrim(buddy_name)) between 1 and 20);
+alter table public.reading_prefs add column buddy_style jsonb check (jsonb_typeof(buddy_style) = 'object' and length(buddy_style::text) <= 200);
