@@ -5,7 +5,7 @@ import { go } from '../../lib/router.js';
 import { Icon, Cover, Progress, Avatar, useAsync, run } from '../../ui/index.jsx';
 import { day, percent } from './data.js';
 import { ReadSheet } from './ReadLog.jsx';
-import { MONTHS } from './insights.js';
+import { MONTHS, forecast } from './insights.js';
 
 const PHRASES = [
   'Dez páginas também contam.',
@@ -29,13 +29,16 @@ export function level(xp) {
 /** XP em que o nível n começa. */
 const floorOf = (n) => (n - 1) * 200 + (150 * (n - 1) * (n - 2)) / 2;
 
-/** Título atual e o caminho até o próximo. */
+/** Nível, título atual e o caminho até o próximo. */
 export function Titles({ xp }) {
-  const i = NAMES.indexOf(level(xp).name);
+  const lv = level(xp);
+  const i = NAMES.indexOf(lv.name);
   return (
     <section class="card st-stack jr-title">
-      <span class="context">Seu título</span>
-      <h2>{NAMES[i]}</h2>
+      <span class="context">Nível {lv.n}</span>
+      <h2>{lv.name}</h2>
+      <div class="jr-level"><span>Próximo nível</span><span>{lv.into}/{lv.need}</span></div>
+      <Progress value={(lv.into * 100) / lv.need} />
       {i < NAMES.length - 1 && <p class="muted">Faltam {floorOf(i * 2 + 3) - xp} pontos para <b>{NAMES[i + 1]}</b>.</p>}
       <details>
         <summary>Ver todos os títulos</summary>
@@ -63,23 +66,23 @@ export function Projection({ log, read, finished }) {
   const count = (v) => (v === 1 ? 'livro' : 'livros');
   const tips = [10, 20, 30].map((rate) => [rate, books(rate)]).filter(([, v]) => v >= 1);
   return (
-    <section class="jr-year">
-      <span>Sua projeção</span>
+    <details class="jr-proj-box">
+      <summary>{n >= 1 ? `Nesse ritmo: ${n} ${count(n)} ${when}` : 'Quantos livros cabem no seu ano?'}</summary>
+      <div class="jr-year">
       {n >= 1 ? (
         <>
-          <div class="jr-year-n"><b>{n}</b><span>{count(n)} {when}</span></div>
           <p>Nesse ritmo de {Math.round(perDay) > 1 ? `${Math.round(perDay)} páginas` : '1 página'} por dia.{books(perDay + 5) > n && ` Com 5 a mais, seriam ${books(perDay + 5)}.`}</p>
           {n < 6 && <div class="jr-year-tips">{tips.filter(([, v]) => v > n).map(([rate, v]) => <div key={rate}><b>{v}</b><span>{count(v)}</span><small>{rate} pág. por dia</small></div>)}</div>}
         </>
       ) : (
         <>
-          <h2>Quantos livros cabem no seu ano?</h2>
           <p>Escolha um ritmo. Poucas páginas por dia já somam muito:</p>
           <div class="jr-year-tips">{tips.map(([rate, v]) => <div key={rate}><b>{v}</b><span>{count(v)}</span><small>{rate} pág. por dia</small></div>)}</div>
           <p>Anote o que ler hoje e a sua projeção aparece aqui.</p>
         </>
       )}
-    </section>
+      </div>
+    </details>
   );
 }
 
@@ -90,9 +93,8 @@ function weekDays(back = 0) {
   return Array.from({ length: 7 }, (_, i) => { const d = new Date(start); d.setDate(d.getDate() + i); return day(d); });
 }
 
-export function Hero({ today, goals, streak, stats, log }) {
+export function Hero({ today, goals, streak, log, onEdit }) {
   const done = Math.min(1, Math.max(goals.daily_pages ? today.pages / goals.daily_pages : 0, goals.daily_minutes ? today.minutes / goals.daily_minutes : 0));
-  const lv = level(stats.xp);
   const R = 52, C = 2 * Math.PI * R;
   const now = day();
   return (
@@ -106,7 +108,7 @@ export function Hero({ today, goals, streak, stats, log }) {
           <b>{streak.current ? '🔥' : '🌱'} {streak.current}</b>
           <span>{streak.current === 1 ? 'dia de sequência' : 'dias de sequência'}</span>
           <small>Recorde: {streak.best}</small>
-          {done >= 1 && <span class="jr-done">Meta de hoje batida!</span>}
+          <button type="button" class="jr-edit" onClick={onEdit}><Icon name="edit" size={16} />Editar metas</button>
         </div>
       </div>
       <div class="jr-week">
@@ -116,17 +118,14 @@ export function Hero({ today, goals, streak, stats, log }) {
           </span>
         ))}
       </div>
-      <div class="jr-level"><strong>Nível {lv.n} · {lv.name}</strong><span>{lv.into}/{lv.need}</span></div>
-      <div class="jr-bar"><i style={{ width: (lv.into * 100) / lv.need + '%' }} /></div>
-      <p class="jr-phrase">{phraseOfDay()}</p>
+      <p class="jr-phrase">{done >= 1 ? 'Meta de hoje batida! 🎉' : phraseOfDay()}</p>
     </section>
   );
 }
 
-/** A semana em três números, comparada com a anterior. */
+/** Páginas e minutos da semana, comparados com a anterior. */
 export function WeekTiles({ log }) {
   const sum = (back, field) => weekDays(back).reduce((s, d) => s + (log.get(d)?.[field] || 0), 0);
-  const days = weekDays().filter((d) => log.has(d)).length;
   const pages = sum(0, 'pages');
   // Compara com os mesmos dias da semana passada, não com a semana inteira.
   const before = weekDays(1).slice(0, weekDays().indexOf(day()) + 1).reduce((s, d) => s + (log.get(d)?.pages || 0), 0);
@@ -135,29 +134,32 @@ export function WeekTiles({ log }) {
     <div class="jr-tiles">
       <div><b>{pages}</b><span>páginas na semana</span>{change !== null && <small class={change >= 0 ? 'up' : ''}>{change >= 0 ? '▲' : '▼'} {Math.abs(change)}%</small>}</div>
       <div><b>{sum(0, 'minutes')}</b><span>minutos lendo</span></div>
-      <div><b>{days}/7</b><span>dias com leitura</span></div>
     </div>
   );
 }
 
-/** Desafio de livros do ano: quanto falta e se está no ritmo. */
-export function Challenge({ year, read, target, finished }) {
-  if (!target) return null;
+/** Livros do ano: quanto falta, o mês, a projeção e a estante dos terminados. */
+export function Challenge({ year, read, target, finished, month, monthTarget, log }) {
   const elapsed = (Date.now() - new Date(year, 0, 1)) / (new Date(year + 1, 0, 1) - new Date(year, 0, 1));
   const diff = read - Math.floor(target * Math.min(1, elapsed));
   const pace = read >= target ? 'Desafio concluído! 🎉' : diff > 0 ? `${diff} à frente do ritmo` : diff < 0 ? `${-diff} atrás do ritmo` : 'No ritmo';
   return (
     <section class="card st-stack jr-challenge">
       <span class="context">Desafio {year}</span>
-      <div class="jr-count"><b>{read}</b><span>de {target} {target === 1 ? 'livro' : 'livros'}</span></div>
-      <Progress value={Math.min(100, (read * 100) / target)} />
-      <p class="muted">{pace}</p>
-      {finished.length > 0 && <div class="jr-covers">{finished.slice(-6).reverse().map((ub) => <button type="button" key={ub.book_id} onClick={() => go('/book/' + ub.book_id)} aria-label={ub.book.title}><Cover book={ub.book} width={46} /></button>)}</div>}
+      {target > 0 && (
+        <>
+          <div class="jr-count"><b>{read}</b><span>de {target} {target === 1 ? 'livro' : 'livros'}</span></div>
+          <Progress value={Math.min(100, (read * 100) / target)} />
+          <p class="muted">{pace}{monthTarget > 0 && ` · neste mês ${month}/${monthTarget}`}</p>
+        </>
+      )}
+      <Spines books={finished} />
+      <Projection log={log} read={read} finished={finished} />
     </section>
   );
 }
 
-export function QuickLog({ books }) {
+export function QuickLog({ books, log }) {
   const [open, setOpen] = useState(null);
   return (
     <section class="st-stack">
@@ -165,18 +167,24 @@ export function QuickLog({ books }) {
       {!books.length && <button type="button" class="btn" onClick={() => go('/add-book')}><Icon name="plus" size={18} />Escolher um livro</button>}
       {!books.length && <button type="button" class="btn ghost" onClick={() => go('/discover')}>Descobrir livros por gênero</button>}
       {books.map((ub) => (
-        <div key={ub.book_id} class="card st-stack">
+        <div key={ub.book_id} class="card jr-now">
           <button type="button" class="jr-book" onClick={() => go('/book/' + ub.book_id)}>
-            <Cover book={ub.book} width={52} />
+            <Cover book={ub.book} width={44} />
             <span class="grow">
               <strong class="st-title">{ub.book.title}</strong>
-              <span class="muted st-block">Página {ub.current_page}{ub.book.total_pages ? ` de ${ub.book.total_pages} · ${percent(ub)}%` : ''}</span>
+              <span class="muted st-block">{ub.book.total_pages ? `Pág. ${ub.current_page} de ${ub.book.total_pages}` : `Página ${ub.current_page}`}</span>
               {ub.book.total_pages > 0 && <Progress value={percent(ub)} />}
             </span>
           </button>
-          <button type="button" class="btn big" onClick={() => setOpen(ub.book_id)}>Li hoje</button>
+          <button type="button" class="btn" onClick={() => setOpen(ub.book_id)}>Li hoje</button>
         </div>
       ))}
+      {books.some((ub) => forecast(ub, log)) && (
+        <details class="jr-forecast">
+          <summary>Quando você termina</summary>
+          {books.map((ub) => forecast(ub, log) && <p key={ub.book_id} class="muted"><b>{ub.book.title}:</b> {forecast(ub, log)}</p>)}
+        </details>
+      )}
       {open && <ReadSheet bookId={open} onClose={() => setOpen(null)} />}
     </section>
   );

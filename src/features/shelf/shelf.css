@@ -165,3 +165,44 @@ button.jr-starter .jr-steps i{height:28px}
 .jr-year{background:#10291D;border-radius:16px}.jr-year>span{font-size:11px;letter-spacing:.14em;text-transform:uppercase;color:#D9B26F}
 .jr-year-n b{font:400 64px/1 Georgia,"Noto Serif",serif}.jr-year-n span{font-weight:500}
 .jr-year-tips div{border-radius:10px;background:rgba(255,255,255,.08)}.jr-year-tips b{font:400 28px/1.1 Georgia,"Noto Serif",serif}
+
+/* Estante */
+.st-page{padding-bottom:88px}
+.st-top{min-width:48px;min-height:48px}
+.st-tabs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));border-bottom:1px solid var(--line);margin:-8px -8px 0}
+.st-tabs button{display:flex;flex-direction:column;align-items:center;min-height:52px;padding:4px 0 6px;color:var(--muted);font-size:12px;line-height:1.35;border-bottom:3px solid transparent}
+.st-tabs b{font-size:18px;color:var(--ink)}
+.st-tabs button.on{border-bottom-color:var(--sage);color:var(--forest);font-weight:700}
+.st-tabs button.on b{color:var(--forest)}
+.st-grid{grid-template-columns:repeat(3,minmax(0,1fr));gap:16px 10px}
+.st-book{display:flex;flex-direction:column;align-items:center;gap:4px;min-width:0;padding:0;text-align:center;overflow-wrap:anywhere}
+.st-book .cover{margin-bottom:4px}
+.st-book .st-title{font-size:13px}
+.st-book .muted{font-size:12px}
+.st-book .bar{width:92px;height:5px}
+.st-invite{display:flex;flex-direction:column;align-items:center}
+.st-invite .empty{padding:24px 16px 16px}
+.st-tap{min-height:48px}
+.st-new{display:inline-flex;align-items:center;gap:6px;border-style:dashed}
+
+/* Leitura enxuta: hoje primeiro, o resto recolhido */
+.jr-hero{gap:12px;padding:16px;border-radius:16px}
+.jr-hero .jr-ring{width:112px;height:112px}
+.jr-hero .jr-ring b{font-size:28px}
+.jr-hero .jr-streak b{font-size:30px}
+.jr-hero .jr-week i{width:28px;height:28px}
+.jr-hero .jr-phrase{margin:0;font-size:13px}
+.jr-edit{display:inline-flex;align-items:center;gap:6px;align-self:flex-start;min-height:44px;padding:0;border:0;background:none;color:inherit;font:inherit;font-size:13px;font-weight:600;text-decoration:underline}
+.jr-now{display:flex;align-items:center;gap:10px;padding:10px}
+.jr-now .jr-book{flex:1;min-width:0;min-height:48px}
+.jr-now .jr-book .grow{min-width:0;font-size:14px}
+.jr-now>.btn{flex:none;padding:0 14px}
+.jr-forecast summary,.jr-proj-box summary{display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:44px;font-weight:600;color:var(--forest);cursor:pointer;list-style:none}
+.jr-forecast p{margin:0 0 8px;font-size:13px}
+.jr-proj-box .jr-year{margin-top:4px}
+.jr-fold>summary{display:flex;align-items:center;gap:10px;min-height:52px;padding:0 14px;border:1px solid var(--line);border-radius:12px;background:var(--card);font-weight:600;cursor:pointer;list-style:none}
+.jr-fold summary::-webkit-details-marker,.jr-forecast summary::-webkit-details-marker,.jr-proj-box summary::-webkit-details-marker{display:none}
+.jr-fold>summary::after,.jr-forecast summary::after,.jr-proj-box summary::after{content:'▾';color:var(--muted)}
+.jr-fold[open]>summary::after,.jr-forecast[open] summary::after,.jr-proj-box[open] summary::after{content:'▴'}
+.jr-fold-body{display:flex;flex-direction:column;gap:12px;padding-top:12px}
+.jr-tiles{grid-template-columns:repeat(2,minmax(0,1fr))}

@@ -5,7 +5,7 @@ import { useEffect, useState } from 'preact/hooks';
 import { sb, q, me } from '../../lib/sb.js';
 import { go } from '../../lib/router.js';
 import { status } from '../../lib/status.js';
-import { Header, Icon, Avatar, Cover, Tabs, Sheet, Loading, Empty, run, useAsync, toast, ThemeButton } from '../../ui/index.jsx';
+import { Header, Icon, Avatar, Cover, Tabs, Sheet, Loading, Empty, run, useAsync, toast } from '../../ui/index.jsx';
 import { useCursor, useKept, forget, page, PERSON } from './data.js';
 import { block } from './PostCard.jsx';
 import { Posts, More, Saved } from './lists.jsx';
@@ -65,6 +65,7 @@ export function Profile({ id }) {
   const [sheet, setSheet] = useState(null);
   const [busy, setBusy] = useState(false);
   const [reporting, setReporting] = useState(false);
+  const [menu, setMenu] = useState(false);
   const [dm, setDm] = useState(false);
   const [why, setWhy] = useState('');
   const [data, reload, error] = useAsync(async () => {
@@ -79,8 +80,11 @@ export function Profile({ id }) {
   }, [uid]);
 
   useEffect(() => { setDm(false); setWhy(''); if (!own) { canMessage(uid).then(setDm); q(sb.rpc('dm_block_reason', { other: uid })).then((r) => setWhy(r || ''), () => {}); } }, [uid, data?.follows]);
-  const header = <Header title={own ? 'Perfil' : data?.user ? '@' + data.user.username : 'Perfil'} noBack={!id}
-    right={own && <><ThemeButton /><button class="icon" onClick={() => go('/settings')} aria-label="Configurações"><Icon name="gear" /></button></>} />;
+  const header = <Header title="Perfil" noBack={!id}
+    right={own ? <>
+      {status.admin && <button class="icon" onClick={() => go('/admin')} aria-label="Administração"><Icon name="shield" /></button>}
+      <button class="icon" onClick={() => go('/settings')} aria-label="Configurações"><Icon name="gear" /></button>
+    </> : data?.user && !data.blocked && <button class="icon" onClick={() => setMenu(true)} aria-label="Mais opções"><Icon name="more" /></button>} />;
   if (!data) return <>{header}<Loading error={error} onRetry={reload} /></>;
   const { user } = data;
   if (!user) return <>{header}<Empty title="Perfil não encontrado" /></>;
@@ -94,30 +98,35 @@ export function Profile({ id }) {
   return (
     <>
       {header}
-      <div class="page">
+      <div class="page pf-head">
         <div class="row">
           <Avatar user={user} size={72} />
-          <div class="grow"><h2>{user.display_name}</h2><OwnerTag id={user.id} full /><p class="muted">@{user.username}</p></div>
+          <div class="grow">
+            <h2>{user.display_name}</h2>
+            <p class="muted">@{user.username}</p>
+            <OwnerTag id={user.id} full />
+          </div>
         </div>
         {user.bio && <p class="fd-text">{user.bio}</p>}
-        <div class="row">
+        <div class="row pf-counts">
           <button class="fd-plain" onClick={() => setSheet('followers')}><b>{data.followers}</b> <span class="muted">seguidores</span></button>
           <button class="fd-plain" onClick={() => setSheet('following')}><b>{data.following}</b> <span class="muted">seguindo</span></button>
         </div>
-        {own && status.admin && <button class="btn ghost" onClick={() => go('/admin')}><Icon name="shield" size={20} />Administração</button>}
-        {own ? <>{!user.avatar_url && <button class="btn" onClick={() => go('/settings')}>Escolher um avatar</button>}<button class="btn ghost" onClick={() => go('/settings')}>Editar perfil</button><button class="btn ghost" onClick={() => go('/pro')}>Lendo Pro · sem anúncios</button></>
+        {own ? <button class="btn ghost" onClick={() => go('/settings')}>{user.avatar_url ? 'Editar perfil' : 'Escolher avatar'}</button>
           : data.blocked ? <button class="btn ghost" disabled={busy} onClick={unblock}>Desbloquear</button>
-            : <div class="actions">
-              <button class={'btn grow' + (data.follows ? ' ghost' : '')} disabled={busy} onClick={toggle}>{data.follows ? 'Deixar de seguir' : 'Seguir'}</button>
-              {dm ? <button class="btn" onClick={() => go('/dm/' + uid)}>Mensagem</button> : why && <button class="btn ghost" onClick={() => toast(why)}>Mensagem 🔒</button>}
-              <button class="btn ghost" disabled={busy} onClick={async () => { if (await block(user)) reload(); }}>Bloquear</button>
-              <button class="btn ghost" onClick={() => setReporting(true)}>Denunciar</button>
+            : <div class="row">
+              <button class={'btn grow' + (data.follows ? ' ghost' : '')} disabled={busy} onClick={toggle} aria-label={data.follows ? 'Deixar de seguir' : undefined}>{data.follows ? <><Icon name="check" size={18} />Seguindo</> : 'Seguir'}</button>
+              {dm ? <button class="btn ghost grow" onClick={() => go('/dm/' + uid)}>Mensagem</button> : why && <button class="btn ghost grow" onClick={() => toast(why)}>Mensagem 🔒</button>}
             </div>}
       </div>
       {data.blocked ? <Empty title="Você bloqueou este usuário">Desbloqueie para ver as publicações.</Empty> : <>
         <Tabs items={[['posts', 'Publicações'], ['shelf', 'Estante'], ...(own ? [['saved', 'Salvos']] : [])]} value={tab} onChange={setTab} />
         {tab === 'posts' ? <Posts key={uid} filter={{ userId: uid }} /> : tab === 'saved' ? <Saved /> : <Shelf userId={uid} />}
       </>}
+      {menu && <Sheet title={'@' + user.username} onClose={() => setMenu(false)}>
+        <button class="btn ghost" disabled={busy} onClick={async () => { setMenu(false); if (await block(user)) reload(); }}>Bloquear</button>
+        <button class="btn ghost" onClick={() => { setMenu(false); setReporting(true); }}>Denunciar</button>
+      </Sheet>}
       {reporting && <ReportSheet title={'Denunciar @' + user.username} target={{ reported_user_id: uid }} onClose={() => setReporting(false)} />}
       {sheet && <Follows userId={uid} kind={sheet} onClose={() => setSheet(null)} />}
     </>

@@ -2,7 +2,7 @@ import { fail } from '../../ui/validate.js';
 import { useEffect, useState } from 'preact/hooks';
 import { sb, me, q } from '../../lib/sb.js';
 import { go } from '../../lib/router.js';
-import { Header, Icon, Avatar, Cover, Tabs, Loading, Empty } from '../../ui/index.jsx';
+import { Header, Icon, Avatar, Tabs, Loading, Empty } from '../../ui/index.jsx';
 import { PAGE, usePaged, More, useBusy, replace, hoje, dataBR, membros, tom } from './util.jsx';
 import { GENRES, PACES, emoji, paceName } from './styles.js';
 
@@ -25,7 +25,6 @@ const GroupRow = ({ g }) => (
         <span class="muted">{membros(g.members_count)}</span>
       </span>
     </span>
-    {g.books && <Cover book={g.books} width={44} />}
   </button>
 );
 
@@ -35,14 +34,14 @@ const List = ({ list, map = (x) => x, title, children }) => {
   return <>{list.items.map(map).filter(Boolean).map((g) => <GroupRow key={g.id} g={g} />)}<More list={list} /></>;
 };
 
-function Mine() {
+function Mine({ onDiscover }) {
   const list = usePaged(async (last) => {
     let s = sb.from('group_members').select(`group_id, joined_at, groups(${FIELDS})`).eq('user_id', me.id)
       .order('joined_at', { ascending: false }).order('group_id', { ascending: false }).limit(PAGE).limit(4, { referencedTable: 'groups.group_members' });
     if (last) s = s.or(`joined_at.lt."${last.joined_at}",and(joined_at.eq."${last.joined_at}",group_id.lt.${last.group_id})`);
     return q(s);
   });
-  return <List list={list} map={(r) => r.groups} title="Você ainda não está em um grupo">Toque em "Descobrir" para achar o seu.</List>;
+  return <List list={list} map={(r) => r.groups} title="Você ainda não está em um grupo">{onDiscover && <button type="button" class="btn" onClick={onDiscover}>Descobrir grupos</button>}</List>;
 }
 
 /** Grupos abertos (ou maratonas em andamento), do maior para o menor, com os filtros escolhidos. */
@@ -65,30 +64,21 @@ function Results({ kind, term = '', genre = '', pace = '' }) {
   );
 }
 
-/** Achar um grupo: por estilo, por ritmo ou só olhando os mais movimentados. */
+/** Achar um grupo: estilo e ritmo em duas fileiras curtas, com os grupos logo abaixo. */
 function Discover({ filter, set }) {
   const { genre, pace } = filter;
   return (
     <>
+      <div class="g-chips" role="group" aria-label="Estilo">
+        {GENRES.map(([g, icon]) => <button type="button" key={g} class={'chip' + (genre === g ? ' on' : '')} aria-pressed={genre === g} onClick={() => set({ ...filter, genre: genre === g ? '' : g })}><span aria-hidden="true">{icon} </span>{g}</button>)}
+      </div>
       <div class="g-chips" role="group" aria-label="Ritmo de leitura">
         {PACES.map(([k, label]) => <button type="button" key={k} class={'chip' + (pace === k ? ' on' : '')} aria-pressed={pace === k} onClick={() => set({ ...filter, pace: pace === k ? '' : k })}>{label}</button>)}
       </div>
-      {!genre && !pace && (
-        <>
-          <button type="button" class="g-weekly" onClick={() => set({ genre: '', pace: 'week' })}>
-            <b>📅 Um livro por semana</b><span>Entre num grupo com data para terminar e leia junto.</span>
-          </button>
-          <h2>Qual é o seu estilo?</h2>
-          <div class="g-genres">{GENRES.map(([g, icon]) => <button type="button" key={g} onClick={() => set({ ...filter, genre: g })}><span aria-hidden="true">{icon}</span>{g}</button>)}</div>
-          <h2>Mais movimentados</h2>
-        </>
-      )}
-      {(genre || pace) && (
-        <div class="row">
-          <h2 class="grow">{genre || paceName(pace)}</h2>
-          <button type="button" class="btn small ghost" onClick={() => set({ genre: '', pace: '' })}>Limpar filtros</button>
-        </div>
-      )}
+      <div class="row">
+        <h2 class="grow">{genre || (pace ? paceName(pace) : 'Mais movimentados')}</h2>
+        {(genre || pace) && <button type="button" class="btn small ghost" onClick={() => set({ genre: '', pace: '' })}>Limpar filtros</button>}
+      </div>
       <Results key={genre + pace} kind="club" genre={genre} pace={pace} />
     </>
   );
@@ -104,7 +94,11 @@ export function GroupsHome() {
   const pick = (f) => { lastFilter = f; setFilter(f); };
   return (
     <>
-      <Header title="Grupos" noBack />
+      <Header title="Grupos" noBack right={
+        <button type="button" class="btn small" onClick={() => go('/group-new?kind=' + (tab === 'marathon' ? 'marathon' : 'club'))}>
+          <Icon name="plus" size={18} />{tab === 'marathon' ? 'Criar maratona' : 'Criar grupo'}
+        </button>
+      } />
       <div class="page g-find">
         <input type="search" placeholder="Buscar grupo pelo nome" aria-label="Buscar grupo pelo nome" value={text} onInput={(e) => setText(e.target.value)} />
       </div>
@@ -112,13 +106,8 @@ export function GroupsHome() {
       <div class="page">
         {term ? <Results key="busca" term={term} /> : (
           <>
-            <div class="g-actions">
-              <button class="btn" onClick={() => go('/group-new?kind=' + (tab === 'marathon' ? 'marathon' : 'club'))}>
-                <Icon name="plus" size={18} />{tab === 'marathon' ? 'Criar maratona' : 'Criar grupo'}
-              </button>
-              <button class="btn ghost" onClick={() => go('/join')}><Icon name="users" size={18} />Tenho um convite</button>
-            </div>
-            {tab === 'mine' ? <Mine /> : tab === 'find' ? <Discover filter={filter} set={pick} /> : <Results key="maratona" kind="marathon" />}
+            {tab === 'mine' ? <Mine onDiscover={() => change('find')} /> : tab === 'find' ? <Discover filter={filter} set={pick} /> : <Results key="maratona" kind="marathon" />}
+            <button type="button" class="btn link" onClick={() => go('/join')}>Tenho um convite</button>
           </>
         )}
       </div>

@@ -47,7 +47,7 @@ export function Note({ gid, mod }) {
             {note.author_id && note.author_id !== me.id && <button type="button" class="g-link muted" onClick={() => setReporting(true)}>Denunciar</button>}
           </div>
         </section>
-      ) : mod && <button type="button" class="btn ghost" onClick={() => setText('')}><Icon name="bookmark" size={18} />Fixar um recado</button>}
+      ) : mod && <button type="button" class="g-link g-pin" onClick={() => setText('')}><Icon name="bookmark" size={16} />Fixar um recado</button>}
       {text !== null && (
         <Sheet title="Recado do grupo" onClose={() => setText(null)}>
           <form class="g-form" onSubmit={save} noValidate>

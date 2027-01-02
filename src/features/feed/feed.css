@@ -139,3 +139,7 @@ select.fd-select{min-height:48px}
 .fd-goal-info strong{font-size:14px;line-height:1.3}
 .fd-goal-info small{font-size:12px;opacity:.85}
 .fd-goal-btn{flex:none;min-height:40px;padding:0 16px;border:0;border-radius:999px;background:#F2C36B;color:#17301F;font:inherit;font-weight:700}
+/* Perfil */
+.pf-head{gap:10px}
+.pf-head .owner-tag,.pf-head .age-tag,.pf-head .guard-tag{margin:4px 6px 0 0}
+.pf-counts{gap:18px}
