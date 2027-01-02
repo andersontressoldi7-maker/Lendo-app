@@ -10,6 +10,7 @@ import { AiTag } from './Ai.jsx';
 import { NewPlan, EditPlan } from './Plan.jsx';
 import { STEPS, filled } from './fields.js';
 import { PublishSheet } from './Publish.jsx';
+import { ImportBook } from './Import.jsx';
 import './write.css';
 
 const count = (text) => (text.trim() ? text.trim().split(/\s+/).length : 0);
@@ -25,6 +26,7 @@ export function MyWritings() {
       <div class="page">
         <div class="wr-intro"><b>Sua história começa aqui</b><span>Escreva por capítulos, salve sem pensar nisso e peça uma ideia quando travar.</span></div>
         <button type="button" class="btn big" onClick={() => go('/escrever/novo')}><Icon name="plus" size={18} />Criar meu livro</button>
+        <button type="button" class="btn ghost" onClick={() => go('/escrever/importar')}>Importar meu livro em PDF</button>
         <p class="muted center">Algumas perguntas ajudam você a entender a sua história antes de escrever.</p>
         {!list ? <Loading error={error} onRetry={reload} /> : list.map((w) => (
           <button type="button" key={w.id} class="card row wr-book" onClick={() => go('/escrever/' + w.id)}>
@@ -195,4 +197,4 @@ function Editor({ row, book }) {
   );
 }
 
-export const routes = [['/escrever', MyWritings], ['/escrever/novo', NewPlan], ['/escrever/:id/ficha', EditPlan], ['/escrever/:id', Writing], ['/escrever/:id/:chapter', Chapter]];
+export const routes = [['/escrever', MyWritings], ['/escrever/novo', NewPlan], ['/escrever/importar', ImportBook], ['/escrever/:id/ficha', EditPlan], ['/escrever/:id', Writing], ['/escrever/:id/:chapter', Chapter]];
