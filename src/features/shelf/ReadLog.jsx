@@ -54,18 +54,6 @@ export function ReadFab() {
   );
 }
 
-/** Versão pequena do "Li hoje", usada na linha de atalhos do Início. */
-export function ReadChip() {
-  const [open, setOpen] = useState(false);
-  const { start, clock } = useTimer();
-  return (
-    <>
-      <button type="button" class="chip on" onClick={() => setOpen(true)}>{start ? `⏱ Lendo ${clock}` : '✓ Li hoje'}</button>
-      {open && <ReadSheet onClose={() => setOpen(false)} />}
-    </>
-  );
-}
-
 const load = async () => {
   const mine = (status) => q(sb.from('user_books').select('*, book:books(*)').eq('user_id', me.id).eq('status', status).order('updated_at', { ascending: false }).limit(30));
   const [reading, wanted] = await Promise.all([mine('reading'), mine('want_to_read')]);

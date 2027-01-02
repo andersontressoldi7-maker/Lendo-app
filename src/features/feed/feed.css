@@ -130,3 +130,14 @@ select.fd-select{min-height:48px}
 .fd-shortcuts>.chip{flex:none}
 .fd-filter{display:flex;justify-content:flex-end;padding:0 16px 6px;background:var(--card);border-bottom:1px solid var(--line)}
 .fd-filter select{width:auto;min-height:0;padding:2px 4px;border:0;background:transparent;color:inherit;font:inherit;font-size:13px;opacity:.75}
+.fd-goal.jr-hero{margin:10px 16px 0;padding:14px;gap:10px}
+.fd-goal-top{display:flex;align-items:center;gap:14px}
+.fd-goal .jr-ring{width:96px;height:96px;padding:0;border:0;background:none;color:inherit;font:inherit;cursor:pointer}
+.fd-goal .jr-ring b{font-size:28px}
+.fd-goal-text{display:flex;flex-direction:column;align-items:flex-start;gap:6px;min-width:0}
+.fd-goal-text strong{font-size:17px;line-height:1.25}
+.fd-goal-text span{font-size:13px;opacity:.9}
+.fd-goal-btn{min-height:40px;padding:0 20px;border:0;border-radius:999px;background:#F2C36B;color:#17301F;font:inherit;font-weight:700}
+.fd-goal-year{display:grid;grid-template-columns:1fr auto;gap:6px;padding:0;border:0;background:none;color:inherit;font:inherit;font-size:13px;text-align:left}
+.fd-goal-year i{grid-column:1/-1;display:block;height:6px;border-radius:9px;background:#ffffff26;overflow:hidden}
+.fd-goal-year i b{display:block;height:100%;background:#F2C36B}

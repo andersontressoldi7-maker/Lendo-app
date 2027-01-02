@@ -7,7 +7,7 @@ import { Posts } from './lists.jsx';
 import { Trending } from './Trending.jsx';
 import { forget } from './data.js';
 import { ReadingNow, Suggestions } from './readers.jsx';
-import { ReadChip } from '../shelf/ReadLog.jsx';
+import { GoalCard } from './GoalCard.jsx';
 
 let lastTab = 'explore';
 let lastType = '';
@@ -56,22 +56,13 @@ function Notice() {
 }
 
 // Uma linha só de atalhos, para os posts aparecerem logo.
-function Shortcuts() {
-  const [days, set] = useState(null);
-  useEffect(() => {
-    sb.from('reading_log').select('day', { count: 'exact', head: true }).eq('user_id', me.id)
-      .then(({ count, error }) => !error && set(count || 0));
-  }, []);
-  return (
-    <div class="fd-shortcuts">
-      <ReadChip />
-      <button type="button" class="chip" onClick={() => go('/ler')}>📖 Ler grátis</button>
-      <button type="button" class="chip" onClick={() => go('/escrever')}>✍️ Escrever</button>
-      {days !== null && days < 7 && <button type="button" class="chip" onClick={() => go('/goals')}>🏅 Desafio {days}/7</button>}
-      <button type="button" class="chip" onClick={() => go('/autores')}>✨ Autores novos</button>
-    </div>
-  );
-}
+const Shortcuts = () => (
+  <div class="fd-shortcuts">
+    <button type="button" class="chip" onClick={() => go('/ler')}>📖 Ler grátis</button>
+    <button type="button" class="chip" onClick={() => go('/escrever')}>✍️ Escrever</button>
+    <button type="button" class="chip" onClick={() => go('/autores')}>✨ Autores novos</button>
+  </div>
+);
 
 export function Home() {
   const [tab, setTab] = useState(lastTab);
@@ -94,6 +85,7 @@ export function Home() {
         </button>
       </header>
       <Notice />
+      <GoalCard />
       <Tabs items={[['explore', 'Explorar'], ['following', 'Seguindo']]} value={tab} onChange={(t) => { forget(); lastTab = t; setTab(t); }} />
       <Shortcuts />
       <div class="fd-filter">
