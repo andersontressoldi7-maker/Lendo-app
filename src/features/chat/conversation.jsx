@@ -3,13 +3,16 @@ import { ReportSheet } from '../../ui/report.jsx';
 import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import { sb, me, q } from '../../lib/sb.js';
 import { go } from '../../lib/router.js';
-import { Header, Icon, Avatar, Sheet, Loading, Empty, useAsync, confirmar, run } from '../../ui/index.jsx';
+import { Header, Icon, Avatar, Sheet, Loading, Empty, useAsync, confirmar, toast, run } from '../../ui/index.jsx';
 import { fail, clearError } from '../../ui/validate.js';
 import { useLive } from './live.js';
 import { BookPicker } from '../shelf/index.jsx';
 import { BookMsg, BOOK_FIELDS, bookText } from '../../ui/bookmsg.jsx';
 import { useQuoted, Quote, ReplyBar } from '../../ui/reply.jsx';
 import { hour, dayLabel } from './time.js';
+import { useReactions, ReactionBar, ReactionPicker } from '../groups/reactions.jsx';
+import { useGestures } from '../../ui/gestures.js';
+import '../groups/groups.css';
 
 const SIZE = 30;
 const FIELDS = 'id,sender_id,recipient_id,content,read_at,created_at,reply_to,from_message,' + BOOK_FIELDS;
@@ -63,6 +66,8 @@ function Chat({ other, from }) {
   const current = useRef([]);
   const scroll = useRef(null); // 'bottom' ou a distância até o fim, aplicada após desenhar
   const input = useRef(null);
+  const reactions = useReactions(other.id, list, 'dm_reactions');
+  const gestures = useGestures();
   const [replying, setReplying] = useState(null);
   const quoted = useQuoted(list, 'reply_to', (ids) => sb.from('direct_messages').select(FIELDS).in('id', ids));
   const fromGroup = useQuoted(list, 'from_message', (ids) => sb.from('messages').select(GROUP_FIELDS).in('id', ids));
@@ -165,6 +170,9 @@ function Chat({ other, from }) {
     });
   };
 
+  const answer = (m) => { setReplying(m); setSelected(null); setTimeout(() => input.current?.focus(), 50); };
+  const copy = (m) => { setSelected(null); navigator.clipboard?.writeText(m.content).then(() => toast('Texto copiado'), () => toast('Não deu para copiar.', 'error')); };
+
   const remove = async (m) => {
     setSelected(null);
     if (!(await confirmar('Apagar esta mensagem para os dois?', 'Apagar'))) return;
@@ -182,7 +190,7 @@ function Chat({ other, from }) {
           <>
             {error && <Loading error={error} onRetry={sync} />}
             {more && <button class="btn small ghost" disabled={loadingOld} onClick={older}>{loadingOld ? 'Carregando…' : 'Mensagens anteriores'}</button>}
-            {list.some((m) => m.sender_id !== me.id) && <p class="report-tip">Toque em ⋯ para responder ou denunciar uma mensagem.</p>}
+            {list.some((m) => m.sender_id !== me.id) && <p class="report-tip">Segure a mensagem para reagir. Arraste para o lado para responder.</p>}
             {!list.length && <Empty title="Nenhuma mensagem ainda">{allowed === false ? 'Não há mensagens nesta conversa.' : 'Comece a conversa.'}</Empty>}
             {list.map((m, i) => {
               const mine = m.sender_id === me.id;
@@ -191,7 +199,7 @@ function Chat({ other, from }) {
                 <div key={m.id} class="dm-entry">
                   {(!i || dayLabel(list[i - 1].created_at) !== day) && <p class="dm-day">{day}</p>}
                   <div id={'msg-' + m.id} class={'dm-msg' + (mine ? ' mine' : '')}>
-                    <div class="dm-bubble">
+                    <div class="dm-bubble" {...gestures({ onHold: () => setSelected(m), onReply: allowed ? () => answer(m) : null })}>
                       {m.reply_to && <Quote of={quoted(m.reply_to)} who={who} />}
                       {m.from_message && <Quote of={fromGroup(m.from_message)} who={inRoom} onClick={() => go('/channel/' + fromGroup(m.from_message).channel_id)} />}
                       {m.book ? <BookMsg book={m.book} /> : <p class="dm-text">{m.content}</p>}
@@ -200,6 +208,7 @@ function Chat({ other, from }) {
                         {mine && <span class={'dm-tick' + (m.read_at ? ' read' : '')} role="img" aria-label={m.read_at ? 'Visualizada' : 'Enviada'}><Icon name={m.read_at ? 'checks' : 'check'} size={16} /></span>}
                         <button class="dm-dots" aria-label="Opções da mensagem" onClick={() => setSelected(m)}><Icon name="more" size={18} /></button>
                       </div>
+                      <ReactionBar items={reactions.of(m.id)} onToggle={(e) => reactions.toggle(m.id, e)} />
                     </div>
                   </div>
                 </div>
@@ -231,7 +240,9 @@ function Chat({ other, from }) {
 
       {selected && (
         <Sheet title="Mensagem" onClose={() => setSelected(null)}>
-          {allowed && <button class="btn" onClick={() => { setReplying(selected); setSelected(null); setTimeout(() => input.current?.focus(), 50); }}>Responder</button>}
+          <ReactionPicker value={reactions.mine(selected.id)} onPick={(e) => { reactions.toggle(selected.id, e); setSelected(null); }} />
+          {allowed && <button class="btn" onClick={() => answer(selected)}>Responder</button>}
+          <button class="btn ghost" onClick={() => copy(selected)}>Copiar texto</button>
           {selected.sender_id === me.id
             ? <button class="btn danger" onClick={() => remove(selected)}>Apagar mensagem</button>
             : <button class="btn ghost" onClick={() => { setReporting(selected); setSelected(null); }}>Denunciar mensagem</button>}

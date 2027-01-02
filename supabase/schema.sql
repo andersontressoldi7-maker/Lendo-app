@@ -2048,3 +2048,34 @@ begin
       'Uma pessoa da administração analisou e removeu um conteúdo seu. Motivo denunciado: '||coalesce(what,'regras de uso')||'. Para recorrer, responda aqui em até 10 dias.');
   end if;
 end $$;
+
+-- ===== Reações nas mensagens privadas =====
+create table public.dm_reactions (
+  message_id bigint not null references public.direct_messages(id) on delete cascade,
+  user_id uuid not null default auth.uid() references public.profiles(id) on delete cascade,
+  emoji text not null check (emoji in ('❤️','😂','😮','😢','🔥','👏')),
+  created_at timestamptz not null default now(),
+  primary key (message_id, user_id));
+create index on public.dm_reactions (user_id);
+alter table public.dm_reactions enable row level security;
+revoke all on public.dm_reactions from anon, authenticated;
+grant select, delete on public.dm_reactions to authenticated;
+grant insert (message_id, emoji), update (emoji) on public.dm_reactions to authenticated;
+create policy r on public.dm_reactions for select to authenticated
+  using (not app.blocked(user_id) and exists(select 1 from public.direct_messages m where m.id=message_id and auth.uid() in (m.sender_id, m.recipient_id)));
+create policy i on public.dm_reactions for insert to authenticated
+  with check (user_id=auth.uid() and exists(select 1 from public.direct_messages m where m.id=message_id and auth.uid() in (m.sender_id, m.recipient_id)
+    and not app.blocked(case when m.sender_id=auth.uid() then m.recipient_id else m.sender_id end)));
+create policy u on public.dm_reactions for update to authenticated using (user_id=auth.uid())
+  with check (user_id=auth.uid() and exists(select 1 from public.direct_messages m where m.id=message_id and auth.uid() in (m.sender_id, m.recipient_id)
+    and not app.blocked(case when m.sender_id=auth.uid() then m.recipient_id else m.sender_id end)));
+create policy d on public.dm_reactions for delete to authenticated using (user_id=auth.uid());
+create function app.dm_reaction_guard() returns trigger language plpgsql security definer set search_path='' as $$
+begin
+  perform app.require_social();
+  return new;
+end $$;
+revoke execute on function app.dm_reaction_guard() from public, anon, authenticated;
+create trigger dm_reaction_guard before insert or update on public.dm_reactions for each row execute function app.dm_reaction_guard();
+create trigger suspended before insert or update on public.dm_reactions for each row execute function app.block_suspended();
+alter publication supabase_realtime add table public.dm_reactions;

@@ -1,4 +1,4 @@
-// Reações nas mensagens das salas: uma por pessoa em cada mensagem; tocar de novo tira.
+// Reações nas mensagens (salas e privado): uma por pessoa em cada mensagem; tocar de novo tira.
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { sb, me, q } from '../../lib/sb.js';
 import { run } from '../../ui/index.jsx';
@@ -8,7 +8,7 @@ const NAMES = ['Amei', 'Engraçado', 'Chocante', 'Triste', 'Pegando fogo', 'Palm
 const name = (e) => NAMES[EMOJIS.indexOf(e)];
 
 /** `list` são as mensagens na tela; busca as reações da mais antiga em diante. */
-export function useReactions(channelId, list) {
+export function useReactions(channelId, list, name_ = 'message_reactions') {
   const [map, setMap] = useState({}); // { idDaMensagem: { idDaPessoa: emoji } }
   const [online, setOnline] = useState(0);
   const first = list?.length ? Math.min(...list.map((m) => m.id)) : 0;
@@ -20,10 +20,12 @@ export function useReactions(channelId, list) {
 
   useEffect(() => {
     const change = ({ new: r }) => put(r.message_id, r.user_id, r.emoji);
-    const on = { schema: 'public', table: 'message_reactions' };
-    const live = sb.channel(`reactions:${channelId}:${Date.now()}`)
-      .on('postgres_changes', { ...on, event: 'INSERT', filter: 'channel_id=eq.' + channelId }, change)
-      .on('postgres_changes', { ...on, event: 'UPDATE', filter: 'channel_id=eq.' + channelId }, change)
+    const on = { schema: 'public', table: name_ };
+    // No privado não há sala para filtrar: o banco só entrega o que é das minhas conversas.
+    const scope = name_ === 'message_reactions' ? { filter: 'channel_id=eq.' + channelId } : {};
+    const live = sb.channel(`reactions:${name_}:${channelId}:${Date.now()}`)
+      .on('postgres_changes', { ...on, ...scope, event: 'INSERT' }, change)
+      .on('postgres_changes', { ...on, ...scope, event: 'UPDATE' }, change)
       // Exclusões não aceitam filtro no realtime; chega só a chave.
       .on('postgres_changes', { ...on, event: 'DELETE' }, ({ old: r }) => put(r.message_id, r.user_id, null))
       .subscribe((s) => s === 'SUBSCRIBED' && setOnline((n) => n + 1));
@@ -34,7 +36,9 @@ export function useReactions(channelId, list) {
     if (!first) return;
     let alive = true;
     // Sem as reações a conversa continua: não há aviso de erro.
-    q(sb.from('message_reactions').select('message_id,user_id,emoji').eq('channel_id', channelId).gte('message_id', first)
+    let query = sb.from(name_).select('message_id,user_id,emoji').gte('message_id', first);
+    if (name_ === 'message_reactions') query = query.eq('channel_id', channelId);
+    q(query
       .order('message_id', { ascending: false }).limit(1000))
       .then((rows) => {
         if (!alive) return;
@@ -55,7 +59,7 @@ export function useReactions(channelId, list) {
     put(mid, me.id, after);
     run(async () => {
       try {
-        const table = () => sb.from('message_reactions');
+        const table = () => sb.from(name_);
         await q(!after ? table().delete().eq('message_id', mid).eq('user_id', me.id)
           : before ? table().update({ emoji: after }).eq('message_id', mid).eq('user_id', me.id)
             : table().insert({ message_id: mid, emoji: after }));

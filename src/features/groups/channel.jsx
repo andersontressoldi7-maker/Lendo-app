@@ -12,6 +12,7 @@ import { BookMsg, BOOK_FIELDS, bookText } from '../../ui/bookmsg.jsx';
 import { useQuoted, Quote, ReplyBar, Mentions, Suggest } from '../../ui/reply.jsx';
 import { useReactions, ReactionBar, ReactionPicker } from './reactions.jsx';
 import { markSeen } from './rooms.js';
+import { useGestures } from '../../ui/gestures.js';
 
 const SIZE = 30;
 const FIELDS = 'id,user_id,content,created_at,reply_to,profiles!messages_user_id_fkey(id,username,display_name,avatar_url),' + BOOK_FIELDS;
@@ -62,6 +63,9 @@ function Chat({ room, member, reload }) {
   }, [room.group_id]);
   const reactions = useReactions(room.id, list);
   const canTalk = status.social && !member.is_muted;
+  const gestures = useGestures();
+  const answer = (m) => { setReplying(m); setSelected(null); setTimeout(() => input.current?.focus(), 50); };
+  const copy = (m) => { setSelected(null); navigator.clipboard?.writeText(m.content).then(() => toast('Texto copiado'), () => toast('Não deu para copiar.', 'error')); };
   useEffect(() => { if (list?.length) markSeen(room.id, Math.max(...list.map((m) => m.id))); }, [list]);
   const [busy, act] = useBusy();
   const [loadingOld, actOld] = useBusy();
@@ -167,14 +171,14 @@ function Chat({ room, member, reload }) {
           <>
             {error && <Loading error={error} onRetry={() => resync.current()} />}
             {more && <button class="btn small ghost" disabled={loadingOld} onClick={older}>{loadingOld ? 'Carregando…' : 'Mensagens anteriores'}</button>}
-            {list.some((m) => m.user_id !== me.id) && <p class="report-tip">Toque em ⋯ para reagir, responder ou denunciar. Use @ para mencionar alguém.</p>}
+            {list.some((m) => m.user_id !== me.id) && <p class="report-tip">Segure a mensagem para reagir. Arraste para o lado para responder. Use @ para mencionar.</p>}
             {!list.length && <Empty title="Nenhuma mensagem ainda">Comece a conversa.</Empty>}
             {list.map((m) => {
               const mine = m.user_id === me.id;
               return (
                 <div key={m.id} id={'msg-' + m.id} class={'g-msg' + (mine ? ' mine' : '')}>
                   {!mine && <Avatar user={m.profiles} size={30} />}
-                  <div class="g-bubble">
+                  <div class="g-bubble" {...gestures({ onHold: () => setSelected(m), onReply: canTalk ? () => answer(m) : null })}>
                     <div class="row">
                       <b class="context grow g-clip">{mine ? 'Você' : m.profiles?.display_name}<OwnerTag id={m.user_id} /></b>
                       <button class="g-dots" aria-label="Opções da mensagem" onClick={() => setSelected(m)}><Icon name="more" size={18} /></button>
@@ -208,7 +212,8 @@ function Chat({ room, member, reload }) {
       {selected && (
         <Sheet title="Mensagem" onClose={() => setSelected(null)}>
           {canTalk && <ReactionPicker value={reactions.mine(selected.id)} onPick={(e) => { reactions.toggle(selected.id, e); setSelected(null); }} />}
-          {status.social && !member.is_muted && <button class="btn" onClick={() => { setReplying(selected); setSelected(null); setTimeout(() => input.current?.focus(), 50); }}>Responder no grupo</button>}
+          {status.social && !member.is_muted && <button class="btn" onClick={() => answer(selected)}>Responder no grupo</button>}
+          <button class="btn ghost" onClick={() => copy(selected)}>Copiar texto</button>
           {status.social && selected.user_id !== me.id && <button class="btn ghost" onClick={() => { setSelected(null); go(`/dm/${selected.user_id}?from=${selected.id}`); }}>Responder no privado</button>}
           {(selected.user_id === me.id || ehModeracao(member)) && <button class="btn danger" onClick={() => remove(selected)}>Apagar mensagem</button>}
           {selected.user_id !== me.id && <button class="btn ghost" onClick={() => { setReporting(selected); setSelected(null); }}>Denunciar mensagem</button>}

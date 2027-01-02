@@ -8,3 +8,4 @@
 .flash{animation:flash 1.2s ease}
 @keyframes flash{30%{background:color-mix(in srgb,var(--sage) 28%,transparent);border-radius:14px}}
 .g-channel:has(.reply-bar) .g-chat,.dm:has(.reply-bar) .dm-chat{padding-bottom:160px}
+.dm-bubble,.g-bubble{touch-action:pan-y;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
