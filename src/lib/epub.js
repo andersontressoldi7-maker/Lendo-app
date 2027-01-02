@@ -1,6 +1,7 @@
 // "Enviar para o Kindle": monta o livro em EPUB no aparelho e abre o compartilhar do celular.
 import { Capacitor } from '@capacitor/core';
 import { Share } from '@capacitor/share';
+import { EmailComposer } from 'capacitor-email-composer';
 import { Filesystem, Directory } from '@capacitor/filesystem';
 
 const utf8 = new TextEncoder();
@@ -49,15 +50,22 @@ export function buildEpub({ title, author, chapters }) {
 const fileName = (title) => (String(title || '').replace(/[^\p{L}\p{N} ._-]/gu, '').trim().slice(0, 80) || 'livro') + '.epub';
 const base64 = (blob) => new Promise((ok, fail) => { const r = new FileReader(); r.onload = () => ok(r.result.split(',')[1]); r.onerror = () => fail(r.error); r.readAsDataURL(blob); });
 
-export async function sendToKindle(book) {
+/** Gera o EPUB e entrega: com `email`, abre o app de e-mail já preenchido; sem, abre o compartilhar (app Kindle). Na web, baixa o arquivo. */
+export async function sendToKindle(book, email) {
   if (!book.chapters.some((c) => c.paras.length)) throw new Error('O livro ainda não tem texto.');
   const blob = buildEpub(book), name = fileName(book.title);
-  if (Capacitor.isNativePlatform()) {
-    const { uri } = await Filesystem.writeFile({ path: name, data: await base64(blob), directory: Directory.Cache });
-    await Share.share({ files: [uri], dialogTitle: 'Escolha o app Kindle' }).catch((e) => { if (!/cancel|abort/i.test(e?.message || '')) throw new Error('Não foi possível compartilhar o livro.'); });
-  } else {
+  if (!Capacitor.isNativePlatform()) {
     const a = Object.assign(document.createElement('a'), { href: URL.createObjectURL(blob), download: name });
     a.click();
     setTimeout(() => URL.revokeObjectURL(a.href), 10000);
+    return;
+  }
+  const { uri } = await Filesystem.writeFile({ path: name, data: await base64(blob), directory: Directory.Cache });
+  const cancelou = (e) => /cancel|abort/i.test(e?.message || '');
+  if (email) {
+    await EmailComposer.open({ to: [email], subject: book.title, attachments: [{ type: 'absolute', path: decodeURIComponent(uri.replace(/^file:\/\//, '')) }] })
+      .catch((e) => { if (!cancelou(e)) throw new Error('Não foi possível abrir o e-mail.'); });
+  } else {
+    await Share.share({ files: [uri], dialogTitle: 'Escolha o app Kindle' }).catch((e) => { if (!cancelou(e)) throw new Error('Não foi possível compartilhar o livro.'); });
   }
 }

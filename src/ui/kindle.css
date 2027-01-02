@@ -1,0 +1,5 @@
+.kd-label, .kd-title { display: block; font-weight: 600; margin: 14px 0 6px; }
+.kd-steps { margin: 0; padding-left: 20px; line-height: 1.5; }
+.kd-steps li { margin-bottom: 6px; }
+#kd-email { width: 100%; box-sizing: border-box; }
+.sheet form > .btn { width: 100%; margin-top: 14px; }

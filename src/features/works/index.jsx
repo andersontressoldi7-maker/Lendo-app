@@ -11,7 +11,7 @@ import { AiTag } from '../write/Ai.jsx';
 import { READ_ONLY } from '../family/index.jsx';
 import { WorkCover } from './List.jsx';
 import { FIELDS, average } from './data.js';
-import { sendToKindle } from '../../lib/epub.js';
+import { askKindle } from '../../ui/kindle.jsx';
 import { Reading, ReadingLoading, useResume, paragraphs } from '../reader/reading.jsx';
 
 const markKey = (id) => `lendo-obra-${me.id}-${id}`;
@@ -60,7 +60,7 @@ export function Work({ id }) {
           <button type="button" class="btn ghost" onClick={() => go('/escrever/' + work.writing_id)}>Editar meu livro</button>
           <button type="button" class="btn ghost" onClick={() => run(async () => {
             const all = await q(sb.from('publication_chapters').select('n,title,content').eq('publication_id', id).order('n'));
-            await sendToKindle({ title: work.title, author: work.author?.display_name, chapters: all.map((c) => ({ title: c.title, paras: paragraphs(c.content) })) });
+            await askKindle({ title: work.title, author: work.author?.display_name, chapters: all.map((c) => ({ title: c.title, paras: paragraphs(c.content) })) });
           })}>Enviar para o Kindle</button>
         </> : status.social ? <ReviewForm work={work} review={mine} onDone={reload} /> : <p class="notice">{READ_ONLY}</p>}
         {(own ? reviews : others).map((r) => (

@@ -1,5 +1,5 @@
 // Escrever o próprio livro: capítulos privados que salvam sozinhos.
-import { sendToKindle } from '../../lib/epub.js';
+import { askKindle } from '../../ui/kindle.jsx';
 import { paragraphs } from '../reader/reading.jsx';
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { sb, me, q } from '../../lib/sb.js';
@@ -115,7 +115,7 @@ function Book({ book, chapters, pub, reload }) {
         {pub && <button type="button" class="btn ghost" onClick={() => go('/obra/' + pub.id)}>Ver como os leitores veem</button>}
         <p class="muted">{pub ? 'O que você mudar aqui só aparece para os leitores depois de atualizar a publicação.' : 'Seus capítulos são privados até você publicar.'}</p>
         <button type="button" class="btn ghost" onClick={present}>Apresentar no feed</button>
-        {total > 0 && <button type="button" class="btn ghost" onClick={() => run(() => sendToKindle({ title: title.trim() || book.title, author: me.display_name, chapters: chapters.map((c) => ({ title: c.title, paras: paragraphs(c.content) })) }))}>Enviar para o Kindle</button>}
+        {total > 0 && <button type="button" class="btn ghost" onClick={() => run(() => askKindle({ title: title.trim() || book.title, author: me.display_name, chapters: chapters.map((c) => ({ title: c.title, paras: paragraphs(c.content) })) }))}>Enviar para o Kindle</button>}
         {publishing && <PublishSheet book={book} title={title.trim() || book.title} synopsis={synopsis} chapters={chapters} pub={pub} onClose={() => setPublishing(false)} onDone={reload} />}
         <button type="button" class="btn link" onClick={remove}>Apagar livro</button>
       </div>
