@@ -1765,3 +1765,16 @@ grant execute on function public.mcp_user(text) to service_role;
 
 -- Ficha do livro: respostas do passo a passo.
 alter table public.writings add column plan jsonb not null default '{}' check (jsonb_typeof(plan) = 'object' and pg_column_size(plan) < 8000);
+
+-- Explorar: cada vez que o engajamento dobra vale 12 horas de novidade.
+alter table public.posts add column if not exists hot double precision not null default 0;
+create or replace function app.set_post_hot() returns trigger language plpgsql set search_path='' as $$
+begin
+  new.hot := extract(epoch from new.created_at)/43200 + ln(1 + greatest(new.likes_count,0) + 2*greatest(new.replies_count,0))/ln(2);
+  return new;
+end $$;
+drop trigger if exists zz_post_hot on public.posts;
+create trigger zz_post_hot before insert or update of likes_count, replies_count, created_at, hot on public.posts
+  for each row execute function app.set_post_hot();
+update public.posts set hot = 0;
+create index if not exists posts_hot_idx on public.posts (hot desc, id desc) where parent_post_id is null;
