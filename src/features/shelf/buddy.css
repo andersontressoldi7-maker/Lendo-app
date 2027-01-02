@@ -1,0 +1,36 @@
+.bd{display:flex;align-items:flex-end;gap:12px}
+.bd-art{display:block;flex:none;line-height:0}
+.bd-art svg{width:100%;height:auto}
+.bd-pet{flex:none;background:none;border:0;padding:0;cursor:pointer;transform-origin:50% 100%}
+.bd-pet:active{transform:scale(1.07,.94)}
+.bd-pet.m2{animation:bd-hop .7s ease-out}
+@keyframes bd-hop{40%{transform:translateY(-8px)}}
+@media (prefers-reduced-motion:reduce){.bd-pet.m2{animation:none}}
+.bd-bubble{position:relative;flex:1;min-width:0;background:var(--card);border:1px solid var(--line);border-radius:18px 18px 18px 4px;padding:12px 14px 6px}
+.bd-bubble p{margin:0;line-height:1.4}
+.bd-foot{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.bd-foot b{color:var(--muted);font-size:13px}
+.bd-talk{background:none;border:0;padding:8px 2px;color:var(--forest);font:inherit;font-weight:700;cursor:pointer}
+.bd-back{align-self:flex-start}
+.bd-talklog{display:flex;flex-direction:column;gap:10px;flex:1 1 auto;min-height:130px;overflow-y:auto;overscroll-behavior:contain}
+.bd-talklog>*{flex:none}
+.bd-ask,.bd-prefs,.sheet>.bd-input{flex:none}
+.bd-it{display:flex;gap:8px;align-items:flex-start}
+.bd-it>div{background:var(--card2);border-radius:4px 16px 16px 16px;padding:10px 12px;min-width:0}
+.bd-it p{margin:0;line-height:1.45;overflow-wrap:anywhere}
+.bd-me{align-self:flex-end;max-width:85%;background:var(--fill);color:#fff;border-radius:16px 16px 4px 16px;padding:9px 13px;overflow-wrap:anywhere}
+.bd-actions{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.bd-actions button{background:var(--card);border:1px solid var(--line);border-radius:99px;padding:7px 12px;color:var(--forest);font:inherit;font-size:14px;font-weight:600;cursor:pointer}
+.bd-ask{display:flex;flex-direction:column;gap:10px;border-top:1px solid var(--line);padding-top:10px}
+.bd-groups{display:flex;gap:16px;overflow-x:auto;scrollbar-width:none}
+.bd-groups button{flex:none;background:none;border:0;border-bottom:2px solid transparent;padding:4px 0;color:var(--muted);font:inherit;font-size:14px;font-weight:600;cursor:pointer}
+.bd-groups button.on{color:var(--ink);border-bottom-color:var(--forest)}
+.bd-chips{display:flex;flex-wrap:wrap;gap:6px;max-height:24dvh;overflow-y:auto}
+.bd-input{display:flex;gap:8px}
+.bd-input input{flex:1;min-width:0}
+.sheet .bd-input>button.btn,.bd-input button.btn{width:auto;flex:0 0 auto;margin:0;min-height:44px;padding:0 18px}
+.bd-input input{width:100%;min-height:44px}
+.bd-chips .chip{min-height:36px;padding:6px 13px;font-size:14px}
+.bd-prefs{display:flex;justify-content:center;gap:20px}
+.bd-prefs .btn{margin:0;padding:2px 0;font-size:13px}
+.sheet:has(.bd-talklog){height:88dvh;gap:10px;padding-bottom:calc(10px + var(--sab))}

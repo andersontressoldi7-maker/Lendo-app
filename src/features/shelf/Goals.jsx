@@ -6,6 +6,7 @@ import { fail } from '../../ui/validate.js';
 import { day, year } from './data.js';
 import { Hero, WeekTiles, Challenge, QuickLog, Chart, Badges, Ranking, Titles, level } from './Journey.jsx';
 import { Starter } from './Starter.jsx';
+import { Buddy } from './Buddy.jsx';
 import { loadGoals, saveGoals, setDay, streaks } from './goals-data.js';
 import { Label } from './parts.jsx';
 import { ReadSheet, useOnRead } from './ReadLog.jsx';
@@ -161,6 +162,7 @@ export function Goals() {
     <>
       {header}
       <div class="page">
+        <Buddy goals={goals} log={log} now={now} finished={finished} xp={stats.xp} onLog={() => setRegistering(true)} onGoals={() => setEditing(true)} />
         <Hero today={today} goals={goals} streak={run_} log={log} onEdit={() => setEditing(true)} />
         <QuickLog books={now} log={log} />
         <Starter days={log.size} />
