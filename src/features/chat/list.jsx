@@ -2,7 +2,7 @@ import { OwnerTag } from '../../ui/owner.jsx';
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { sb, me, q } from '../../lib/sb.js';
 import { go } from '../../lib/router.js';
-import { Header, Icon, Avatar, Sheet, Loading, Empty, useAsync } from '../../ui/index.jsx';
+import { Header, Icon, Avatar, Sheet, Loading, Empty, Filters, useAsync } from '../../ui/index.jsx';
 import { useLive } from './live.js';
 import { shortWhen } from './time.js';
 
@@ -19,6 +19,7 @@ export function Messages() {
   const latest = useRef(0);
   const [typed, setTyped] = useState('');
   const [term, setTerm] = useState('');
+  const [only, setOnly] = useState('all');
   useEffect(() => { const t = setTimeout(() => setTerm(typed.trim()), 300); return () => clearTimeout(t); }, [typed]);
 
   const load = () => {
@@ -35,7 +36,7 @@ export function Messages() {
       <Header title="Mensagens" right={<button class="icon" onClick={() => setPicking(true)} aria-label="Nova conversa"><Icon name="plus" /></button>} />
       <div class="page dm-list">
         <label class="dm-search"><Icon name="search" size={18} /><input type="search" value={typed} onInput={(e) => setTyped(e.target.value)} maxLength={60} placeholder="Buscar pessoas ou mensagens" aria-label="Buscar pessoas ou mensagens" /></label>
-        {term ? <Results term={term} /> : !rows ? <Loading error={error} onRetry={retry} /> : (
+        {term ? <Results term={term} only={only} setOnly={setOnly} /> : !rows ? <Loading error={error} onRetry={retry} /> : (
           <>
             {error && <Loading error={error} onRetry={retry} />}
             {!rows.length && (
@@ -90,13 +91,16 @@ function Snippet({ text, term }) {
   return <>{start > 0 && '…'}{text.slice(start, i)}<mark>{text.slice(i, i + term.length)}</mark>{text.slice(i + term.length)}</>;
 }
 
-function Results({ term }) {
+function Results({ term, only, setOnly }) {
   const [data, reload, error] = useAsync(() => search(term), [term]);
   if (!data) return <Loading error={error} onRetry={reload} />;
-  const { people, messages } = data;
-  if (!people.length && !messages.length) return <Empty title="Nada encontrado">Tente outro nome ou outra palavra.</Empty>;
+  if (!data.people.length && !data.messages.length) return <Empty title="Nada encontrado">Tente outro nome ou outra palavra.</Empty>;
+  const people = only === 'messages' ? [] : data.people;
+  const messages = only === 'people' ? [] : data.messages;
   return (
     <>
+      {(only !== 'all' || data.people.length > 0 && data.messages.length > 0) && <Filters items={[['all', 'Tudo'], ['people', 'Pessoas'], ['messages', 'Mensagens']]} value={only} onChange={setOnly} label="Mostrar" />}
+      {!people.length && !messages.length && <p class="muted center">Nada em {only === 'people' ? 'Pessoas' : 'Mensagens'} com essa busca.</p>}
       {people.length > 0 && <h3 class="dm-section">Pessoas</h3>}
       {people.map((p) => (
         <button key={p.id} class="card row dm-item" onClick={() => go('/dm/' + p.id)}>
@@ -123,10 +127,18 @@ function NewChat({ onClose }) {
   const [term, setTerm] = useState('');
   useEffect(() => { const t = setTimeout(() => setTerm(typed.trim()), 300); return () => clearTimeout(t); }, [typed]);
   const [people, reload, error] = useAsync(() => q(sb.rpc('dm_contacts', { term })), [term]);
+  const [only, setOnly] = useState('all');
+  const [talks] = useAsync(() => q(sb.rpc('dm_conversations', { max_rows: 500 })), []);
+  const talked = new Set(talks?.map((c) => c.other_id));
+  const shown = only === 'all' || !term ? people : people?.filter((p) => talked.has(p.id) === (only === 'old'));
+  // Só faz sentido quando há os dois tipos no resultado.
+  const mixed = talks && people?.some((p) => talked.has(p.id)) && people.some((p) => !talked.has(p.id));
   const open = (path) => { onClose(); go(path); };
   return (
     <Sheet title="Nova conversa" onClose={onClose}>
       <input type="search" value={typed} onInput={(e) => setTyped(e.target.value)} placeholder="Buscar por nome ou @usuário" aria-label="Buscar pessoa" />
+      {term && (mixed || only !== 'all') && <Filters items={[['all', 'Todos'], ['old', 'Já conversei'], ['new', 'Sem conversa']]} value={only} onChange={setOnly} />}
+      {people?.length > 0 && !shown.length && <p class="muted center">Ninguém nesse filtro.</p>}
       {!people ? <Loading error={error} onRetry={reload} /> : !people.length ? (
         term ? <p class="muted center">Ninguém encontrado. Só aparecem pessoas que você segue e que seguem você.</p> : (
           <>
@@ -134,7 +146,7 @@ function NewChat({ onClose }) {
             <button class="btn ghost" onClick={() => open('/search')}>Procurar pessoas</button>
           </>
         )
-      ) : people.map((p) => (
+      ) : shown.map((p) => (
         <button key={p.id} class="card row dm-item" onClick={() => open('/dm/' + p.id)}>
           <Avatar user={face(p)} />
           <span class="grow"><b class="dm-clip">{p.display_name}</b><span class="muted dm-clip">@{p.username}</span></span>

@@ -75,12 +75,16 @@ const plain = (t) => (t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').
 function Collection({ data, reload }) {
   const [term, setTerm] = useState('');
   const [skip, setSkip] = useState(0);
+  const [bookId, setBookId] = useState('');
   const t = plain(term.trim());
-  const found = t ? data.filter((x) => plain([x.content, x.book?.title, x.book?.author].join(' ')).includes(t)) : data;
+  const books = [...new Map(data.map((x) => [String(x.book_id), x.book?.title || 'Sem título']))].sort((a, b) => a[1].localeCompare(b[1], 'pt-BR'));
+  const book = books.some(([id]) => id === bookId) ? bookId : ''; // apagou a última citação do livro escolhido
+  const mine = book ? data.filter((x) => String(x.book_id) === book) : data;
+  const found = t ? mine.filter((x) => plain([x.content, x.book?.title, x.book?.author].join(' ')).includes(t)) : mine;
   const today = quoteOfDay(data, skip);
   return (
     <>
-      {data.length > 1 && !t && (
+      {data.length > 1 && !t && !book && (
         <section class="card st-stack rv-season">
           <span class="context">Para relembrar</span>
           <p class="mt-quote rv-big">“{today.content}”</p>
@@ -92,6 +96,11 @@ function Collection({ data, reload }) {
         </section>
       )}
       {data.length > 3 && <input type="search" value={term} placeholder="Buscar no texto, livro ou autor" aria-label="Buscar nas citações" onInput={(e) => setTerm(e.target.value)} />}
+      {books.length > 1 && (
+        <select class="pick" aria-label="Filtrar por livro" value={book} onChange={(e) => setBookId(e.target.value)}>
+          <option value="">Todos os livros</option>{books.map(([id, title]) => <option key={id} value={id}>{title}</option>)}
+        </select>
+      )}
       {!found.length && <p class="muted">Nenhuma citação com esse texto.</p>}
       {found.map((x) => <Item key={x.id} x={x} reload={reload} showBook />)}
     </>

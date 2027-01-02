@@ -59,7 +59,7 @@ function Results({ kind, term = '', genre = '', pace = '' }) {
   }, [kind, term, genre, pace]);
   return (
     <List list={list} title={term || genre || pace ? 'Nada por aqui ainda' : kind === 'marathon' ? 'Nenhuma maratona aberta agora' : 'Nenhum grupo aberto ainda'}>
-      {term ? 'Tente outro nome.' : 'Que tal criar o primeiro?'}
+      {term ? (genre || pace ? 'Tente outro nome ou tire os filtros.' : 'Tente outro nome.') : 'Que tal criar o primeiro?'}
     </List>
   );
 }
@@ -98,6 +98,7 @@ export function GroupsHome() {
   const [filter, setFilter] = useState(lastFilter);
   const [text, setText] = useState('');
   const [term, setTerm] = useState('');
+  const [only, setOnly] = useState({ genre: '', pace: '' }); // filtros da busca, separados dos do Descobrir
   useEffect(() => { const t = setTimeout(() => setTerm(text.trim()), 350); return () => clearTimeout(t); }, [text]);
   const change = (t) => { lastTab = t; setTab(t); };
   const pick = (f) => { lastFilter = f; setFilter(f); };
@@ -110,10 +111,20 @@ export function GroupsHome() {
       } />
       <div class="page g-find">
         <input type="search" placeholder="Buscar grupo pelo nome" aria-label="Buscar grupo pelo nome" value={text} onInput={(e) => setText(e.target.value)} />
+        {term && (
+          <div class="row">
+            <select class="pick grow" aria-label="Estilo" value={only.genre} onChange={(e) => setOnly({ ...only, genre: e.target.value })}>
+              <option value="">Todo estilo</option>{GENRES.map(([g]) => <option key={g} value={g}>{g}</option>)}
+            </select>
+            <select class="pick grow" aria-label="Ritmo" value={only.pace} onChange={(e) => setOnly({ ...only, pace: e.target.value })}>
+              <option value="">Todo ritmo</option>{PACES.map(([k, l]) => <option key={k} value={k}>{l}</option>)}
+            </select>
+          </div>
+        )}
       </div>
       {!term && <Tabs items={[['mine', 'Meus grupos'], ['find', 'Descobrir'], ['marathon', 'Maratonas']]} value={tab} onChange={change} />}
       <div class="page">
-        {term ? <Results key="busca" term={term} /> : (
+        {term ? <Results key={'busca' + only.genre + only.pace} term={term} genre={only.genre} pace={only.pace} /> : (
           <>
             {tab === 'mine' ? <Mine onDiscover={() => change('find')} /> : tab === 'find' ? <Discover filter={filter} set={pick} /> : <Results key="maratona" kind="marathon" />}
             <button type="button" class="btn ghost" onClick={() => go('/join')}><Icon name="users" size={18} />Tenho um convite</button>

@@ -5,7 +5,7 @@ import { useEffect, useState } from 'preact/hooks';
 import { sb, q, me } from '../../lib/sb.js';
 import { go } from '../../lib/router.js';
 import { status } from '../../lib/status.js';
-import { Header, Icon, Avatar, Cover, Tabs, Sheet, Loading, Empty, run, useAsync, toast } from '../../ui/index.jsx';
+import { Header, Icon, Avatar, Cover, Tabs, Filters, Sheet, Loading, Empty, run, useAsync, toast } from '../../ui/index.jsx';
 import { useCursor, useKept, forget, page, PERSON } from './data.js';
 import { block } from './PostCard.jsx';
 import { Posts, More, Saved } from './lists.jsx';
@@ -133,34 +133,48 @@ export function Profile({ id }) {
   );
 }
 
+const ALL = 5;
 const clean = (s) => s.replace(/["\\%*]/g, '').trim();
 
 export function Search() {
-  const [tab, setTab] = useKept('search-tab', 'people');
+  const [tab, setTab] = useKept('search-tab', 'all');
   const [input, setInput] = useKept('search-input', '');
   const [term, setTerm] = useState(() => clean(input));
   useEffect(() => { const t = setTimeout(() => setTerm(clean(input)), 350); return () => clearTimeout(t); }, [input]);
-  const people = tab === 'people';
   const list = useCursor(async (c) => {
     if (!term) return [];
     const like = `"%${term}%"`;
-    if (!people) return q(page(sb.from('books').select('*').or(`title.ilike.${like},author.ilike.${like}`), c));
     const name = `"%${term.replace(/^@/, '')}%"`;
-    return q(page(sb.from('profiles').select(PERSON + ',created_at').or(`username.ilike.${name},display_name.ilike.${name}`), c));
+    const books = (size) => q(page(sb.from('books').select('*').or(`title.ilike.${like},author.ilike.${like}`), c, { size }));
+    const people = (size) => q(page(sb.from('profiles').select(PERSON + ',created_at').or(`username.ilike.${name},display_name.ilike.${name}`), c, { size }));
+    if (tab === 'books') return books();
+    if (tab === 'people') return people();
+    // Tudo: só os primeiros de cada um; o resto fica no filtro de cada tipo.
+    return (await Promise.all([people(ALL), books(ALL)])).flat();
   }, [term, tab], { keep: `search:${tab}:${term}` });
+  const found = { people: list.items.filter((x) => x.username), books: list.items.filter((x) => x.title) };
+  const row = (x) => x.username
+    ? <Person key={x.id} user={x} />
+    : <button class="fd-plain row fd-line" key={'b' + x.id} onClick={() => go('/book/' + x.id)}>
+      <Cover book={x} width={44} /><span class="grow"><b>{x.title}</b><br /><span class="muted">{x.author}</span></span>
+    </button>;
   return (
     <>
       <Header title="Buscar" />
-      <div class="page"><input type="search" autofocus={!input} placeholder="Pessoas ou livros" value={input} onInput={(e) => setInput(e.target.value)} aria-label="Buscar" /></div>
-      <Tabs items={[['people', 'Pessoas'], ['books', 'Livros']]} value={tab} onChange={setTab} />
+      <div class="page">
+        <input type="search" autofocus={!input} placeholder="Pessoas ou livros" value={input} onInput={(e) => setInput(e.target.value)} aria-label="Buscar" />
+        {term && <Filters items={[['all', 'Tudo'], ['people', 'Pessoas'], ['books', 'Livros']]} value={tab} onChange={setTab} label="Mostrar" />}
+      </div>
       {!term ? <Empty title="O que você procura?">Digite um nome, usuário, título ou autor.</Empty> : (
         <div class="page">
-          {list.items.map((x) => x.username
-            ? <Person key={x.id} user={x} />
-            : x.title && <button class="fd-plain row fd-line" key={x.id} onClick={() => go('/book/' + x.id)}>
-              <Cover book={x} width={44} /><span class="grow"><b>{x.title}</b><br /><span class="muted">{x.author}</span></span>
-            </button>)}
-          <More list={list} empty="Nada encontrado" hint={people ? 'Confira o nome digitado.' : 'A busca mostra livros já cadastrados no Lendo.'} />
+          {tab === 'all' ? [['people', 'Pessoas', 'Ver mais pessoas'], ['books', 'Livros', 'Ver mais livros']].map(([k, title, see]) => found[k].length > 0 && (
+            <section key={k} class="fd-found">
+              <h3>{title}</h3>
+              {found[k].map(row)}
+              {found[k].length === ALL && <button type="button" class="btn ghost small" onClick={() => setTab(k)}>{see}</button>}
+            </section>
+          )) : found[tab].map(row)}
+          <More list={list} empty="Nada encontrado" hint={tab === 'books' ? 'A busca mostra livros já cadastrados no Lendo.' : 'Confira o nome digitado.'} />
         </div>
       )}
     </>
