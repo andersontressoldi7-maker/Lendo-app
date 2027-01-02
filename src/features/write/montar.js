@@ -149,10 +149,13 @@ function tirarMargens(pags, corpo, entre) {
   };
   const chave = (t) => soLetras(t.replace(/\b[ivxl]+\b/gi, ''));
   const numero = (t) => { const m = t.match(/^[-–—[( |·•]*(?:p[aá]g(?:ina|\.)?\s*)?(\d{1,4}|[ivxl]+)(?:\s*(?:de|\/)\s*\d+)?[-–—\]) |·•]*$/i); return m ? m[1] : null; };
-  const rep = new Map(), desloc = new Map();
+  const rep = new Map(), desloc = new Map(), noMeio = new Map(), topo = new Map();
+  // cabeçalho em maiúsculas "CAPÍTULO 1. NOME    1.6. SEÇÃO": o começo se repete no alto das páginas
+  const corrido = (p, l, i) => i === 0 && l.y > p.H * 0.85 && l.h <= corpo * 1.05 && /^(CAP[IÍ]TULO|AP[EÊ]NDICE)\s+[\dA-Z]+\.\s+\P{Ll}+$/u.test(l.t) ? l.t.slice(0, 22) : null;
   pags.forEach((p, n) => {
     p.ls.forEach((l, i) => {
-      if (!naMargem(p, p.ls, i)) return;
+      const c = corrido(p, l, i); if (c) topo.set(c, (topo.get(c) || 0) + 1);
+      if (!naMargem(p, p.ls, i)) { const m = chave(l.t); if (m) noMeio.set(m, (noMeio.get(m) || 0) + 1); return; }
       const num = numero(l.t), k = chave(l.t);
       if (num && /^\d+$/.test(num)) desloc.set(num - n, (desloc.get(num - n) || 0) + 1);
       else if (k) { const s = rep.get(k) || new Set(); rep.set(k, s.add(n)); }
@@ -176,6 +179,7 @@ function tirarMargens(pags, corpo, entre) {
   const FIM_DE_FRASE = /[.!?…,;:\-]["”»']?$/;
   pags.forEach((p, n) => {
     p.ls = p.ls.filter((l, i) => {
+      if (topo.get(corrido(p, l, i)) >= 2 || (corrido(p, l, i) && /\s\d+\.\d+\.?\s/.test(l.t))) { removidas++; return false; }
       if (!naMargem(p, p.ls, i) || l.h > corpo * (l.foto ? 1.4 : 1.2)) return true;
       const num = numero(l.t), borda = l.y > p.H * 0.9 || l.y < p.H * 0.09;
       let fora = false;
@@ -183,7 +187,7 @@ function tirarMargens(pags, corpo, entre) {
       // cabeçalho com número de página, que muda a cada capítulo
       else if (i === 0 && /^(\d+\s+\P{Ll}+|\P{Ll}+\s+\d+)$/u.test(l.t) && !CAP.test(l.t)) fora = true;
       // só sai o que está em letra menor ou separado do texto e não parece frase
-      else if (rep.get(chave(l.t))?.size >= minimo && l.t.length < 90 && (l.h < corpo * 0.95 || (!FIM_DE_FRASE.test(l.t) && l.t.length < cheia * 0.75 && (isolada(p.ls, i) || duplo(p.ls, i))))) { fora = true; textos.add(l.t.replace(/^\d+\s*|\s*\d+$/g, '')); }
+      else if (rep.get(chave(l.t))?.size >= minimo && !(noMeio.get(chave(l.t)) >= 2) && l.t.length < 90 && (l.h < corpo * 0.95 || (!FIM_DE_FRASE.test(l.t) && l.t.length < cheia * 0.75 && (isolada(p.ls, i) || duplo(p.ls, i))))) { fora = true; textos.add(l.t.replace(/^\d+\s*|\s*\d+$/g, '')); }
       if (fora) removidas++;
       return !fora;
     });
@@ -218,7 +222,8 @@ function separarNotas(pags, corpo, entre) {
     while (s > 0 && p.ls[s - 1].h < corpo * 0.9 && p.ls[s - 1].y < p.H * 0.5) s--;
     while (s < p.ls.length && !marca.test(p.ls[s].t)) s++;
     if (s === p.ls.length || s === 0) continue;
-    if (p.ls[s - 1].y - p.ls[s].y < entre * 1.1 && p.ls[s - 1].h < corpo * 0.9) continue;
+    // lista numerada no meio de um texto em letra menor não é nota: a nota é menor que a linha acima dela
+    if (p.ls[s].h > p.ls[s - 1].h * 0.92) continue;
     const notas = [];
     for (const l of p.ls.slice(s)) {
       const m = l.t.match(marca);
@@ -283,6 +288,7 @@ export function montar(pags, { marcadores = [] } = {}) {
   if (colunas.length) avisos.push(`Há páginas em duas colunas (${faixas(colunas)}). Confira a ordem do texto.`);
   if (capDuvida) avisos.push('Há letra grande no começo de capítulo. Confira a primeira palavra de cada um.');
 
+  for (const p of pags) for (const l of p.ls) l.t = juntarEspacadas(l.t, vocab);
   let todas = pags.flatMap((p) => p.ls);
   const corpo = mediana(todas.map((l) => l.h));
   const gaps = [];
@@ -291,12 +297,16 @@ export function montar(pags, { marcadores = [] } = {}) {
 
   const { removidas, textos } = tirarMargens(pags, corpo, entre);
   if (textos.length) avisos.push(`Tirei cabeçalhos ou rodapés repetidos: ${textos.slice(0, 4).map((t) => `“${t}”`).join(', ')}${textos.length > 4 ? '…' : ''}.`);
+  const antes = pags.flatMap((p) => p.ls);
   const sumario = tirarSumario(pags);
+  const ficaram = new Set(pags.flatMap((p) => p.ls));
+  const indice = antes.filter((l) => !ficaram.has(l)).map((l) => soLetras(l.t));
   if (sumario.length) avisos.push(`O sumário (página ${faixas(sumario)}) ficou de fora.`);
   const notas = separarNotas(pags, corpo, entre);
   if (notas) avisos.push(`${notas} ${notas === 1 ? 'nota de rodapé foi colocada' : 'notas de rodapé foram colocadas'} logo depois do parágrafo, entre colchetes.`);
   const comMarcadores = aplicarMarcadores(pags, marcadores) >= 2;
   marcarNumerais(pags, entre);
+  marcarDestaques(pags, corpo, entre);
   todas = pags.flatMap((p) => p.ls);
 
   // largura normal de uma linha cheia, medida a partir da margem esquerda da página
@@ -332,21 +342,23 @@ export function montar(pags, { marcadores = [] } = {}) {
   let idx = 0;
   for (const ls of grupos) ls.forEach((l, i) => {
     const a = ls[i - 1], k = idx++;
-    const grande = l.h > corpo * (l.foto ? 1.45 : 1.25) && /\p{L}|^\d+$/u.test(l.t) && !(l.foto && /^\p{Ll}/u.test(l.t));
+    const grande = !l.destaque && l.h > corpo * (l.foto ? 1.45 : 1.25) && /\p{L}|^\d+$/u.test(l.t) && !(l.foto && /^\p{Ll}/u.test(l.t));
     const cabe = l.t.length <= LIM_TITULO && !/\.{4,}|[,;]$/.test(l.t);
-    const titulo = l.capitulo || (cabe && !l.t.endsWith('.') && (CAP.test(l.t) || (grande && !comMarcadores))) || (ant?.titulo && grande && cabe);
+    // um título só continua na linha de baixo se ela tiver o mesmo tamanho de letra
+    const espaco = a && a.y - l.y > entre * 1.35;
+    const titulo = l.capitulo || (cabe && !l.destaque && !l.t.endsWith('.') && ((CAP.test(l.t) && !/^\p{Ll}/u.test(l.t) && !(a && /[\p{Ll},]$/u.test(a.t) && !espaco && Math.abs(a.h - l.h) < l.h * 0.05)) || (grande && !comMarcadores))) || (ant?.titulo && grande && cabe && (CAP.test(ant.t) || Math.abs(l.h - ant.h) < ant.h * 0.1));
     const solto = !titulo && grande && cabe;
     const recuo = l.x - l.base > corpo * 0.8;
-    const espaco = a && a.y - l.y > entre * 1.35;
     // verso: pelo menos duas quebras de propósito seguidas, sem travessão de fala
     const verso = ant && !ant.titulo && !FALA.test(l.t) && ant.proposital && !/\p{Ll}[-\u00AD\u2010]$/u.test(ant.t) && (todas[k - 2]?.proposital || l.proposital)
       && !(recuo && marcado && FIM.test(ant.t) && l.x - ant.x > corpo * 0.8)
       // linha cheia logo depois de uma fala curta é a narração seguinte, não um verso
       && !(FALA.test(ant.t) && FIM.test(ant.t) && !l.proposital);
     const fala = ant && FALA.test(l.t) && /^[—–―]\s*[\p{Lu}¿¡"“]/u.test(l.t) && FIM.test(ant.t);
-    const novo = !ant || titulo || solto || ant.titulo || ant.solto || espaco || (!verso && (recuo || fala || (FALA.test(ant.t) && FIM.test(ant.t) && ant.proposital && /^\p{Lu}/u.test(l.t)) || ((!marcado || !a) && FIM.test(ant.t) && ant.proposital)));
+    const novo = l.destaque ? !(ant?.destaque) : ant?.destaque || !ant || titulo || solto || ant.titulo || ant.solto || espaco || (!verso && (recuo || fala || (FALA.test(ant.t) && FIM.test(ant.t) && ant.proposital && /^\p{Lu}/u.test(l.t)) || ((!marcado || !a) && FIM.test(ant.t) && ant.proposital)));
     let bloco;
-    if (titulo) blocos.push(bloco = { titulo: true, t: l.t });
+    if (titulo && ant?.titulo && !CAP.test(ant.t) && Math.abs(l.h - ant.h) < ant.h * 0.1) (bloco = blocos.at(-1)).t += ' ' + l.t;
+    else if (titulo) blocos.push(bloco = { titulo: true, t: l.t, h: l.h });
     else if (novo) blocos.push(bloco = { t: l.t });
     else {
       bloco = blocos.at(-1);
@@ -365,7 +377,47 @@ export function montar(pags, { marcadores = [] } = {}) {
   });
   if (duvidas) avisos.push(`Confira palavras com hífen no fim da linha (${duvidas} em dúvida).`);
   if (versos) avisos.push('Mantive as quebras de linha onde parece haver versos. Confira.');
+  rebaixarSubtitulos(blocos, indice);
   return { chapters: capitulos(blocos, avisos), avisos, removidas };
+}
+
+// frase de abertura em letra maior (várias linhas, com ponto no fim)
+function marcarDestaques(pags, corpo, entre) {
+  for (const p of pags) {
+    let grupo = [];
+    const fechar = () => {
+      const t = grupo.map((l) => l.t).join(' ');
+      if (grupo.length >= 2 && t.length > 60 && /[.!?…]["”»')]?$/.test(t)) for (const l of grupo) l.destaque = true;
+      grupo = [];
+    };
+    for (const l of p.ls) {
+      const a = grupo.at(-1);
+      if (a && (Math.abs(l.h - a.h) > a.h * 0.06 || a.y - l.y > l.h * 2 || a.y <= l.y)) fechar();
+      if (l.h > corpo * 1.08 && !l.capitulo && !CAP.test(l.t)) grupo.push(l); else fechar();
+    }
+    fechar();
+  }
+}
+
+// havendo títulos grandes (capítulos) e muitos menores (seções), os menores ficam dentro do capítulo
+function rebaixarSubtitulos(blocos, indice) {
+  const titulos = blocos.filter((b) => b.titulo && b.h);
+  const grande = Math.max(0, ...titulos.map((b) => b.h).filter((h) => titulos.filter((x) => Math.abs(x.h - h) < h * 0.06).length >= 5));
+  // ficam como capítulo: o que está no sumário e o nome que vem junto do número ou de "Capítulo 1"
+  const listado = (t) => { const k = soLetras(t); return k.length > 4 && indice.includes(k); };
+  const menores = titulos.filter((b) => b.h < grande * 0.72 && !CAP.test(b.t) && !blocos[blocos.indexOf(b) - 1]?.titulo && !listado(b.t));
+  if (menores.length > (titulos.length - menores.length)) for (const b of menores) b.titulo = false;
+}
+
+// "F O N T E S" -> "FONTES"; com várias palavras, separa pelas palavras que o próprio livro usa
+function juntarEspacadas(t, vocab) {
+  return t.replace(/^\d(?: \d){1,3}$/, (m) => m.replace(/ /g, '')).replace(/(?<!\p{L})\p{L}(?: \p{L}){3,}(?!\p{L})/gu, (m) => {
+    const s = m.replace(/ /g, ''), baixo = s.toLowerCase(), melhor = [[]];
+    for (let i = 1; i <= s.length; i++) for (let j = Math.max(0, i - 20); j < i; j++) {
+      if (melhor[j] && i - j > 1 && vocab.has(baixo.slice(j, i)) && (!melhor[i] || melhor[j].length + 1 < melhor[i].length)) melhor[i] = [...melhor[j], s.slice(j, i)];
+    }
+    return melhor[s.length]?.join(' ') || s;
+  }).replace(/^(cap[ií]tulo|parte) (\d) (\d)$/iu, '$1 $2$3');
 }
 
 // blocos {t, titulo, notas} -> capítulos dentro dos limites do banco

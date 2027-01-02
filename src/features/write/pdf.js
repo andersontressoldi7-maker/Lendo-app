@@ -20,6 +20,8 @@ const embaralhado = (texto) => {
 };
 const ilegivel = (texto) => {
   const m = medir(texto);
+  // página com muitos comandos (livro de programação, índice) parece embaralhada, mas está certa
+  if ((texto.match(/\\[a-zA-Z]{3,}/g) || []).length >= 5) return m.lixo > 0.2;
   return m.lixo > 0.003 || (m.palavras > 25 && m.comuns < 0.04 && embaralhado(texto) > 0.15);
 };
 
@@ -89,9 +91,11 @@ export async function extrair(pdfjs, data, { password, progresso, ocr, signal, f
           itens.push({ s: i.str, x, y: vp.height - y, w: i.width, h: i.height || Math.hypot(c, d) });
         }
         const chars = itens.reduce((s, i) => s + i.s.trim().length, 0);
-        const ops = (await page.getOperatorList()).fnArray;
-        const imagem = ops.some((f) => f === pdfjs.OPS.paintImageXObject || f === pdfjs.OPS.paintInlineImageXObject || f === pdfjs.OPS.paintImageMaskXObject);
-        lidas.push({ n, W: vp.width, H: vp.height, itens, chars, imagem, texto: itens.map((i) => i.s).join(' ') });
+        const ops = await page.getOperatorList();
+        // texto invisível por cima da foto é o reconhecimento feito por outro programa
+        const invisivel = ops.fnArray.some((f, k) => f === pdfjs.OPS.setTextRenderingMode && ops.argsArray[k][0] === 3);
+        const imagem = ops.fnArray.some((f) => f === pdfjs.OPS.paintImageXObject || f === pdfjs.OPS.paintInlineImageXObject || f === pdfjs.OPS.paintImageMaskXObject);
+        lidas.push({ n, W: vp.width, H: vp.height, itens, chars, imagem, invisivel, texto: itens.map((i) => i.s).join(' ') });
         page.cleanup();
       } catch (e) {
         parar(signal);
@@ -129,7 +133,7 @@ export async function extrair(pdfjs, data, { password, progresso, ocr, signal, f
         }
       }
     }
-    for (const p of lidas) if (!p.partes && p.imagem && p.chars >= 20 && !precisa.includes(p)) comCamada.push(p.n);
+    for (const p of lidas) if (!p.partes && p.imagem && p.invisivel && p.chars >= 20 && !precisa.includes(p)) comCamada.push(p.n);
 
     const marcadores = await lerMarcadores(doc);
     const pags = lidas.flatMap((p) => (p.partes
