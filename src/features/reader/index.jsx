@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from 'preact/hooks';
 import { sb, me, q } from '../../lib/sb.js';
 import { go } from '../../lib/router.js';
 import { ensureBook } from '../../lib/books.js';
+import { relevant } from '../../lib/fuzzy.js';
 import { Header, Icon, Loading, Sheet, Progress, ThemeButton, useAsync, run, toast } from '../../ui/index.jsx';
 import { changeStatus, syncPage } from '../shelf/data.js';
 import { BOOKS } from './books.js';
@@ -16,14 +17,14 @@ const posKey = (id) => 'lendo-ler-' + id;
 const Art = ({ b }) => <span class="rd-cover"><Scene id={b.id} /><span><b>{b.title}</b><small>{b.author}</small></span></span>;
 
 const KINDS = ['Tudo', 'Romance', 'Contos e narrativas', 'Poesia', 'Teatro'];
-const plain = (t) => t.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
 
 export function Library() {
   const [kind, setKind] = useState('Tudo');
   const [term, setTerm] = useState('');
   const started = (b) => !!load(posKey(b.id), null);
-  const list = BOOKS.filter((b) => (kind === 'Tudo' || b.kind === kind) && plain(b.title + ' ' + b.author).includes(plain(term.trim())))
-    .sort((a, b) => started(b) - started(a)); // o que já comecei aparece primeiro
+  const found = relevant(term, BOOKS.filter((b) => kind === 'Tudo' || b.kind === kind), (b) => b.title + ' ' + b.author);
+  // Sem busca, o que já comecei aparece primeiro; buscando, o mais parecido.
+  const list = term.trim() ? found : found.sort((a, b) => started(b) - started(a));
   return (
     <>
       <Header title="Ler no Lendo" />
