@@ -7,7 +7,6 @@ import { ReadingCard, NewShelfSheet, More } from './parts.jsx';
 import { useOnRead } from './ReadLog.jsx';
 import { DrawSheet } from './Draw.jsx';
 import { comma } from './insights.js';
-import { Tiles } from '../reader/Tiles.jsx';
 
 const select = () => sb.from('user_books').select('*, book:books(*)').eq('user_id', me.id);
 const recent = (query) => query.order('updated_at', { ascending: false }).order('book_id', { ascending: false });
@@ -102,7 +101,6 @@ export function Shelf() {
           {shelves.map((s) => <button type="button" key={s.id} class="chip" onClick={() => go('/shelves/' + s.id)}>{s.name} ({s.shelf_books?.[0]?.count || 0})</button>)}
           <button type="button" class="chip st-new" onClick={() => setAdding(true)}><Icon name="plus" size={16} />Nova estante</button>
         </div>
-        <Tiles />
         {drawing && <DrawSheet onClose={() => setDrawing(false)} />}
         {adding && <NewShelfSheet onClose={() => setAdding(false)} onCreated={(s) => go('/shelves/' + s.id)} />}
       </div>

@@ -107,7 +107,7 @@ export function GroupsHome() {
         {term ? <Results key="busca" term={term} /> : (
           <>
             {tab === 'mine' ? <Mine onDiscover={() => change('find')} /> : tab === 'find' ? <Discover filter={filter} set={pick} /> : <Results key="maratona" kind="marathon" />}
-            <button type="button" class="btn link" onClick={() => go('/join')}>Tenho um convite</button>
+            <button type="button" class="btn ghost" onClick={() => go('/join')}><Icon name="users" size={18} />Tenho um convite</button>
           </>
         )}
       </div>
