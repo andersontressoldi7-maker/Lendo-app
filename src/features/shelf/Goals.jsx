@@ -1,15 +1,15 @@
 import { useState } from 'preact/hooks';
 import { sb, me, q } from '../../lib/sb.js';
 import { go } from '../../lib/router.js';
-import { Header, Icon, Sheet, Loading, Progress, Cover, ThemeButton, useAsync, run, toast } from '../../ui/index.jsx';
+import { Header, Icon, Sheet, Loading, ThemeButton, useAsync, run, toast } from '../../ui/index.jsx';
 import { fail } from '../../ui/validate.js';
 import { day, year } from './data.js';
-import { Hero, WeekTiles, Challenge, QuickLog, Chart, Spines, Badges, Ranking, Titles, Projection } from './Journey.jsx';
+import { Hero, WeekTiles, Challenge, QuickLog, Chart, Badges, Ranking, Titles, level } from './Journey.jsx';
 import { Starter } from './Starter.jsx';
 import { loadGoals, saveGoals, setDay, streaks } from './goals-data.js';
 import { Label } from './parts.jsx';
 import { ReadSheet, useOnRead } from './ReadLog.jsx';
-import { MONTHS, forecast } from './insights.js';
+import { MONTHS } from './insights.js';
 import { quoteOfDay } from './Quotes.jsx';
 import { recapYear } from './Year.jsx';
 
@@ -26,13 +26,6 @@ async function load() {
   ]);
   return { y, goals, log: new Map(log.map((r) => [r.day, r])), read: finished.length, finished, month: finished.filter((u) => u.finished_at.startsWith(day().slice(0, 7))).length, now, quote: quoteOfDay(quotes), stats };
 }
-
-const Goal = ({ label, done, target, unit }) => (
-  <div class="mt-goal">
-    <div class="row"><span class="grow">{label}</span><b class={done >= target ? 'mt-ok' : ''}>{done}/{target} {unit}</b></div>
-    <Progress value={Math.min(100, Math.round((done * 100) / target))} />
-  </div>
-);
 
 function Calendar({ log, goals, onPick }) {
   const [offset, setOffset] = useState(0);
@@ -141,6 +134,14 @@ function GoalsSheet({ y, goals, onClose, onSaved }) {
   );
 }
 
+/** Detalhes recolhidos: abre ao tocar. */
+const Fold = ({ title, hint, children }) => (
+  <details class="jr-fold">
+    <summary><span class="grow">{title}</span>{hint && <span class="muted">{hint}</span>}</summary>
+    <div class="jr-fold-body">{children}</div>
+  </details>
+);
+
 export function Goals() {
   const [data, reload, error] = useAsync(load, []);
   const [picked, setPicked] = useState(null);
@@ -160,51 +161,37 @@ export function Goals() {
     <>
       {header}
       <div class="page">
-        <Hero today={today} goals={goals} streak={run_} stats={stats} log={log} />
-        <Projection log={log} read={read} finished={finished} />
+        <Hero today={today} goals={goals} streak={run_} log={log} onEdit={() => setEditing(true)} />
+        <QuickLog books={now} log={log} />
         <Starter days={log.size} />
-        <QuickLog books={now} />
-        <WeekTiles log={log} />
+        {season && <button type="button" class="btn ghost rv-season" onClick={() => go('/retrospectiva')}><Icon name="trophy" size={18} />Sua retrospectiva de {recapYear()}</button>}
+        <Challenge year={y} read={read} target={goals.yearly_books} finished={finished} month={month} monthTarget={goals.monthly_books} log={log} />
+
+        <Fold title="Histórico e calendário">
+          <WeekTiles log={log} />
+          <Chart log={log} />
+          <Calendar log={log} goals={goals} onPick={pick} />
+        </Fold>
+        <Fold title="Conquistas e nível" hint={`Nível ${level(stats.xp).n}`}>
+          <Titles xp={stats.xp} />
+          <Badges stats={stats} best={run_.best} />
+        </Fold>
+        <Fold title="Ranking da semana">
+          <Ranking joined={!!goals.in_rank} onChange={reload} />
+        </Fold>
+        <Fold title="Citações">
+          {quote && (
+            <button type="button" class="card st-stack rv-remember" onClick={() => go('/quotes')}>
+              <span class="context">Para relembrar</span>
+              <span class="rv-clip">“{quote.content}”</span>
+              <span class="muted">{[quote.book?.title, quote.page && `pág. ${quote.page}`].filter(Boolean).join(' · ')}</span>
+            </button>
+          )}
+          <button type="button" class="btn ghost" onClick={() => go('/quotes')}><Icon name="bookmark" size={18} />Minhas citações</button>
+        </Fold>
+
         <button type="button" class="btn ghost" onClick={() => go('/compartilhar')}><Icon name="share" size={18} />Compartilhar minha leitura</button>
-        <Challenge year={y} read={read} target={goals.yearly_books} finished={finished} />
-        <Titles xp={stats.xp} />
-        {season && (
-          <section class="card st-stack rv-season">
-            <h2>Sua retrospectiva de {recapYear()}</h2>
-            <p class="muted">Livros, páginas, favoritos e uma imagem para compartilhar.</p>
-            <button type="button" class="btn" onClick={() => go('/retrospectiva')}>Ver retrospectiva</button>
-          </section>
-        )}
-        <Ranking joined={!!goals.in_rank} onChange={reload} />
-        <Chart log={log} />
-
-        <section class="card st-stack">
-          <h2>Livros</h2>
-          {goals.monthly_books > 0 && <Goal label="Neste mês" done={month} target={goals.monthly_books} unit="" />}
-          <Spines books={finished} />
-          <button type="button" class="btn ghost" onClick={() => setEditing(true)}><Icon name="edit" size={18} />Editar metas</button>
-          {!season && <button type="button" class="btn ghost" onClick={() => go('/retrospectiva')}><Icon name="trophy" size={18} />Retrospectiva</button>}
-        </section>
-
-        <Calendar log={log} goals={goals} onPick={pick} />
-
-        <Badges stats={stats} best={run_.best} />
-
-        {now.length > 0 && <h2>Quando você termina</h2>}
-        {now.map((ub) => (
-          <button type="button" key={ub.book_id} class="card row mt-book" onClick={() => go('/book/' + ub.book_id)}>
-            <Cover book={ub.book} width={52} />
-            <span class="grow"><strong class="st-title">{ub.book.title}</strong><span class="muted st-block">{forecast(ub, log) || `Página ${ub.current_page}`}</span></span>
-          </button>
-        ))}
-        {quote && (
-          <button type="button" class="card st-stack rv-remember" onClick={() => go('/quotes')}>
-            <span class="context">Para relembrar</span>
-            <span class="rv-clip">“{quote.content}”</span>
-            <span class="muted">{[quote.book?.title, quote.page && `pág. ${quote.page}`].filter(Boolean).join(' · ')}</span>
-          </button>
-        )}
-        <button type="button" class="btn ghost" onClick={() => go('/quotes')}><Icon name="bookmark" size={18} />Minhas citações</button>
+        {!season && <button type="button" class="btn ghost" onClick={() => go('/retrospectiva')}><Icon name="trophy" size={18} />Retrospectiva</button>}
       </div>
       {picked && <DaySheet date={picked} row={log.get(picked)} onClose={() => setPicked(null)} onSaved={reload} />}
       {editing && <GoalsSheet y={y} goals={goals} onClose={() => setEditing(false)} onSaved={reload} />}

@@ -10,7 +10,8 @@ export function More({ list, empty, hint }) {
   return list.more ? <div class="center"><button class="btn ghost" onClick={list.loadMore}>Carregar mais</button></div> : null;
 }
 
-export function Posts({ filter, empty = 'Nenhuma publicação ainda', hint }) {
+/** `insert` entra depois do terceiro post (ou no fim, se houver menos). */
+export function Posts({ filter, empty = 'Nenhuma publicação ainda', hint, insert }) {
   const list = useCursor((c) => fetchPosts(filter, c), [filter.groupId, filter.userId, filter.bookId, filter.following, filter.top, filter.type], {
     keep: `posts:${filter.groupId || ''}:${filter.userId || ''}:${filter.bookId || ''}:${filter.following ? 1 : 0}:${filter.top ? 1 : 0}:${filter.type || ''}`,
     refresh: refreshPosts,
@@ -18,7 +19,9 @@ export function Posts({ filter, empty = 'Nenhuma publicação ainda', hint }) {
   const ops = listOps(list.update);
   return (
     <div>
-      {list.items.map((p) => <PostCard key={p.id} item={p} ops={ops} />)}
+      {list.items.slice(0, 3).map((p) => <PostCard key={p.id} item={p} ops={ops} />)}
+      {!list.busy && insert}
+      {list.items.slice(3).map((p) => <PostCard key={p.id} item={p} ops={ops} />)}
       <More list={list} empty={empty} hint={hint} />
     </div>
   );

@@ -261,3 +261,11 @@ main.has-fab.two{padding-bottom:calc(var(--nav) + 156px + var(--ad,0px))}
 .av-grid button{aspect-ratio:1;padding:0;border:1px solid var(--line,#ddd);border-radius:50%;overflow:hidden;background:none}
 .av-grid img{width:100%;height:100%;display:block}
 .cover>svg{display:block;width:100%;height:100%}
+/* Filtros das buscas: pílula pequena, área de toque de 48px. A margem negativa evita empurrar a lista. */
+.filters{display:flex;flex:none;gap:6px;overflow-x:auto;scrollbar-width:none;margin:-6px 0}
+.filters button{flex:none;display:flex;align-items:center;min-height:48px;min-width:48px;padding:0}
+.filters span{flex:1;padding:4px 12px;border:1px solid var(--line);border-radius:99px;color:var(--muted);font-size:13px;white-space:nowrap;text-align:center}
+.filters .on span{border-color:var(--sage);background:color-mix(in srgb,var(--sage) 18%,transparent);color:var(--ink);font-weight:600}
+select.pick{font-size:13px;color:var(--muted);padding:0 8px;min-width:0;text-overflow:ellipsis}
+.dm-list>.filters{margin:-8px 16px 0}
+.fd-found{display:flex;flex-direction:column;gap:12px}

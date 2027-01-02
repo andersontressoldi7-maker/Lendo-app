@@ -33,7 +33,7 @@ export function Prompt({ gid, book }) {
       <span class="context">Puxe um assunto</span>
       <p>{question}</p>
       <div class="row">
-        <button type="button" class="btn small" onClick={answer}><Icon name="comment" size={16} />Responder</button>
+        <button type="button" class="btn small ghost" onClick={answer}><Icon name="comment" size={16} />Responder</button>
         <button type="button" class="btn small ghost" onClick={() => go(`/compose?group=${gid}&type=poll`)}><Icon name="plus" size={16} />Criar enquete</button>
       </div>
     </section>

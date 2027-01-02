@@ -2,7 +2,7 @@ import { fail } from '../../ui/validate.js';
 import { useEffect, useState } from 'preact/hooks';
 import { sb, me, q } from '../../lib/sb.js';
 import { go } from '../../lib/router.js';
-import { Header, Icon, Avatar, Cover, Tabs, Loading, Empty } from '../../ui/index.jsx';
+import { Header, Icon, Avatar, Tabs, Loading, Empty } from '../../ui/index.jsx';
 import { PAGE, usePaged, More, useBusy, replace, hoje, dataBR, membros, tom } from './util.jsx';
 import { GENRES, PACES, emoji, paceName } from './styles.js';
 
@@ -25,7 +25,6 @@ const GroupRow = ({ g }) => (
         <span class="muted">{membros(g.members_count)}</span>
       </span>
     </span>
-    {g.books && <Cover book={g.books} width={44} />}
   </button>
 );
 
@@ -35,14 +34,14 @@ const List = ({ list, map = (x) => x, title, children }) => {
   return <>{list.items.map(map).filter(Boolean).map((g) => <GroupRow key={g.id} g={g} />)}<More list={list} /></>;
 };
 
-function Mine() {
+function Mine({ onDiscover }) {
   const list = usePaged(async (last) => {
     let s = sb.from('group_members').select(`group_id, joined_at, groups(${FIELDS})`).eq('user_id', me.id)
       .order('joined_at', { ascending: false }).order('group_id', { ascending: false }).limit(PAGE).limit(4, { referencedTable: 'groups.group_members' });
     if (last) s = s.or(`joined_at.lt."${last.joined_at}",and(joined_at.eq."${last.joined_at}",group_id.lt.${last.group_id})`);
     return q(s);
   });
-  return <List list={list} map={(r) => r.groups} title="Você ainda não está em um grupo">Toque em "Descobrir" para achar o seu.</List>;
+  return <List list={list} map={(r) => r.groups} title="Você ainda não está em um grupo">{onDiscover && <button type="button" class="btn" onClick={onDiscover}>Descobrir grupos</button>}</List>;
 }
 
 /** Grupos abertos (ou maratonas em andamento), do maior para o menor, com os filtros escolhidos. */
@@ -60,7 +59,7 @@ function Results({ kind, term = '', genre = '', pace = '' }) {
   }, [kind, term, genre, pace]);
   return (
     <List list={list} title={term || genre || pace ? 'Nada por aqui ainda' : kind === 'marathon' ? 'Nenhuma maratona aberta agora' : 'Nenhum grupo aberto ainda'}>
-      {term ? 'Tente outro nome.' : 'Que tal criar o primeiro?'}
+      {term ? (genre || pace ? 'Tente outro nome ou tire os filtros.' : 'Tente outro nome.') : 'Que tal criar o primeiro?'}
     </List>
   );
 }
@@ -99,26 +98,36 @@ export function GroupsHome() {
   const [filter, setFilter] = useState(lastFilter);
   const [text, setText] = useState('');
   const [term, setTerm] = useState('');
+  const [only, setOnly] = useState({ genre: '', pace: '' }); // filtros da busca, separados dos do Descobrir
   useEffect(() => { const t = setTimeout(() => setTerm(text.trim()), 350); return () => clearTimeout(t); }, [text]);
   const change = (t) => { lastTab = t; setTab(t); };
   const pick = (f) => { lastFilter = f; setFilter(f); };
   return (
     <>
-      <Header title="Grupos" noBack />
+      <Header title="Grupos" noBack right={
+        <button type="button" class="btn small" onClick={() => go('/group-new?kind=' + (tab === 'marathon' ? 'marathon' : 'club'))}>
+          <Icon name="plus" size={18} />{tab === 'marathon' ? 'Criar maratona' : 'Criar grupo'}
+        </button>
+      } />
       <div class="page g-find">
         <input type="search" placeholder="Buscar grupo pelo nome" aria-label="Buscar grupo pelo nome" value={text} onInput={(e) => setText(e.target.value)} />
+        {term && (
+          <div class="row">
+            <select class="pick grow" aria-label="Estilo" value={only.genre} onChange={(e) => setOnly({ ...only, genre: e.target.value })}>
+              <option value="">Todo estilo</option>{GENRES.map(([g]) => <option key={g} value={g}>{g}</option>)}
+            </select>
+            <select class="pick grow" aria-label="Ritmo" value={only.pace} onChange={(e) => setOnly({ ...only, pace: e.target.value })}>
+              <option value="">Todo ritmo</option>{PACES.map(([k, l]) => <option key={k} value={k}>{l}</option>)}
+            </select>
+          </div>
+        )}
       </div>
       {!term && <Tabs items={[['mine', 'Meus grupos'], ['find', 'Descobrir'], ['marathon', 'Maratonas']]} value={tab} onChange={change} />}
       <div class="page">
-        {term ? <Results key="busca" term={term} /> : (
+        {term ? <Results key={'busca' + only.genre + only.pace} term={term} genre={only.genre} pace={only.pace} /> : (
           <>
-            <div class="g-actions">
-              <button class="btn" onClick={() => go('/group-new?kind=' + (tab === 'marathon' ? 'marathon' : 'club'))}>
-                <Icon name="plus" size={18} />{tab === 'marathon' ? 'Criar maratona' : 'Criar grupo'}
-              </button>
-              <button class="btn ghost" onClick={() => go('/join')}><Icon name="users" size={18} />Tenho um convite</button>
-            </div>
-            {tab === 'mine' ? <Mine /> : tab === 'find' ? <Discover filter={filter} set={pick} /> : <Results key="maratona" kind="marathon" />}
+            {tab === 'mine' ? <Mine onDiscover={() => change('find')} /> : tab === 'find' ? <Discover filter={filter} set={pick} /> : <Results key="maratona" kind="marathon" />}
+            <button type="button" class="btn ghost" onClick={() => go('/join')}><Icon name="users" size={18} />Tenho um convite</button>
           </>
         )}
       </div>

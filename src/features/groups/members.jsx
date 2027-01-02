@@ -6,20 +6,14 @@ import { PAGE, usePaged, More, useBusy } from './util.jsx';
 
 const ROLES = { admin: 'Admin', moderator: 'Moderação', member: 'Membro' };
 
-/** Resumo na página do grupo: quem criou, quem entrou por último e quantos são. */
+/** Linha na página do grupo: quem entrou por último e quantos são. Toque abre a lista (que mostra quem criou). */
 export function People({ group, label, onOpen }) {
-  const [data] = useAsync(async () => {
-    const [owner, last] = await Promise.all([
-      q(sb.from('profiles').select('id,username,display_name,avatar_url').eq('id', group.owner_id).maybeSingle()),
-      q(sb.from('group_members').select('user_id,profiles!group_members_user_id_fkey(id,username,display_name,avatar_url)')
-        .eq('group_id', group.id).order('joined_at', { ascending: false }).limit(5)),
-    ]);
-    return { owner, last };
-  }, [group.id, group.members_count]);
+  const [data] = useAsync(() => q(sb.from('group_members').select('user_id,profiles!group_members_user_id_fkey(id,username,display_name,avatar_url)')
+    .eq('group_id', group.id).order('joined_at', { ascending: false }).limit(3)), [group.id, group.members_count]);
   return (
-    <button type="button" class="card g-people" onClick={onOpen}>
-      {data?.last.length > 0 && <span class="g-faces">{data.last.map((m) => <Avatar key={m.user_id} user={m.profiles} />)}</span>}
-      <span class="grow"><b class="g-block">{label}</b>{data?.owner && <span class="muted g-block">Criado por {data.owner.display_name}</span>}<span class="muted g-block">Ver quem participa</span></span>
+    <button type="button" class="g-people" onClick={onOpen}>
+      {data?.length > 0 && <span class="g-faces">{data.map((m) => <Avatar key={m.user_id} user={m.profiles} size={24} />)}</span>}
+      <b>{label}</b>
     </button>
   );
 }

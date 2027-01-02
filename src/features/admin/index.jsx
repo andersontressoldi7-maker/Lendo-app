@@ -2,7 +2,7 @@
 import { useEffect, useState } from 'preact/hooks';
 import { sb, q } from '../../lib/sb.js';
 import { go } from '../../lib/router.js';
-import { Header, Avatar, Sheet, Loading, Empty, useAsync, confirmar, toast, run } from '../../ui/index.jsx';
+import { Header, Avatar, Sheet, Loading, Empty, Filters, useAsync, confirmar, toast, run } from '../../ui/index.jsx';
 import { fail } from '../../ui/validate.js';
 import { status } from '../../lib/status.js';
 import { Thread, STATUS, stamp } from '../support/index.jsx';
@@ -151,14 +151,23 @@ function OpenReports() {
   );
 }
 
+const USER_FILTERS = [['all', 'Todos'], ['reports', 'Denunciados'], ['suspended', 'Suspensos'], ['is_admin', 'Admins']];
+const GROUP_FILTERS = [['all', 'Todos'], ['club', 'Clubes'], ['marathon', 'Maratonas'], ['closed', 'Fechados']];
+const inGroup = (g, k) => k === 'all' || (k === 'closed' ? g.is_closed : g.kind === k);
+
 function Users() {
+  const [only, setOnly] = useState('all');
+  // Com filtro, pede o máximo que o banco entrega (500), para não olhar só os 100 mais novos.
+  const max = only === 'all' ? 100 : 500;
   const [text, setText, term] = useTerm();
   const [picked, setPicked] = useState(null);
   return (
     <>
       <Search value={text} onInput={setText} label="Buscar por nome, usuário ou e-mail" />
-      <Load key={term} fn={() => rpc('admin_users', { term, max_rows: 100 })} deps={[term]} empty="Ninguém encontrado">{(users, reload) => <>
-        {users.map((u) => (
+      <Filters items={USER_FILTERS} value={only} onChange={setOnly} />
+      <Load key={term + max} fn={() => rpc('admin_users', { term, max_rows: max })} deps={[term, max]} empty="Ninguém encontrado">{(users, reload) => <>
+        {only !== 'all' && !users.some((u) => u[only]) && <Empty title="Ninguém nesse filtro" />}
+        {users.filter((u) => only === 'all' || u[only]).map((u) => (
           <button key={u.id} class="card row ad-user" onClick={() => setPicked({ ...u, reload })}>
             <Avatar user={{ display_name: u.display_name, avatar_url: u.avatar_url }} />
             <span class="grow">
@@ -178,10 +187,12 @@ function Users() {
 
 function Groups() {
   const [text, setText, term] = useTerm();
+  const [only, setOnly] = useState('all');
   return (
     <>
       <Search value={text} onInput={setText} label="Buscar grupo" />
-      <Load key={term} fn={() => rpc('admin_groups', { term })} deps={[term]} empty="Nenhum grupo">{(groups, reload) => groups.map((g) => (
+      <Filters items={GROUP_FILTERS} value={only} onChange={setOnly} />
+      <Load key={term} fn={() => rpc('admin_groups', { term })} deps={[term]} empty="Nenhum grupo">{(groups, reload) => !groups.some((g) => inGroup(g, only)) ? <Empty title="Nenhum grupo nesse filtro" /> : groups.filter((g) => inGroup(g, only)).map((g) => (
         <div key={g.id} class="card row">
           <span class="grow">
             <b>{g.name}</b>

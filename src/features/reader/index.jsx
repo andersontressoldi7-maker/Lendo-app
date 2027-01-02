@@ -4,7 +4,7 @@ import { sb, me, q } from '../../lib/sb.js';
 import { go } from '../../lib/router.js';
 import { ensureBook } from '../../lib/books.js';
 import { relevant } from '../../lib/fuzzy.js';
-import { Header, Icon, Loading, Sheet, Progress, ThemeButton, useAsync, run, toast } from '../../ui/index.jsx';
+import { Header, Icon, Loading, Sheet, Progress, ThemeButton, Filters, useAsync, run, toast } from '../../ui/index.jsx';
 import { changeStatus, syncPage } from '../shelf/data.js';
 import { BOOKS } from './books.js';
 import { Scene } from './art.jsx';
@@ -21,8 +21,10 @@ const KINDS = ['Tudo', 'Romance', 'Contos e narrativas', 'Poesia', 'Teatro'];
 export function Library() {
   const [kind, setKind] = useState('Tudo');
   const [term, setTerm] = useState('');
+  const [mine, setMine] = useState(false);
   const started = (b) => !!load(posKey(b.id), null);
-  const found = relevant(term, BOOKS.filter((b) => kind === 'Tudo' || b.kind === kind), (b) => b.title + ' ' + b.author);
+  const any = BOOKS.some(started);
+  const found = relevant(term, BOOKS.filter((b) => (kind === 'Tudo' || b.kind === kind) && (!mine || started(b))), (b) => b.title + ' ' + b.author);
   // Sem busca, o que já comecei aparece primeiro; buscando, o mais parecido.
   const list = term.trim() ? found : found.sort((a, b) => started(b) - started(a));
   return (
@@ -31,7 +33,7 @@ export function Library() {
       <div class="page">
         <p class="muted">{BOOKS.length} clássicos grátis para ler aqui mesmo, inclusive sem internet.</p>
         <input type="search" value={term} onInput={(e) => setTerm(e.target.value)} placeholder="Buscar por título ou autor" aria-label="Buscar livro" />
-        <div class="rd-kinds">{KINDS.map((k) => <button type="button" key={k} class={'rd-chip' + (k === kind ? ' on' : '')} aria-pressed={k === kind} onClick={() => setKind(k)}>{k}</button>)}</div>
+        <Filters items={[...(any ? [['mine', 'Comecei', mine]] : []), ...KINDS.map((k) => [k, k, k === kind])]} onChange={(k) => (k === 'mine' ? setMine(!mine) : setKind(k))} />
         {!list.length && <p class="muted">Nenhum livro encontrado.</p>}
         {list.map((b) => {
           const pos = load(posKey(b.id), null);
