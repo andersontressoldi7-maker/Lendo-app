@@ -51,6 +51,9 @@ if (mode === 'check') {
   const { tracks = [] } = await call(base + '/tracks', { headers: auth });
   for (const t of tracks) console.log(t.track, (t.releases || []).map((r) => `${r.name || ''} [${r.versionCodes || ''}] ${r.status}`).join(' | '));
   await call(base, { method: 'DELETE', headers: auth });
+  // Situação de cada versão na análise do Google (a lista de faixas acima não informa isso).
+  const { releases = [] } = await call(`${API}/tracks/${TRACK}/releases`, { headers: auth });
+  for (const r of releases) console.log('SITUACAO', r.releaseName, `[${(r.activeArtifacts || []).map((a) => a.versionCode)}]`, String(r.releaseLifecycleState).replace('RELEASE_LIFECYCLE_STATE_', ''));
   console.log('Acesso ao Google Play funcionando.');
 } else if (mode === 'upload') {
   const bundle = await call(base.replace('/androidpublisher/v3', '/upload/androidpublisher/v3') + '/bundles?uploadType=media', { method: 'POST', headers: { ...auth, 'content-type': 'application/octet-stream' }, body: readFileSync(file) });
