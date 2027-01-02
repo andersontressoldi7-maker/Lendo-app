@@ -137,6 +137,7 @@ function Chat({ c, m, name, onClose, onLog, onGoals, onName, onHide, keepOpen, o
   const [text, setText] = useState('');
   const [renaming, setRenaming] = useState(false);
   const seed = useRef(0);
+  const last = useRef(null);
   const end = useRef();
   // Mostra a última pergunta no alto, com a resposta logo abaixo.
   useEffect(() => {
@@ -145,12 +146,13 @@ function Chat({ c, m, name, onClose, onLog, onGoals, onName, onHide, keepOpen, o
   }, [talk]);
 
   const say = (question, out) => setTalk((t) => [...t, { me: true, text: question }, out]);
-  const ask = (id, label) => say(label || TOPICS[id].q, voiced(reply(id, c, ++seed.current), seed.current));
+  const ask = (id, label) => { last.current = id; say(label || TOPICS[id].q, voiced(reply(id, c, ++seed.current), seed.current)); };
   function send(e) {
     e.preventDefault();
     const asked = text.trim();
-    const out = answer(asked, c, ++seed.current);
+    const out = answer(asked, c, ++seed.current, last.current);
     if (!out) return;
+    last.current = out.id;
     say(asked, voiced(out, seed.current));
     setText('');
   }

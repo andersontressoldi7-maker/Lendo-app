@@ -14,5 +14,6 @@ export function speak(text, style, seed = 0) {
   const open = v.open[i % v.open.length], close = v.close[(i + 1) % v.close.length];
   // "Ah," e "Eis que" emendam na frase; os outros abrem uma frase nova.
   const body = /(,|:|que)$/.test(open) ? text.replace(/^([A-ZÀ-Ú])(?=[a-zà-ú ])/, (x) => x.toLowerCase()) : text;
-  return [open, body, close].filter(Boolean).join(' ');
+  // Sem repetir o mesmo grito dos dois lados, nem frase depois de ":" que chama os botões.
+  return [open, body, close === open || text.endsWith(':') ? '' : close].filter(Boolean).join(' ');
 }

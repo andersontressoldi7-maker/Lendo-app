@@ -1,4 +1,4 @@
-// O que a Paçoca sabe dizer. Sem IA: só contas e frases prontas em cima dos dados da própria pessoa.
+// O que a capivara sabe dizer. Sem IA: só contas e frases prontas em cima dos dados da própria pessoa.
 import { day, percent } from './data.js';
 import { streaks } from './goals-data.js';
 import { pace, duration, summarize } from './insights.js';
@@ -140,7 +140,7 @@ export const TOPICS = {
     const sizes = c.read.map((u) => u.book.total_pages).filter(Boolean), size = sizes.length ? sum(sizes, (x) => x) / sizes.length : 250;
     return { text: `Faltam ${books(rest)} para ${target}, e ${days(left_)} no ano. Com livros de umas ${Math.round(size)} páginas, dá cerca de ${pages(Math.ceil((rest * size) / left_))} por dia.`, actions: [GOALS] };
   } },
-  proximo: { q: 'O que leio agora?', group: 'Meus livros', keys: ['leio agora', 'proximo', 'indica', 'indicacao', 'sugere', 'sugestao', 'escolhe', 'recomenda', 'qual livro'], a: (c, seed) => {
+  proximo: { q: 'O que leio agora?', group: 'Meus livros', keys: ['leio agora', 'proximo', 'indica', 'indicacao', 'sugere', 'sugestao', 'escolhe', 'recomenda', 'qual livro', 'outro livro'], a: (c, seed) => {
     if (!c.want.length) return { text: 'Sua lista Quero Ler está vazia. Tem livros de graça para começar hoje mesmo.', actions: [to('Ler de graça', '/ler'), to('Explorar livros', '/discover')] };
     const u = pick(c.want, seed);
     return { text: `Eu iria de <b>${esc(u.book.title)}</b>${u.book.author ? `, de ${esc(u.book.author)}` : ''}. Está na sua lista Quero Ler.`, actions: [to('Ver o livro', '/book/' + u.book_id), { label: 'Outro', ask: 'proximo' }] };
@@ -185,7 +185,7 @@ export const TOPICS = {
     'Desafio de hoje: leia 3 páginas a mais do que ontem.',
     'Desafio de hoje: publique o que achou da sua leitura.',
   ], doy() + seed), actions: [TIMER] }) },
-  travei: { q: 'Não estou conseguindo ler', group: 'Um empurrão', keys: ['conseguindo', 'preguica', 'desanimei', 'desanimo', 'travei', 'ressaca', 'cansado', 'sem vontade', 'ajuda ler'], a: () => ({ text: 'Acontece com todo leitor. Experimente uma página só, em voz baixa, sem meta. Se o livro não estiver descendo, tudo bem trocar: abandonar também é uma escolha.', actions: [TIMER, { label: 'Sugere outro', ask: 'proximo' }] }) },
+  travei: { q: 'Não estou conseguindo ler', group: 'Um empurrão', keys: ['conseguindo', 'preguica', 'desanimei', 'desanimo', 'travei', 'ressaca', 'cansado', 'sem vontade', 'ajuda ler', 'consigo ler'], a: () => ({ text: 'Acontece com todo leitor. Experimente uma página só, em voz baixa, sem meta. Se o livro não estiver descendo, tudo bem trocar: abandonar também é uma escolha.', actions: [TIMER, { label: 'Sugere outro', ask: 'proximo' }] }) },
   frase: { q: 'Me lembra uma frase', group: 'Um empurrão', keys: ['frase', 'citacao', 'citacoes', 'trecho'], a: (c, seed) => {
     if (!c.quotes.length) return { text: 'Você ainda não guardou nenhuma citação.', actions: [to('Guardar uma', '/quotes')] };
     const x = pick(c.quotes, doy() + seed);
@@ -194,57 +194,172 @@ export const TOPICS = {
   nivel: { q: 'Qual meu nível?', group: 'Um empurrão', keys: ['nivel', 'pontos', 'xp', 'conquista', 'conquistas', 'titulo'], a: (c) => (c.lv
     ? { text: `Nível ${c.lv.n}: <b>${c.lv.name}</b>. Faltam ${c.lv.need - c.lv.into} pontos para o nível ${c.lv.n + 1}.` }
     : { text: 'Seu nível aparece em “Conquistas e nível”, aqui na aba Leitura.' }) },
-  registrar: { q: 'Como anoto uma leitura?', group: 'Como faz', keys: ['anoto', 'anotar', 'registro', 'registrar', 'li hoje', 'marcar'], a: () => ({ text: 'Toque em <b>Li hoje</b> no livro, diga em que página parou e salve. Os minutos e o cronômetro ficam logo abaixo.', actions: [LOG] }) },
-  importar: { q: 'Como importo um PDF?', group: 'Como faz', keys: ['pdf', 'importar', 'importo', 'arquivo', 'subir livro'], a: () => ({ text: 'Em <b>Escrever</b>, escolha importar e selecione o PDF. Confira o resultado antes de salvar.', actions: [to('Importar PDF', '/escrever/importar')] }) },
-  kindle: { q: 'Como mando pro Kindle?', group: 'Como faz', keys: ['kindle', 'amazon'], a: () => ({ text: 'Nos livros que dá para ler aqui no app, toque em enviar para o Kindle. Dá para ir pelo app Kindle ou por e-mail. A Amazon pode demorar alguns minutos.', actions: [to('Livros de graça', '/ler')] }) },
-  escrever: { q: 'Quero escrever um livro', group: 'Como faz', keys: ['escrever', 'escrevo', 'publicar meu', 'meu livro proprio', 'autor de'], a: () => ({ text: 'Dá para planejar, escrever por capítulos e publicar para outras pessoas lerem.', actions: [to('Abrir a área de escrita', '/escrever')] }) },
-  lembrete: { q: 'Quero um lembrete', group: 'Como faz', keys: ['lembrete', 'lembra de ler', 'avisa', 'notificacao', 'alarme'], a: () => ({ text: 'Em <b>Editar metas</b> você escolhe o horário do lembrete.', actions: [GOALS] }) },
+  registrar: { howto: true, q: 'Como anoto uma leitura?', group: 'Como faz', keys: ['anoto', 'anotar', 'registro', 'registrar', 'li hoje', 'marcar'], a: () => ({ text: 'Toque em <b>Li hoje</b> no livro, diga em que página parou e salve. Os minutos e o cronômetro ficam logo abaixo.', actions: [LOG] }) },
+  importar: { howto: true, q: 'Como importo um PDF?', group: 'Como faz', keys: ['pdf', 'importar', 'importo', 'arquivo', 'subir livro'], a: () => ({ text: 'Em <b>Escrever</b>, escolha importar e selecione o PDF. Confira o resultado antes de salvar.', actions: [to('Importar PDF', '/escrever/importar')] }) },
+  kindle: { howto: true, q: 'Como mando pro Kindle?', group: 'Como faz', keys: ['kindle', 'amazon'], a: () => ({ text: 'Nos livros que dá para ler aqui no app, toque em enviar para o Kindle. Dá para ir pelo app Kindle ou por e-mail. A Amazon pode demorar alguns minutos.', actions: [to('Livros de graça', '/ler')] }) },
+  escrever: { howto: true, q: 'Quero escrever um livro', group: 'Como faz', keys: ['escrever', 'escrevo', 'publicar meu', 'meu livro proprio', 'autor de'], a: () => ({ text: 'Dá para planejar, escrever por capítulos e publicar para outras pessoas lerem.', actions: [to('Abrir a área de escrita', '/escrever')] }) },
+  lembrete: { howto: true, q: 'Quero um lembrete', group: 'Como faz', keys: ['lembrete', 'lembra de ler', 'avisa', 'notificacao', 'alarme'], a: () => ({ text: 'Em <b>Editar metas</b> você escolhe o horário do lembrete.', actions: [GOALS] }) },
   oi: { q: 'Oi!', group: 'Conversar', keys: ['oi', 'oie', 'ola', 'bom dia', 'boa tarde', 'boa noite', 'e ai', 'opa'], a: (c) => ({ text: `${hello(c)} Que bom te ver. Tudo bem com você?`, actions: [{ label: 'Tudo bem', ask: 'bem' }, { label: 'Mais ou menos', ask: 'mal' }] }) },
   tudobem: { q: 'Tudo bem com você?', group: 'Conversar', keys: ['tudo bem', 'tudo bom', 'como vai', 'como voce esta', 'voce ta bem', 'como ta'], a: (c) => ({ text: mood(c) ? 'Tudo ótimo! Fico feliz quando você aparece. E você, como está?' : 'Agora melhor, com você aqui. E você, como está?', actions: [{ label: 'Tudo bem', ask: 'bem' }, { label: 'Mais ou menos', ask: 'mal' }] }) },
   bem: { keys: ['estou bem', 'to bem', 'tudo otimo', 'estou otimo', 'estou otima', 'estou feliz', 'animado', 'animada'], a: () => ({ text: 'Que bom! Aproveite o embalo: algumas páginas hoje?', actions: [TIMER, LOG] }) },
   mal: { calm: true, keys: ['triste', 'mais ou menos', 'estou mal', 'to mal', 'ansioso', 'ansiosa', 'sozinho', 'sozinha', 'dia ruim', 'chateado', 'chateada', 'cansado', 'cansada', 'estressado', 'estressada'], a: () => ({ text: 'Sinto muito. Vale conversar com alguém de confiança. Se quiser uma pausa, um livro leve pode fazer companhia, sem meta nenhuma. E se ficar pesado demais, o CVV atende pelo 188, de graça, a qualquer hora.' }) },
   cuidado: { calm: true, keys: [], a: () => ({ text: 'Sinto muito que esteja tão difícil. Você não precisa passar por isso sem ajuda. Ligue agora para o <b>CVV no 188</b>, de graça, a qualquer hora. Se houver perigo imediato, ligue <b>192</b> (SAMU) ou vá ao pronto-socorro. Chame também alguém de confiança para ficar com você.' }) },
   piada: { q: 'Conta uma piada', group: 'Conversar', keys: ['piada', 'me faz rir', 'engracado'], a: (c, seed) => ({ text: pick(['Por que o livro de matemática ficou preocupado? Porque tinha problemas demais.', 'Emprestei um livro e ele não voltou. Virou ficção: a história de que iam devolver.', 'Eu não durmo em cima do livro. Eu descanso os olhos no marcador.'], doy() + seed), actions: [{ label: 'Outra', ask: 'piada' }] }) },
-  curiosidade: { q: 'Me conta uma curiosidade', group: 'Conversar', keys: ['curiosidade', 'voce sabia', 'algo interessante'], a: (c, seed) => ({ text: pick(['Machado de Assis foi o primeiro presidente da Academia Brasileira de Letras.', 'Mary Shelley publicou Frankenstein em 1818, quando tinha 20 anos.', 'A primeira parte de Dom Quixote saiu em 1605.', 'Carolina Maria de Jesus escreveu Quarto de Despejo a partir dos diários dela.', 'A capivara é o maior roedor do mundo. Modéstia à parte.'], doy() + seed), actions: [{ label: 'Outra', ask: 'curiosidade' }] }) },
+  curiosidade: { q: 'Me conta uma curiosidade', group: 'Conversar', keys: ['curiosidade', 'voce sabia', 'algo interessante', 'algo curioso'], a: (c, seed) => ({ text: pick(['Machado de Assis foi o primeiro presidente da Academia Brasileira de Letras.', 'Mary Shelley publicou Frankenstein em 1818, quando tinha 20 anos.', 'A primeira parte de Dom Quixote saiu em 1605.', 'Carolina Maria de Jesus escreveu Quarto de Despejo a partir dos diários dela.', 'A capivara é o maior roedor do mundo. Modéstia à parte.'], doy() + seed), actions: [{ label: 'Outra', ask: 'curiosidade' }] }) },
   gosta: { q: 'Você gosta de ler?', group: 'Conversar', keys: ['gosta de ler', 'seu livro', 'voce le', 'livro favorito seu'], a: (c) => ({ text: c.reading[0] ? `Gosto! Agora quero saber de <b>${esc(c.reading[0].book.title)}</b>. O que está achando?` : 'Adoro. Principalmente quando você me conta o que está lendo.' }) },
   carinho: { keys: ['te amo', 'gosto de voce', 'fofa', 'linda', 'legal voce'], a: () => ({ text: 'Que carinho! Também gosto de ler com você.' }) },
   tchau: { keys: ['tchau', 'ate mais', 'ate logo', 'falou'], a: (c) => ({ text: `Até mais${c.you ? ', ' + esc(c.you) : ''}. Boa leitura!` }) },
   obrigado: { keys: ['obrigado', 'obrigada', 'valeu', 'brigado', 'vlw'], a: () => ({ text: 'Por nada. Estou aqui quando quiser.' }) },
-  quem: { keys: ['quem e voce', 'seu nome', 'voce e', 'inteligencia', 'robo'], a: () => ({ text: 'Sou seu bichinho de leitura. Não sou uma inteligência artificial: sei fazer contas com o que você anota e ajudar no app.' }) },
+  quem: { keys: ['quem e voce', 'seu nome', 'voce e uma ia', 'voce e um robo', 'voce e real', 'inteligencia', 'robo'], a: () => ({ text: 'Sou seu bichinho de leitura. Não sou uma inteligência artificial: sei fazer contas com o que você anota e ajudar no app.' }) },
 };
 
-export const reply = (id, c, seed = 0, extra) => ({ ...TOPICS[id].a(c, seed, extra), calm: !!TOPICS[id].calm });
+// Assuntos que só aparecem quando a pessoa digita (sem botão pronto).
+const say = (text, ...actions) => () => ({ text, actions });
+const any = (list, ...actions) => (c, seed) => ({ text: pick(list, doy() + seed), actions });
+const STEPS = (keys, text, ...actions) => ({ howto: true, keys, a: say(text, ...actions) });
+const CHAT = (keys, ...list) => ({ keys, a: any(list) });
 
+Object.assign(TOPICS, {
+  ajuda: { q: 'O que você sabe fazer?', keys: ['sabe fazer', 'pode fazer', 'o que voce faz', 'me ajuda', 'ajuda', 'como funciona voce', 'o que posso perguntar'], a: say('Sei contar da sua leitura (hoje, semana, mês, sequência, meta), indicar livro por gênero, explicar como fazer as coisas no app e bater um papo. Escreva do seu jeito.', { label: 'Como estou indo?', ask: 'resumo' }, { label: 'O que leio agora?', ask: 'proximo' }) },
+  li_hoje: { keys: ['li hoje', 'paginas li hoje', 'quanto li hoje'], a: (c) => (c.today ? { text: `Hoje você anotou ${pages(c.today.pages)} e ${c.today.minutes} minutos.` } : { text: 'Hoje você ainda não anotou leitura.', actions: [LOG] }) },
+  li_ontem: { keys: ['ontem'], a: (c) => { const r = c.log.get(day(noon(1))); return { text: r ? `Ontem: ${pages(r.pages)} e ${r.minutes} minutos.` : 'Não tem leitura anotada ontem.' }; } },
+  curto: { keys: ['livro curto', 'livro pequeno', 'livro fino', 'livro rapido', 'curtinho'], a: (c) => {
+    const u = c.want.filter((x) => x.book.total_pages).sort((a, b) => a.book.total_pages - b.book.total_pages)[0];
+    return u ? { text: `O mais curto da sua lista Quero Ler é <b>${esc(u.book.title)}</b>, com ${pages(u.book.total_pages)}.`, actions: [to('Ver o livro', '/book/' + u.book_id)] }
+      : { text: 'Bons e curtinhos: <b>O Pequeno Príncipe</b> e <b>A Metamorfose</b>.', actions: [to('Procurar livros', '/discover')] };
+  } },
+  ranking: STEPS(['ranking', 'placar', 'disputa'], 'O ranking da semana fica na aba Leitura. Ele conta pontos de leitura entre quem você segue e também participa. Entra quem quiser, e dá para sair.'),
+  adicionar: STEPS(['adiciono um livro', 'adicionar livro', 'adicionar na estante', 'colocar livro', 'cadastrar livro', 'add livro'], 'Na <b>Estante</b>, toque no <b>+</b> lá em cima e busque pelo nome, autor ou código de barras.', to('Adicionar livro', '/add-book')),
+  abandonar: STEPS(['abandono', 'abandonar', 'desistir do livro', 'parar de ler esse', 'nao quero mais ler'], 'Abra o livro e mude a situação para <b>Abandonado</b>. Sem culpa: trocar de livro faz parte.', to('Minha estante', '/shelf')),
+  avaliar: STEPS(['dou nota', 'dar nota', 'avaliar', 'avalio', 'estrelas', 'resenha'], 'Abra o livro na sua estante e toque nas estrelas. Para contar mais, publique uma resenha.', to('Minha estante', '/shelf')),
+  seguir: STEPS(['sigo alguem', 'seguir', 'acho meus amigos', 'procurar pessoas', 'achar pessoas', 'encontrar amigo'], 'Toque na lupa no alto do Início, procure pelo nome e toque em <b>Seguir</b> no perfil.', to('Procurar', '/search')),
+  entrar_grupo: STEPS(['entro num grupo', 'entrar grupo', 'entrar em um grupo', 'participar grupo', 'convite'], 'Em <b>Grupos</b>, abra <b>Descobrir</b>, escolha um e toque em <b>Entrar no grupo</b>. Com convite, use “Tenho um convite”.', to('Ver grupos', '/groups')),
+  criar_grupo: STEPS(['crio um grupo', 'criar grupo', 'criar um grupo', 'fazer um grupo', 'criar maratona'], 'Em <b>Grupos</b>, toque em <b>Criar grupo</b> e escolha o nome, o livro e se ele é aberto ou fechado.', to('Criar grupo', '/group-new')),
+  mensagem: STEPS(['mensagem', 'privado', 'inbox', 'direct', 'chamar alguem'], 'Vocês precisam se seguir. Depois, abra o perfil da pessoa e toque em <b>Mensagem</b>.', to('Mensagens', '/messages')),
+  comentar: STEPS(['comento', 'comentar', 'responder post', 'responder publicacao'], 'Toque no balãozinho embaixo da publicação, escreva e envie.', to('Ir para o início', '/')),
+  postar_foto: STEPS(['posto uma foto', 'postar foto', 'publicar foto', 'foto do trecho'], 'Toque em <b>Postar</b> e em <b>Foto do livro/trecho</b>.', to('Publicar', '/compose')),
+  perfil: STEPS(['minha foto', 'trocar foto', 'mudo minha foto', 'nome de usuario', 'minha bio', 'editar perfil', 'meu nome de usuario', 'avatar'], 'Em <b>Configurações</b> você troca foto ou avatar, nome, usuário e bio.', to('Abrir configurações', '/settings')),
+  escuro: STEPS(['modo escuro', 'tema escuro', 'modo claro', 'tema claro', 'tela clara', 'tela escura'], 'Toque na lua no alto, ou escolha em <b>Configurações → Aparência</b>.', to('Abrir configurações', '/settings')),
+  denunciar: STEPS(['denuncio', 'denunciar', 'denuncia', 'me incomodando', 'me ofendeu', 'me xingou', 'assedio'], 'Toque na bandeirinha da publicação (ou segure a mensagem no chat) e escolha <b>Denunciar</b>. Você também pode bloquear a pessoa no perfil dela. Se for com criança ou houver perigo, ligue também para o <b>Disque 100</b>.'),
+  bloquear: STEPS(['bloqueio', 'bloquear', 'desbloquear'], 'No perfil da pessoa, abra o menu e toque em <b>Bloquear</b>. Para desfazer, vá em Configurações.', to('Abrir configurações', '/settings')),
+  spoiler: STEPS(['spoiler'], 'Ao publicar, ligue <b>Contém spoiler</b> e diga até que página. Quem não chegou lá vê o texto coberto.'),
+  salvos: STEPS(['salvos', 'favoritar post', 'post salvo', 'posts salvos', 'guardei', 'salvei'], 'Os salvos ficam no seu <b>Perfil</b>, na aba <b>Salvos</b>.', to('Meu perfil', '/me')),
+  senha: STEPS(['senha', 'esqueci a senha', 'trocar senha', 'mudar senha'], 'Ainda não dá para trocar a senha por aqui. Peça ajuda ao suporte.', to('Falar com o suporte', '/support')),
+  enquete: STEPS(['enquete', 'votacao'], 'Toque em <b>Postar</b> e no ícone de enquete, escreva as opções e publique.', to('Publicar', '/compose')),
+  pro: STEPS(['anuncio', 'anuncios', 'propaganda', 'assinatura', 'lendo pro', 'premium', 'custa o pro'], 'O <b>Lendo Pro</b> tira os anúncios. O valor aparece na tela dele.', to('Ver o Lendo Pro', '/pro')),
+  familia: STEPS(['meus pais', 'responsavel', 'monitoramento', 'meu filho', 'controle dos pais', 'modo leitura'], 'Em <b>Família e monitoramento</b> o menor gera um código e o responsável vincula. O responsável vê conexões, nunca as mensagens.', to('Abrir', '/family')),
+  excluir: STEPS(['excluir conta', 'excluo minha conta', 'apagar conta', 'deletar conta', 'encerrar conta'], 'Fica em <b>Configurações</b>, no final: <b>Excluir conta</b>. Apaga tudo e não dá para desfazer.', to('Abrir configurações', '/settings')),
+  privacidade: STEPS(['meus dados', 'privacidade', 'vendem', 'vende meus dados', 'seguranca'], 'O Lendo não vende seus dados. Os detalhes estão na Política de privacidade, em Configurações.', to('Abrir configurações', '/settings')),
+  suporte: STEPS(['suporte', 'com erro', 'deu erro', 'bug', 'travou', 'nao funciona', 'nao abre', 'reclamacao', 'falar com alguem'], 'Conte o que aconteceu para o suporte. Se puder, diga em que tela foi.', to('Falar com o suporte', '/support')),
+  novidades: STEPS(['novidade', 'novidades', 'atualizacao', 'o que mudou'], 'Os avisos do app aparecem no <b>Início</b> e no perfil Lendo · Moderadores.', to('Ver o perfil oficial', '/oficial')),
+  capivara: STEPS(['mudo seu nome', 'mudar seu nome', 'trocar seu nome', 'um chapeu', 'seu chapeu', 'oculos', 'sua personalidade', 'fala como pirata', 'personalizar'], 'Aqui embaixo tem <b>Mudar o nome</b> e <b>Personalizar</b>: óculos, chapéus e o jeito de falar.'),
+
+  // Papo solto.
+  risada: CHAT(['kkk', 'haha', 'rsrs', 'hehe'], 'Gostei de ver você rindo!', 'Hehe. Agora conta o motivo.', 'Risada boa. Livro engraçado?'),
+  vago: CHAT(['sim', 'nao', 'talvez', 'ok', 'beleza', 'legal', 'show', 'entendi', 'hum', 'top', 'massa'], 'Combinado! Quer falar de livro?', 'Certo. Se quiser, me pergunte o que ler agora.', 'Beleza. Estou por aqui.'),
+  idade: CHAT(['quantos anos voce', 'sua idade', 'quando voce nasceu'], 'Cheguei ao Lendo há pouco tempo. Em anos de capivara, já li bastante.'),
+  onde: CHAT(['onde voce mora', 'de onde voce', 'sua casa'], 'Moro aqui no seu Lendo, bem entre a estante e a meta do ano.'),
+  comida: CHAT(['comida', 'voce come', 'fome', 'com fome', 'o que comer'], 'Eu vivo de capim e boas histórias. Se a fome for sua, coma alguma coisa e depois volte para o capítulo.'),
+  time: CHAT(['time', 'futebol', 'torce'], 'Torço para quem termina o capítulo. Nesse campeonato, estou com você.'),
+  cor: CHAT(['cor favorita', 'sua cor', 'cor preferida'], 'Verde, igual à capa do Lendo e a um bom capim.'),
+  dormir: CHAT(['sono', 'dormir', 'voce dorme', 'vou deitar', 'boa noite vou'], 'Descansar é importante. Umas páginas antes de dormir, se der vontade, e boa noite.'),
+  tedio: CHAT(['tedio', 'entediado', 'entediada', 'nada pra fazer', 'sem nada para fazer'], 'Tédio é ótima hora para começar um livro curto.', 'Que tal um desafio: 5 páginas agora?'),
+  criador: CHAT(['quem te criou', 'quem fez voce', 'quem criou', 'quem fez o app', 'dono do app'], 'Nasci dentro do Lendo, o app de quem gosta de ler. O perfil de quem criou tem o selo de criador do app.'),
+  amor: CHAT(['namorado', 'namorada', 'casa comigo', 'namora comigo', 'voce e solteira'], 'Meu coração é dos livros. Mas companhia de leitura eu sou de sobra.'),
+  cantar: CHAT(['canta', 'musica', 'cantar'], 'Minha voz de capivara não ajuda. Que tal uma música calma, sem letra, para ler junto?'),
+  festas: CHAT(['feliz ano novo', 'feliz natal', 'ano novo', 'natal', 'feliz aniversario', 'meu aniversario'], 'Que alegria! Que venha com saúde e muitos livros bons.'),
+  fds: CHAT(['fim de semana', 'final de semana', 'sextou', 'feriado'], 'Bom descanso! Dia livre combina com capítulo sem pressa.'),
+  escola: CHAT(['prova', 'estudar', 'escola', 'faculdade', 'trabalho chato'], 'Força! Faça uma parte de cada vez, e use a leitura como recompensa.'),
+  fora: CHAT(['politica', 'eleicao', 'presidente', 'religiao'], 'Desse assunto eu prefiro não dar palpite. De livros eu falo à vontade.'),
+  clima: CHAT(['vai chover', 'previsao', 'que calor', 'que frio', 'chovendo', 'chuva'], 'Não sei ver o tempo lá fora. Mas chuva, calor ou frio, um livro acompanha.'),
+  moeda: CHAT(['cara ou coroa'], 'Deu cara!', 'Deu coroa!'),
+  escolha: CHAT(['sim ou nao', 'devo'], 'Se for sobre ler mais um capítulo: sim. No resto, confie em você e, se for sério, converse com alguém de confiança.'),
+  agora: { keys: ['que horas', 'que dia e hoje', 'data de hoje', 'que dia'], a: () => { const d = new Date(); return { text: `Hoje é ${WEEK[d.getDay()]}, ${d.toLocaleDateString('pt-BR')}, e são ${d.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}.` }; } },
+});
+
+/** Jeito de escrever do celular para a palavra inteira. */
+const SLANG = { vc: 'voce', vcs: 'voces', q: 'que', oq: 'o que', qto: 'quanto', qnt: 'quanto', qnto: 'quanto', qnts: 'quantos', qntos: 'quantos', qtos: 'quantos', qts: 'quantos', qdo: 'quando', qnd: 'quando', qd: 'quando', ta: 'esta', to: 'estou', tou: 'estou', n: 'nao', nn: 'nao', hj: 'hoje', pq: 'porque', tbm: 'tambem', tb: 'tambem', obg: 'obrigado', blz: 'beleza', pag: 'paginas', pags: 'paginas', pg: 'paginas', lvr: 'livro', add: 'adicionar', adc: 'adicionar', mto: 'muito', mt: 'muito', eh: 'e' };
+export const normalize = (text) => words(text).map((w) => {
+  if (/^(k{2,}|(ha){2,}h?|(rs){2,}|(he){2,}h?)$/.test(w)) return 'kkk';
+  const short = w.replace(/(\D)\1{2,}/g, '$1').replace(/([aeiouw])\1+$/, '$1').replace(/^(oi)i+$/, '$1');
+  return SLANG[short] || short;
+}).join(' ').split(' ').filter(Boolean);
+
+export const reply = (id, c, seed = 0, extra) => ({ ...TOPICS[id].a(c, seed, extra), calm: !!TOPICS[id].calm, id });
+
+const COMMON = new Set(['estou', 'esta', 'quero', 'como', 'voce', 'conta', 'livro', 'muito', 'favor', 'contar', 'minha', 'outro']);
 const has = (typed, key) => {
-  const k = words(key);
-  return k.every((w) => typed.some((t) => t === w || (w.length >= 5 && t.length >= 4 && score(t, w) !== null && t[0] === w[0])));
+  const k = normalize(key);
+  // Erro de digitação: só em palavra de tamanho parecido, com a mesma inicial e que não seja palavra comum.
+  return k.every((w) => typed.some((t) => t === w || (w.length >= 5 && t.length >= 4 && !COMMON.has(t) && t[0] === w[0] && Math.abs(t.length - w.length) <= 1 && (score(t, w) ?? 9) <= 1)));
 };
 
-/** Entende o que foi digitado por palavras-chave (aceita erro de digitação). */
-export function answer(text, c, seed = 0) {
-  const typed = words(text);
-  if (!typed.length) return null;
+const GENRE_WORDS = { romance: ['romance', 'amor'], fantasia: ['fantasia', 'magia', 'dragao'], suspense: ['suspense', 'misterio', 'policial'], terror: ['terror', 'horror', 'medo'], ficcao: ['ficcao', 'cientifica', 'espaco'], brasil: ['brasileiro', 'brasileiros', 'nacional'], mundo: ['classico', 'classicos'], jovem: ['jovem', 'adolescente'], pessoal: ['autoajuda', 'desenvolvimento'], historia: ['biografia', 'historia'] };
+const RISK = /\b(me matar|suicid\w*|quero morrer|vontade de morrer|nao quero (mais )?viver|nao aguento mais (viver|a vida|a minha vida)|quero sumir|quero desaparecer|tirar (a )?minha vida|me cortar|me cortando|me machucar|sumir do mundo|acabar com tudo)\b/;
+const NOT_WELL = /\bnao (estou |esta |ando |me sinto )?(muito |nada |tao )?(bem|legal|feliz|bom|boa)\b/;
+const named = (title, typed) => { const t = words(title).filter((w) => w.length > 3); return t.length > 0 && t.every((w) => has(typed, w)); };
+
+/** Conta simples, só para brincar: "quanto é 12 x 3". */
+function sumUp(text) {
+  const m = String(text).toLowerCase().match(/(-?\d{1,6})\s*([+\-*x×/]|mais|menos|vezes|dividido por)\s*(-?\d{1,6})/);
+  if (!m) return null;
+  const [a, b] = [Number(m[1]), Number(m[3])];
+  const v = { '+': a + b, mais: a + b, '-': a - b, menos: a - b, '*': a * b, x: a * b, '×': a * b, vezes: a * b, '/': a / b, 'dividido por': a / b }[m[2]];
+  return Number.isFinite(v) ? `Dá ${String(Math.round(v * 100) / 100).replace('.', ',')}. Conta eu faço, mas prefiro contar páginas.` : 'Dividir por zero não dá nem em livro de fantasia.';
+}
+
+/** Entende o que foi digitado por palavras-chave (aceita erro de digitação e abreviação). `last` = último assunto. */
+export function answer(text, c, seed = 0, last = null) {
+  const typed = normalize(text);
+  if (!typed.length) return String(text).trim() ? reply('vago', c, seed) : null;
+  const line = typed.join(' ');
   // Sinal de risco vem antes de qualquer outra resposta.
-  if (/\b(me matar|suicid\w*|quero morrer|vontade de morrer|nao quero (mais )?viver|tirar minha vida|me cortar|me cortando|me machucar|sumir do mundo|acabar com tudo)\b/.test(typed.join(' '))) return reply('cuidado', c, seed);
-  // Perguntou de um livro da estante pelo nome.
-  const mine = [...c.reading, ...c.want, ...c.read].find((u) => {
-    const title = words(u.book.title).filter((w) => w.length > 3);
-    return title.length && title.every((w) => has(typed, w));
-  });
-  if (mine) {
-    if (mine.status === 'reading') return { text: finishIn(c, mine), actions: [to('Abrir o livro', '/book/' + mine.book_id)] };
-    const where = mine.status === 'read' ? `Você já leu <b>${esc(mine.book.title)}</b>${mine.rating ? ` e deu nota ${String(Number(mine.rating)).replace('.', ',')}` : ''}.` : `<b>${esc(mine.book.title)}</b> está na sua lista Quero Ler.`;
-    return { text: where, actions: [to('Abrir o livro', '/book/' + mine.book_id)] };
-  }
+  if (RISK.test(line)) return reply('cuidado', c, seed);
+  if (NOT_WELL.test(line)) return reply('mal', c, seed);
+  if (last && TOPICS[last] && /^(e )?(outro|outra|mais um|mais uma|de novo|tem outro|tem outra|outra opcao)( ai)?$/.test(line)) return reply(last, c, seed);
+
   let best = null, points = 0;
   for (const [id, t] of Object.entries(TOPICS)) {
-    const p = sum(t.keys, (k) => (has(typed, k) ? words(k).length * 2 + k.length / 100 : 0));
+    const p = sum(t.keys, (k) => (has(typed, k) ? normalize(k).length * 2 + k.length / 100 : 0));
     if (p > points) { best = id; points = p; }
+  }
+  // Perguntas sobre quanto leu, por período.
+  if (/\bquant[oa]s?\b/.test(line) && /\b(li|paginas|lido|livros)\b/.test(line)) {
+    if (/\bfalta/.test(line)) { if (!/\bhoje\b/.test(line)) best = /\b(meta|ano)\b/.test(line) ? 'meta' : 'termino'; }
+    else if (/\bontem\b/.test(line)) best = 'li_ontem';
+    else if (/\bhoje\b/.test(line)) best = 'li_hoje';
+    else if (/\bsemana\b/.test(line)) best = 'semana';
+    else if (/\bmes\b/.test(line)) best = 'mes';
+    else if (/\bano\b/.test(line)) best = 'ano';
+  }
+  const genre = Object.keys(GENRE_WORDS).find((g) => GENRE_WORDS[g].some((w) => typed.includes(w)));
+  if (genre && /\b(indica|indicacao|sugere|sugestao|recomenda|livro|algo|quero ler|um)\b/.test(line) && !/\b(escrever|escrevo|publicar|grupo|clube)\b/.test(line)) {
+    const g = GENRES.find((x) => x.id === genre), list = fresh(c, g, seed);
+    if (list.length) return { id: 'genero:' + genre, text: `De <b>${g.name.toLowerCase()}</b>, experimente ${list.map((b) => `<b>${b.title}</b> (${b.author})`).join(' ou ')}.`, actions: [to('Procurar livros', '/discover')] };
+  }
+  if (last?.startsWith('genero:') && /^(e )?(outro|outra|mais um|mais uma|tem outro|tem outra)( ai)?$/.test(line)) return answer('me indica ' + GENRE_WORDS[last.slice(7)][0], c, seed, null);
+  if (/\b(quem escreveu|de quem e|autor de|autora de|autor do|autora do)\b/.test(line)) {
+    const b = GENRES.flatMap((g) => g.books).concat([...c.reading, ...c.want, ...c.read].map((u) => u.book)).find((x) => x.author && named(x.title, typed));
+    return { id: 'autor', text: b ? `<b>${esc(b.title)}</b> é de ${esc(b.author)}.` : 'Esse eu não sei de cabeça. A busca mostra o autor.', actions: [to('Procurar livros', '/discover')] };
+  }
+  // Perguntou de um livro da estante pelo nome (sem ser uma pergunta de como fazer).
+  const mine = [...c.reading, ...c.want, ...c.read].find((u) => named(u.book.title, typed));
+  if (mine && !TOPICS[best]?.howto) {
+    if (mine.status === 'reading') return { id: 'termino', text: finishIn(c, mine), actions: [to('Abrir o livro', '/book/' + mine.book_id)] };
+    const where = mine.status === 'read' ? `Você já leu <b>${esc(mine.book.title)}</b>${mine.rating ? ` e deu nota ${String(Number(mine.rating)).replace('.', ',')}` : ''}.` : `<b>${esc(mine.book.title)}</b> está na sua lista Quero Ler.`;
+    return { id: 'estante', text: where, actions: [to('Abrir o livro', '/book/' + mine.book_id)] };
   }
   const num = Number(typed.find((w) => /^\d{1,3}$/.test(w)));
   if (num && typed.some((w) => w.startsWith('min'))) return reply('tempo', c, seed, num);
+  const math = sumUp(text);
+  if (math) return { id: 'conta', text: math };
   if (best) return reply(best, c, seed);
-  return { text: 'Essa eu ainda não sei responder. Tente uma das perguntas prontas, ou fale com o suporte.', actions: [to('Falar com o suporte', '/support')] };
+  // Não entendeu: responde com leveza e oferece caminhos.
+  return { id: null, text: pick([
+    'Essa me pegou! Sou uma capivara de leitura, não sei de tudo. Posso ajudar com isto:',
+    'Hum, essa eu não sei. Mas disto aqui eu entendo:',
+    'Boa pergunta para um livro! Por aqui, consigo ajudar com:',
+  ], doy() + seed), actions: [{ label: 'O que leio agora?', ask: 'proximo' }, { label: 'Como estou indo?', ask: 'resumo' }, { label: 'Me conta uma curiosidade', ask: 'curiosidade' }] };
 }
 
 /** Falas do balão, da mais importante para a menos. Tocar na capivara passa para a próxima. */
