@@ -64,21 +64,30 @@ function Results({ kind, term = '', genre = '', pace = '' }) {
   );
 }
 
-/** Achar um grupo: estilo e ritmo em duas fileiras curtas, com os grupos logo abaixo. */
+/** Achar um grupo: por estilo, por ritmo ou só olhando os mais movimentados. */
 function Discover({ filter, set }) {
   const { genre, pace } = filter;
   return (
     <>
-      <div class="g-chips" role="group" aria-label="Estilo">
-        {GENRES.map(([g, icon]) => <button type="button" key={g} class={'chip' + (genre === g ? ' on' : '')} aria-pressed={genre === g} onClick={() => set({ ...filter, genre: genre === g ? '' : g })}><span aria-hidden="true">{icon} </span>{g}</button>)}
-      </div>
       <div class="g-chips" role="group" aria-label="Ritmo de leitura">
         {PACES.map(([k, label]) => <button type="button" key={k} class={'chip' + (pace === k ? ' on' : '')} aria-pressed={pace === k} onClick={() => set({ ...filter, pace: pace === k ? '' : k })}>{label}</button>)}
       </div>
-      <div class="row">
-        <h2 class="grow">{genre || (pace ? paceName(pace) : 'Mais movimentados')}</h2>
-        {(genre || pace) && <button type="button" class="btn small ghost" onClick={() => set({ genre: '', pace: '' })}>Limpar filtros</button>}
-      </div>
+      {!genre && !pace && (
+        <>
+          <button type="button" class="g-weekly" onClick={() => set({ genre: '', pace: 'week' })}>
+            <b>📅 Um livro por semana</b><span>Entre num grupo com data para terminar e leia junto.</span>
+          </button>
+          <h2>Qual é o seu estilo?</h2>
+          <div class="g-genres">{GENRES.map(([g, icon]) => <button type="button" key={g} onClick={() => set({ ...filter, genre: g })}><span aria-hidden="true">{icon}</span>{g}</button>)}</div>
+          <h2>Mais movimentados</h2>
+        </>
+      )}
+      {(genre || pace) && (
+        <div class="row">
+          <h2 class="grow">{genre || paceName(pace)}</h2>
+          <button type="button" class="btn small ghost" onClick={() => set({ genre: '', pace: '' })}>Limpar filtros</button>
+        </div>
+      )}
       <Results key={genre + pace} kind="club" genre={genre} pace={pace} />
     </>
   );
