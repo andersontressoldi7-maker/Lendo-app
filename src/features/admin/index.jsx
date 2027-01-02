@@ -9,7 +9,7 @@ import { Thread, STATUS, stamp } from '../support/index.jsx';
 import './admin.css';
 
 const rpc = (name, args) => q(sb.rpc(name, args));
-const TIPO = { post: 'Publicação', message: 'Mensagem de grupo', user: 'Usuário', dm: 'Mensagem privada' };
+const TIPO = { post: 'Publicação', message: 'Mensagem de grupo', user: 'Usuário', dm: 'Mensagem privada', publication: 'Livro publicado', review: 'Avaliação de livro' };
 const dmy = (s) => (s ? new Date(s.length === 10 ? s + 'T12:00' : s).toLocaleDateString('pt-BR') : 'nunca');
 let lastTab = 'painel';
 
@@ -142,6 +142,7 @@ function OpenReports() {
               <button class="btn ghost small" onClick={() => moderate(false)}>Manter</button>
               <button class="btn ghost small" onClick={() => setTarget({ id: r.author_id, username: r.author, suspended: r.suspended, reload })}>Suspender autor</button>
               <button class="btn ghost small" onClick={() => go('/user/' + r.author_id)}>Ver perfil</button>
+              {r.kind === 'publication' && <button class="btn ghost small" onClick={() => go('/obra/' + r.target)}>Ler o livro</button>}
             </div>
           </article>
         );

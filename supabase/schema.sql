@@ -1778,3 +1778,273 @@ create trigger zz_post_hot before insert or update of likes_count, replies_count
   for each row execute function app.set_post_hot();
 update public.posts set hot = 0;
 create index if not exists posts_hot_idx on public.posts (hot desc, id desc) where parent_post_id is null;
+
+-- ===== Livros publicados no Lendo, com avaliações =====
+create table public.publications (
+  id bigint generated always as identity primary key,
+  writing_id bigint not null unique references public.writings(id) on delete cascade,
+  user_id uuid not null references public.profiles(id) on delete cascade,
+  title text not null check (char_length(title) between 1 and 120),
+  synopsis text not null check (char_length(synopsis) between 1 and 600),
+  cover_url text,
+  genre text not null default '' check (char_length(genre) <= 40),
+  ai boolean not null default false,
+  is_hidden boolean not null default false,
+  ratings int not null default 0, stars_sum int not null default 0,
+  chapters int not null default 0,
+  published_at timestamptz not null default now(), updated_at timestamptz not null default now(),
+  constraint cover_from_storage check (cover_url is null or cover_url like 'https://asxqattaemdmponblgxn.supabase.co/storage/v1/object/public/media/'||user_id||'/%'));
+create index on public.publications (published_at desc);
+create index on public.publications (user_id);
+create table public.publication_chapters (
+  publication_id bigint not null references public.publications(id) on delete cascade,
+  n int not null, title text not null default '', content text not null,
+  primary key (publication_id, n));
+create table public.publication_reviews (
+  id bigint generated always as identity primary key,
+  publication_id bigint not null references public.publications(id) on delete cascade,
+  user_id uuid not null default auth.uid() references public.profiles(id) on delete cascade,
+  stars smallint not null check (stars between 1 and 5),
+  comment text not null default '' check (char_length(comment) <= 1000),
+  is_hidden boolean not null default false,
+  created_at timestamptz not null default now(), updated_at timestamptz not null default now(),
+  unique (publication_id, user_id));
+create index on public.publication_reviews (user_id);
+
+alter table public.publications enable row level security;
+alter table public.publication_chapters enable row level security;
+alter table public.publication_reviews enable row level security;
+create policy r on public.publications for select to authenticated
+  using (user_id=auth.uid() or public.is_admin() or (not is_hidden and not app.blocked(user_id)));
+create policy d on public.publications for delete to authenticated using (user_id=auth.uid());
+create policy r on public.publication_chapters for select to authenticated
+  using (exists(select 1 from public.publications p where p.id=publication_id));
+create policy r on public.publication_reviews for select to authenticated
+  using (exists(select 1 from public.publications p where p.id=publication_id)
+    and (user_id=auth.uid() or public.is_admin() or (not is_hidden and not app.blocked(user_id))));
+create policy i on public.publication_reviews for insert to authenticated
+  with check (user_id=auth.uid() and exists(select 1 from public.publications p where p.id=publication_id and p.user_id<>auth.uid() and not p.is_hidden));
+create policy u on public.publication_reviews for update to authenticated using (user_id=auth.uid()) with check (user_id=auth.uid());
+create policy d on public.publication_reviews for delete to authenticated using (user_id=auth.uid());
+revoke all on public.publications, public.publication_chapters, public.publication_reviews from anon, authenticated;
+grant select, delete on public.publications to authenticated;
+grant select on public.publication_chapters to authenticated;
+grant select, delete on public.publication_reviews to authenticated;
+grant insert (publication_id, stars, comment), update (stars, comment) on public.publication_reviews to authenticated;
+
+-- Publicar (ou atualizar): copia os capítulos escolhidos. Os rascunhos continuam privados.
+create function public.publish_book(writing bigint, chapter_ids bigint[], cover text default null) returns bigint
+language plpgsql security definer set search_path='' as $$
+declare w public.writings; pid bigint; c record; i int := 0;
+begin
+  if auth.uid() is null then raise exception 'Entre na sua conta.'; end if;
+  perform app.require_social();
+  if app.suspended() then raise exception 'Sua conta está suspensa.'; end if;
+  select * into w from public.writings where id=writing and user_id=auth.uid();
+  if not found then raise exception 'Livro não encontrado.'; end if;
+  if btrim(w.synopsis) = '' then raise exception 'Escreva a sinopse antes de publicar.'; end if;
+  if app.has_banned(w.title || ' ' || w.synopsis) then
+    raise exception 'O nome ou a sinopse tem uma palavra ou frase que não é permitida no Lendo.'; end if;
+  insert into public.publications(writing_id, user_id, title, synopsis, cover_url, genre, ai)
+    values (w.id, w.user_id, btrim(w.title), btrim(w.synopsis), cover, left(coalesce(w.plan->>'genre',''),40), w.ai)
+    on conflict (writing_id) do update set title=excluded.title, synopsis=excluded.synopsis, cover_url=excluded.cover_url,
+      genre=excluded.genre, ai=excluded.ai, updated_at=now()
+    returning id into pid;
+  delete from public.publication_chapters where publication_id=pid;
+  for c in select title, content from public.writing_chapters
+    where writing_id=w.id and id = any(chapter_ids) and btrim(content) <> '' order by id limit 200 loop
+    i := i + 1;
+    if app.has_banned(c.title || ' ' || c.content) then
+      raise exception '% tem uma palavra ou frase que não é permitida no Lendo.', coalesce(nullif(btrim(c.title),''), 'Um capítulo'); end if;
+    insert into public.publication_chapters values (pid, i, c.title, c.content);
+  end loop;
+  if i = 0 then raise exception 'Escolha pelo menos um capítulo com texto.'; end if;
+  update public.publications set chapters=i where id=pid;
+  return pid;
+end $$;
+revoke execute on function public.publish_book(bigint,bigint[],text) from public, anon;
+grant execute on function public.publish_book(bigint,bigint[],text) to authenticated;
+
+create function app.review_guard() returns trigger language plpgsql security definer set search_path='' as $$
+begin
+  if auth.uid() is not null then
+    perform app.require_social();
+    if app.suspended() then raise exception 'Sua conta está suspensa.'; end if;
+    new.comment := btrim(new.comment);
+    if app.has_banned(new.comment) then raise exception 'Seu texto tem uma palavra ou frase que não é permitida no Lendo. Mude e tente de novo.'; end if;
+    new.updated_at := now();
+  end if;
+  return new;
+end $$;
+create trigger review_guard before insert or update of stars, comment on public.publication_reviews for each row execute function app.review_guard();
+
+alter table public.notifications add column publication_id bigint references public.publications(id) on delete cascade;
+create index on public.notifications (publication_id);
+alter table public.notifications drop constraint notifications_kind_check,
+  add constraint notifications_kind_check check (kind in ('follow','like','reply','repost','review'));
+
+create function app.after_review() returns trigger language plpgsql security definer set search_path='' as $$
+declare pid bigint; owner uuid;
+begin
+  if tg_op='DELETE' then pid := old.publication_id; else pid := new.publication_id; end if;
+  update public.publications p set
+    ratings = (select count(*) from public.publication_reviews where publication_id=pid and not is_hidden),
+    stars_sum = (select coalesce(sum(stars),0) from public.publication_reviews where publication_id=pid and not is_hidden)
+    where p.id=pid returning p.user_id into owner;
+  if tg_op='INSERT' and owner <> new.user_id
+    and not exists(select 1 from public.notifications where actor_id=new.user_id and publication_id=pid and kind='review')
+    then insert into public.notifications(user_id,actor_id,kind,publication_id) values (owner,new.user_id,'review',pid); end if;
+  return null;
+end $$;
+create trigger after_review after insert or update or delete on public.publication_reviews for each row execute function app.after_review();
+
+create or replace function app.push_notification() returns trigger language plpgsql security definer set search_path='' as $$
+declare txt text; reply text;
+begin
+  if new.kind = 'reply' then
+    select content into reply from public.posts where parent_post_id=new.post_id and user_id=new.actor_id and not is_hidden order by id desc limit 1;
+    txt := 'Respondeu sua publicação: ' || coalesce(reply,'');
+  elsif new.kind = 'repost' then txt := 'Repostou sua publicação';
+  elsif new.kind = 'follow' then txt := 'Começou a seguir você';
+  elsif new.kind = 'review' then txt := 'Avaliou o seu livro';
+  else return null; -- curtida não toca o celular
+  end if;
+  perform app.push(new.user_id, new.actor_id, new.kind, txt,
+    case when new.kind='follow' then '/user/' || new.actor_id
+         when new.kind='review' then '/obra/' || new.publication_id
+         else '/post/' || new.post_id end);
+  return null;
+end $$;
+
+-- Denúncia de livro publicado e de avaliação
+alter table public.reports add column publication_id bigint references public.publications(id) on delete cascade,
+  add column review_id bigint references public.publication_reviews(id) on delete cascade;
+alter table public.reports drop constraint reports_one_target,
+  add constraint reports_one_target check (num_nonnulls(post_id, message_id, reported_user_id, dm_id, publication_id, review_id) = 1),
+  add constraint reports_publication_once unique (reporter_id, publication_id),
+  add constraint reports_review_once unique (reporter_id, review_id);
+create index on public.reports (publication_id);
+create index on public.reports (review_id);
+alter policy i on public.reports with check (reporter_id=auth.uid()
+  and (post_id is null or app.can_see_post(post_id))
+  and (message_id is null or exists(select 1 from public.messages m where m.id=message_id))
+  and (dm_id is null or exists(select 1 from public.direct_messages d where d.id=dm_id and d.recipient_id=auth.uid()))
+  and (publication_id is null or exists(select 1 from public.publications p where p.id=publication_id))
+  and (review_id is null or exists(select 1 from public.publication_reviews v where v.id=review_id)));
+
+create or replace function app.after_report() returns trigger language plpgsql security definer set search_path='' as $$
+declare kind text; target text; author uuid; body text; media text; hidden boolean := false;
+begin
+  if new.post_id is not null then
+    kind := 'post'; target := new.post_id::text;
+    select p.user_id, p.content, p.media_url into author, body, media from public.posts p where p.id=new.post_id;
+    if (select count(distinct reporter_id) from public.reports where post_id=new.post_id) >= 3 then
+      update public.posts set is_hidden=true where id=new.post_id and not is_hidden; hidden := found;
+    end if;
+  elsif new.message_id is not null then
+    kind := 'message'; target := new.message_id::text;
+    select m.user_id, m.content into author, body from public.messages m where m.id=new.message_id;
+    if (select count(distinct reporter_id) from public.reports where message_id=new.message_id) >= 3 then
+      update public.messages set is_hidden=true where id=new.message_id and not is_hidden; hidden := found;
+    end if;
+  elsif new.dm_id is not null then
+    kind := 'dm'; target := new.dm_id::text;
+    select d.sender_id, d.content into author, body from public.direct_messages d where d.id=new.dm_id;
+    if new.category='child' then
+      update public.direct_messages set is_hidden=true where id=new.dm_id and not is_hidden; hidden := found;
+    end if;
+  elsif new.publication_id is not null then
+    kind := 'publication'; target := new.publication_id::text;
+    select p.user_id, left(p.title||E'\n'||p.synopsis||E'\n'||coalesce((select string_agg(c.content, E'\n' order by c.n) from public.publication_chapters c where c.publication_id=p.id),''), 100000), p.cover_url
+      into author, body, media from public.publications p where p.id=new.publication_id;
+    if new.category='child' or (select count(distinct reporter_id) from public.reports where publication_id=new.publication_id) >= 3 then
+      update public.publications set is_hidden=true where id=new.publication_id and not is_hidden; hidden := found;
+    end if;
+  elsif new.review_id is not null then
+    kind := 'review'; target := new.review_id::text;
+    select v.user_id, v.comment into author, body from public.publication_reviews v where v.id=new.review_id;
+    if new.category='child' or (select count(distinct reporter_id) from public.reports where review_id=new.review_id) >= 3 then
+      update public.publication_reviews set is_hidden=true where id=new.review_id and not is_hidden; hidden := found;
+    end if;
+  else
+    kind := 'user'; target := new.reported_user_id::text; author := new.reported_user_id;
+    select p.bio, p.avatar_url into body, media from public.profiles p where p.id=new.reported_user_id;
+  end if;
+  if new.category='child' then
+    insert into app.evidence(kind, target, author_id, author_email, content, media_url, reason, reporter_id)
+    values (kind, target, author, (select email from auth.users where id=author), body, media, new.reason, new.reporter_id);
+  end if;
+  if hidden then
+    perform app.tell(author, 'Conteúdo ocultado para análise',
+      'Um conteúdo seu foi ocultado automaticamente depois de denúncia e será revisado por uma pessoa. Se achar que foi engano, responda aqui.');
+  end if;
+  return null;
+end $$;
+
+create or replace function app.report_email() returns trigger language plpgsql security definer set search_path='' as $$
+declare what text := case when new.post_id is not null then 'uma publicação' when new.message_id is not null then 'uma mensagem de grupo' when new.dm_id is not null then 'uma mensagem privada' when new.publication_id is not null then 'um livro publicado' when new.review_id is not null then 'uma avaliação de livro' else 'um usuário' end;
+begin
+  perform app.notify_email('Lendo: denúncia - '||app.category_name(new.category),
+    'Nova denúncia sobre '||what||E'.\nMotivo: '||app.category_name(new.category)||E'\nDescrição: '||new.reason||
+    E'\nDenunciado por: @'||coalesce((select username from public.profiles where id=new.reporter_id),'?')||
+    E'\n\nAbra o Lendo, aba Admin, para analisar.');
+  return null;
+end $$;
+
+create or replace function public.admin_reports() returns table (kind text, target text, author_id uuid, author text, content text, media_url text, reasons text, total int, last_at timestamptz, urgent boolean, suspended boolean)
+language plpgsql stable security definer set search_path='' as $$
+begin
+  perform app.require_admin();
+  return query
+  select case when r.post_id is not null then 'post' when r.message_id is not null then 'message' when r.dm_id is not null then 'dm' when r.publication_id is not null then 'publication' when r.review_id is not null then 'review' else 'user' end,
+         coalesce(r.post_id::text, r.message_id::text, r.dm_id::text, r.publication_id::text, r.review_id::text, r.reported_user_id::text),
+         u.id, u.username, coalesce(p.content, m.content, d.content, b.title||E'\n'||b.synopsis, v.comment, u.bio, ''), coalesce(p.media_url, b.cover_url, case when r.reported_user_id is not null then u.avatar_url end),
+         string_agg(app.category_name(r.category)||': '||r.reason, E'\n' order by r.created_at), count(*)::int, max(r.created_at),
+         bool_or(r.category in ('child','violence')),
+         exists(select 1 from app.suspensions s where s.user_id=u.id and (s.until is null or s.until>now()))
+  from public.reports r
+  left join public.posts p on p.id=r.post_id
+  left join public.messages m on m.id=r.message_id
+  left join public.direct_messages d on d.id=r.dm_id
+  left join public.publications b on b.id=r.publication_id
+  left join public.publication_reviews v on v.id=r.review_id
+  join public.profiles u on u.id=coalesce(p.user_id, m.user_id, d.sender_id, b.user_id, v.user_id, r.reported_user_id)
+  group by r.post_id, r.message_id, r.dm_id, r.publication_id, r.review_id, r.reported_user_id, b.title, b.synopsis, b.cover_url, v.comment, u.id, u.username, u.bio, u.avatar_url, p.content, m.content, d.content, p.media_url
+  order by bool_or(r.category in ('child','violence')) desc, max(r.created_at) desc limit 100;
+end $$;
+
+create or replace function public.admin_moderate(kind text, target text, remove boolean) returns void language plpgsql security definer set search_path='' as $$
+declare what text; author uuid;
+begin
+  perform app.require_admin();
+  select left(string_agg(app.category_name(category), ', '),300) into what from public.reports r
+   where (kind='post' and r.post_id::text=target) or (kind='message' and r.message_id::text=target)
+      or (kind='dm' and r.dm_id::text=target) or (kind='user' and r.reported_user_id::text=target)
+      or (kind='publication' and r.publication_id::text=target) or (kind='review' and r.review_id::text=target);
+  perform app.log(case when remove then 'removeu' else 'manteve' end, kind||' '||target, coalesce(what,''));
+  if kind='post' then
+    if remove then delete from public.posts where id=target::bigint returning user_id into author;
+    else delete from public.reports where post_id=target::bigint; update public.posts set is_hidden=false where id=target::bigint; end if;
+  elsif kind='message' then
+    if remove then delete from public.messages where id=target::bigint returning user_id into author;
+    else delete from public.reports where message_id=target::bigint; update public.messages set is_hidden=false where id=target::bigint; end if;
+  elsif kind='dm' then
+    if remove then delete from public.direct_messages d where d.id=target::bigint and exists(select 1 from public.reports r where r.dm_id=d.id) returning sender_id into author;
+    else delete from public.reports where dm_id=target::bigint; update public.direct_messages set is_hidden=false where id=target::bigint; end if;
+  elsif kind='publication' then
+    if remove then delete from public.publications where id=target::bigint returning user_id into author;
+    else delete from public.reports where publication_id=target::bigint; update public.publications set is_hidden=false where id=target::bigint; end if;
+  elsif kind='review' then
+    if remove then delete from public.publication_reviews where id=target::bigint returning user_id into author;
+    else delete from public.reports where review_id=target::bigint; update public.publication_reviews set is_hidden=false where id=target::bigint; end if;
+  elsif kind='user' then
+    if remove then
+      if exists(select 1 from app.admins where user_id=target::uuid) then raise exception 'Essa conta é de administração'; end if;
+      delete from auth.users where id=target::uuid;
+    else delete from public.reports where reported_user_id=target::uuid; end if;
+  end if;
+  if author is not null then
+    perform app.tell(author, 'Conteúdo removido pela moderação',
+      'Uma pessoa da administração analisou e removeu um conteúdo seu. Motivo denunciado: '||coalesce(what,'regras de uso')||'. Para recorrer, responda aqui em até 10 dias.');
+  end if;
+end $$;

@@ -4,10 +4,12 @@ import { sb, me, q } from '../../lib/sb.js';
 import { go } from '../../lib/router.js';
 import { Header, Sheet, Icon, Loading, Empty, useAsync, run, toast, confirmar } from '../../ui/index.jsx';
 import { draftKey, saveDraft } from '../feed/draft.js';
+import { removeMedia } from '../feed/data.js';
 import { Inspire } from './Inspire.jsx';
 import { AiTag } from './Ai.jsx';
 import { NewPlan, EditPlan } from './Plan.jsx';
 import { STEPS, filled } from './fields.js';
+import { PublishSheet } from './Publish.jsx';
 import './write.css';
 
 const count = (text) => (text.trim() ? text.trim().split(/\s+/).length : 0);
@@ -37,18 +39,20 @@ export function MyWritings() {
 
 export function Writing({ id }) {
   const [data, reload, error] = useAsync(async () => {
-    const [book, chapters] = await Promise.all([
+    const [book, chapters, pub] = await Promise.all([
       q(sb.from('writings').select('*').eq('id', id).maybeSingle()),
       q(sb.from('writing_chapters').select('id,title,content').eq('writing_id', id).order('id')),
+      q(sb.from('publications').select('id,cover_url,updated_at').eq('writing_id', id).maybeSingle()),
     ]);
-    return { book, chapters };
+    return { book, chapters, pub };
   }, [id]);
   if (!data) return <><Header title="Meu livro" /><div class="page"><Loading error={error} onRetry={reload} /></div></>;
   if (!data.book) return <><Header title="Meu livro" /><Empty title="Livro não encontrado">Ele pode ter sido apagado.</Empty></>;
-  return <Book book={data.book} chapters={data.chapters} />;
+  return <Book book={data.book} chapters={data.chapters} pub={data.pub} reload={reload} />;
 }
 
-function Book({ book, chapters }) {
+function Book({ book, chapters, pub, reload }) {
+  const [publishing, setPublishing] = useState(false);
   const [title, setTitle] = useState(book.title);
   const [synopsis, setSynopsis] = useState(book.synopsis);
   const [busy, setBusy] = useState(false);
@@ -72,8 +76,12 @@ function Book({ book, chapters }) {
     go('/compose?type=author');
   };
   const remove = async () => {
-    if (!(await confirmar(`Apagar "${book.title}" e todos os capítulos? Não dá para desfazer.`, 'Apagar livro'))) return;
-    run(async () => { await q(sb.from('writings').delete().eq('id', book.id)); history.back(); });
+    if (!(await confirmar(`Apagar "${book.title}" e todos os capítulos${pub ? ', inclusive a publicação e as avaliações' : ''}? Não dá para desfazer.`, 'Apagar livro'))) return;
+    run(async () => {
+      await q(sb.from('writings').delete().eq('id', book.id));
+      if (pub?.cover_url) await removeMedia(pub.cover_url);
+      history.back();
+    });
   };
   return (
     <>
@@ -99,8 +107,11 @@ function Book({ book, chapters }) {
         <button type="button" class="btn" disabled={busy} onClick={add}><Icon name="plus" size={18} />Novo capítulo</button>
         <button type="button" class="btn ghost" onClick={() => setMuse(true)}>Me dê uma inspiração</button>
         {muse && <Inspire onClose={() => setMuse(false)} plan={book.plan} />}
-        <button type="button" class="btn ghost" onClick={present}>Apresentar em Autores novos</button>
-        <p class="muted">Só a apresentação vai para o feed. Seus capítulos continuam privados.</p>
+        <button type="button" class="btn" onClick={() => setPublishing(true)}>{pub ? 'Atualizar publicação' : 'Publicar livro'}</button>
+        {pub && <button type="button" class="btn ghost" onClick={() => go('/obra/' + pub.id)}>Ver como os leitores veem</button>}
+        <p class="muted">{pub ? 'O que você mudar aqui só aparece para os leitores depois de atualizar a publicação.' : 'Seus capítulos são privados até você publicar.'}</p>
+        <button type="button" class="btn ghost" onClick={present}>Apresentar no feed</button>
+        {publishing && <PublishSheet book={book} title={title.trim() || book.title} synopsis={synopsis} chapters={chapters} pub={pub} onClose={() => setPublishing(false)} onDone={reload} />}
         <button type="button" class="btn link" onClick={remove}>Apagar livro</button>
       </div>
     </>
