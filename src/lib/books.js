@@ -1,4 +1,5 @@
 import { sb, q } from './sb.js';
+import { relevant, words } from './fuzzy.js';
 
 const fromGoogle = (v) => {
   const i = v.volumeInfo || {};
@@ -55,8 +56,11 @@ const ours = async (s, isbn) => {
   const word = s.replace(/[,()%*"\\:]/g, ' ').trim();
   if (!word) return [];
   const rows = await q(sb.from('books').select('*').or(isbn ? `isbn_13.eq.${word}` : `title.ilike.%${word}%,author.ilike.%${word}%`).limit(10));
-  return rows.filter((b) => !/\b(the|of|and)\b/i.test(b.title)).map((b) => ({ ...b, lang: 'pt' }));
+  const found = rows.length || isbn ? rows
+    : relevant(s, await q(sb.from('books').select('*').order('id', { ascending: false }).limit(1000)), text).slice(0, 10);
+  return found.filter((b) => !/\b(the|of|and)\b/i.test(b.title)).map((b) => ({ ...b, lang: 'pt' }));
 };
+const text = (b) => b.title + ' ' + b.author;
 
 const key = (b) => (b.title + '|' + b.author.split(',')[0]).normalize('NFD').replace(/[^a-zA-Z0-9|]/g, '').toLowerCase();
 
@@ -71,7 +75,7 @@ function merge(seen, list) {
     if (!old) seen.set(key(b), { ...b });
     else for (const f of ['cover_url', 'total_pages', 'isbn_13', 'published_year']) old[f] ||= b[f];
   }
-  return [...seen.values()].slice(0, 30).map(({ lang, ...b }) => b);
+  return [...seen.values()].map(({ lang, ...b }) => b);
 }
 
 /**
@@ -91,11 +95,25 @@ export async function searchBooks(term, onPartial) {
   }
   const seen = new Map();
   let list = [], answered = 0;
+  // Na busca da tela, o que não parece com o que foi digitado fica de fora e o mais parecido vem primeiro.
+  const shown = (all) => (onPartial && !isbn ? relevant(s, all, text) : all);
+  const add = (found) => {
+    list = shown(merge(seen, found));
+    if (list.length) onPartial?.(list.slice(0, 30));
+  };
   await Promise.all(sources.map((p, i) => p.then((found) => {
     if (!(onPartial && i === 0)) answered++; // a base do próprio Lendo não conta como "consultou"
-    list = merge(seen, found);
-    if (list.length) onPartial?.(list);
+    add(found);
   }).catch(() => {})));
+  // Nada parecido? Alguma palavra deve estar errada: procura de novo pelo começo das palavras.
+  if (onPartial && !isbn && list.length < 3) {
+    const typed = words(s).filter((w) => w.length > 2).slice(0, 4);
+    const starts = typed.map((w) => (w.length >= 5 ? w.slice(0, 4) + '*' : w)).join(' ');
+    const tries = [openLibrary(starts)];
+    if (typed.length > 1) typed.forEach((w, i) => tries.push(google(typed.filter((_, j) => j !== i).join(' '))));
+    await Promise.all(tries.map((p) => p.then(add).catch(() => {})));
+  }
+  list = list.slice(0, 30);
   if (!answered && !list.length) throw new Error('Não consegui consultar os livros agora. Confira a internet ou cadastre só o título.');
   return list;
 }
