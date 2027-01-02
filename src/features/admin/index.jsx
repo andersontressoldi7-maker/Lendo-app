@@ -140,6 +140,14 @@ function OpenReports() {
             <div class="actions">
               <button class="btn danger small" onClick={() => moderate(true)}>{r.kind === 'user' ? 'Excluir conta' : 'Apagar conteúdo'}</button>
               <button class="btn ghost small" onClick={() => moderate(false)}>Manter</button>
+              {r.kind !== 'user' && <button class="btn danger small" onClick={async () => {
+                if (!(await confirmar('Grave e comprovado (criança ou conteúdo adulto)? O conteúdo é apagado e a conta suspensa para sempre. Caso com criança também deve ser levado à polícia (Disque 100).', 'Suspender'))) return;
+                await run(async () => {
+                  await rpc('admin_moderate', { kind: r.kind, target: r.target, remove: true });
+                  await rpc('admin_suspend', { target: r.author_id, days: null, why: 'Violação grave das diretrizes' });
+                  toast('Conta suspensa'); reload();
+                });
+              }}>Grave: suspender para sempre</button>}
               <button class="btn ghost small" onClick={() => setTarget({ id: r.author_id, username: r.author, suspended: r.suspended, reload })}>Suspender autor</button>
               <button class="btn ghost small" onClick={() => go('/user/' + r.author_id)}>Ver perfil</button>
               {r.kind === 'post' && <button class="btn ghost small" onClick={() => go('/post/' + r.target)}>Ver publicação</button>}
@@ -211,7 +219,14 @@ function Groups() {
   );
 }
 
-const CONTESTAVEIS = ['Sua denúncia foi analisada', 'Conteúdo removido pela moderação'];
+const CONTESTAVEIS = ['Sua denúncia foi analisada', 'Conteúdo removido pela moderação', 'Sua conta foi suspensa'];
+
+// Cópia do que a moderação removeu, para decidir a contestação.
+function Removed({ what }) {
+  const [data] = useAsync(() => rpc('admin_removed', { what }), [what]);
+  const c = data?.[0];
+  return c ? <div class="card"><p class="muted">Conteúdo removido</p><p class="ad-content">{c.content}</p>{c.media_url && <img src={c.media_url} alt="Imagem removida" style={{ maxWidth: '100%' }} />}</div> : null;
+}
 
 // Quem não concordou com uma decisão da moderação (denunciante ou autor) e respondeu ao aviso.
 const Appeals = () => (
@@ -272,6 +287,11 @@ function AdminTicket({ id }) {
               }}>Apagar publicação</button>}
             </div>
           )}
+          {data.ticket?.ref && <Removed what={data.ticket.ref} />}
+          {CONTESTAVEIS.indexOf(data.ticket?.subject) > 0 && data.ticket.status === 'open' && <button class="btn" onClick={async () => {
+            if (!(await confirmar('Aceitar a contestação? O aviso é retirado e a conta é reativada.', 'Aceitar'))) return;
+            await run(async () => { await rpc('admin_accept_appeal', { ticket: Number(id) }); toast('Contestação aceita'); reload(); });
+          }}>Aceitar contestação</button>}
           <Thread messages={data.messages} mine team={CONTESTAVEIS.includes(data.ticket?.subject) ? 'Lendo · Moderadores' : undefined} />
           <textarea data-f="resposta" maxLength={1000} value={text} onInput={(e) => setText(e.target.value)} placeholder="Resposta" aria-label="Resposta" />
           <button class="btn" disabled={busy} onClick={() => reply(false)}>Responder</button>

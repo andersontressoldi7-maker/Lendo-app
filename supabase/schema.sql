@@ -2206,3 +2206,7 @@ begin
 end $$;
 revoke execute on function app.push_moderation() from public, anon, authenticated;
 create trigger zz_push_moderation after insert on public.support_messages for each row execute function app.push_moderation();
+
+-- ===== Avisos e suspensão por gravidade =====
+-- migração no Supabase: avisos_suspensao_por_gravidade (app.strikes, app.removed_content, app.admin_moderate + public.admin_moderate,
+-- admin_removed, admin_accept_appeal, profile_suspended, notify_suspension, motivo de denúncia plagiarism)

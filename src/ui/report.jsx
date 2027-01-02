@@ -6,7 +6,7 @@ import { fail } from './validate.js';
 
 export const CATEGORIES = [
   ['spam', 'Spam ou propaganda'], ['harassment', 'Assédio ou bullying'], ['hate', 'Discurso de ódio'], ['sexual', 'Conteúdo sexual'],
-  ['violence', 'Violência ou ameaça'], ['child', 'Risco a criança ou adolescente'], ['fake', 'Perfil falso ou golpe'], ['spoiler', 'Spoiler sem aviso'], ['other', 'Outro'],
+  ['violence', 'Violência ou ameaça'], ['child', 'Risco a criança ou adolescente'], ['fake', 'Perfil falso ou golpe'], ['plagiarism', 'Plágio'], ['spoiler', 'Spoiler sem aviso'], ['other', 'Outro'],
 ];
 
 /** `target` é uma destas: { post_id }, { message_id }, { dm_id } ou { reported_user_id }. */

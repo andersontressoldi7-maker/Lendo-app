@@ -9,7 +9,7 @@ import './support.css';
 export const STATUS = { open: 'Aguardando resposta', answered: 'Respondido', closed: 'Encerrado' };
 export const stamp = (s) => new Date(s).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
 
-export const MODERACAO = ['Sua denúncia foi analisada', 'Conteúdo removido pela moderação'];
+export const MODERACAO = ['Sua denúncia foi analisada', 'Conteúdo removido pela moderação', 'Sua conta foi suspensa'];
 export const MODERADORES = 'Lendo · Moderadores';
 
 export const Thread = ({ messages, mine, team = 'Equipe Lendo' }) => messages.map((m) => (

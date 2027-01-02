@@ -47,7 +47,8 @@ if (Capacitor.isNativePlatform()) {
 const Suspended = () => (
   <div class="page">
     <Empty title="Sua conta está suspensa">{status.until ? `Até ${new Date(status.until).toLocaleDateString('pt-BR')}. ` : ''}{status.reason ? `Motivo: ${status.reason}` : ''}</Empty>
-    <button class="btn" onClick={() => go('/support')}>Falar com o suporte</button>
+    <p class="muted center">Não concorda? Você pode contestar.</p>
+    <button class="btn" onClick={() => go('/support')}>Contestar ou falar com o suporte</button>
     <button class="btn ghost" onClick={async () => { await stopPush(); await sb.auth.signOut({ scope: 'local' }); go('/'); }}>Sair</button>
     <button class="btn danger" onClick={async () => {
       if (!(await confirmar('Excluir sua conta e tudo que você publicou?', 'Excluir'))) return;

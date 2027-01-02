@@ -80,6 +80,8 @@ export function Profile({ id }) {
   }, [uid]);
 
   useEffect(() => { setDm(false); setWhy(''); if (!own) { canMessage(uid).then(setDm); q(sb.rpc('dm_block_reason', { other: uid })).then((r) => setWhy(r || ''), () => {}); } }, [uid, data?.follows]);
+  const [suspenso, setSuspenso] = useState(false);
+  useEffect(() => { setSuspenso(false); if (!own) q(sb.rpc('profile_suspended', { who: uid })).then((v) => setSuspenso(!!v), () => {}); }, [uid, data?.follows]);
   const header = <Header title="Perfil" noBack={!id}
     right={own ? <>
       {status.admin && <button class="icon" onClick={() => go('/admin')} aria-label="Administração"><Icon name="shield" /></button>}
@@ -99,6 +101,7 @@ export function Profile({ id }) {
     <>
       {header}
       <div class="page pf-head">
+        {suspenso && <p class="notice" role="status">Esse perfil foi suspenso por não seguir as diretrizes.</p>}
         <div class="row">
           <Avatar user={user} size={72} />
           <div class="grow">
