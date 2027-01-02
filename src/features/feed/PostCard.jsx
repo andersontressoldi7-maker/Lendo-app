@@ -1,7 +1,7 @@
 import { OwnerTag } from '../../ui/owner.jsx';
 import { ReportSheet } from '../../ui/report.jsx';
 import { fail } from '../../ui/validate.js';
-import { useEffect, useState } from 'preact/hooks';
+import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import { sb, q, me } from '../../lib/sb.js';
 import { go } from '../../lib/router.js';
 import { shareText } from '../../lib/share.js';
@@ -77,7 +77,7 @@ function Menu({ post, ops, onDeleted, onClose }) {
     <Sheet title={draft ? 'Editar publicação' : 'Publicação'} onClose={onClose}>
       {draft ? (
         <form class="fd-form" onSubmit={save}>
-          <textarea class="fd-edit" aria-label="Texto" maxLength={600} value={draft.content} onInput={(e) => setDraft({ ...draft, content: e.target.value })} />
+          <textarea class="fd-edit" aria-label="Texto" maxLength={2000} value={draft.content} onInput={(e) => setDraft({ ...draft, content: e.target.value })} />
           <label class="check"><input type="checkbox" checked={draft.has_spoiler} onChange={(e) => setDraft({ ...draft, has_spoiler: e.target.checked })} />Contém spoiler?</label>
           {draft.has_spoiler && post.book_id && <label class="field">Spoiler até a página<input class="fd-edit-page" type="number" inputMode="numeric" min="0" value={draft.page} onInput={(e) => setDraft({ ...draft, page: e.target.value })} /></label>}
           <button class="btn">Salvar alterações</button>
@@ -151,6 +151,29 @@ function BookCard({ post, ops }) {
   );
 }
 
+// Texto longo fica recolhido em 6 linhas. O botão só aparece se o texto realmente não couber.
+function PostText({ text, quote, full, hidden }) {
+  const ref = useRef(null);
+  const [open, setOpen] = useState(false);
+  const [long, setLong] = useState(false);
+  const clamp = !full && !open;
+  useLayoutEffect(() => {
+    const el = ref.current;
+    if (!clamp) return;
+    const measure = () => setLong(el.scrollHeight > el.clientHeight + 1);
+    measure();
+    const watch = new ResizeObserver(measure);
+    watch.observe(el);
+    return () => watch.disconnect();
+  }, [text, clamp]);
+  return (
+    <>
+      <p ref={ref} class={'fd-text' + (quote ? ' quote' : '') + (clamp ? ' clamp' : '')}>{text}</p>
+      {!full && long && !hidden && <button class="fd-expand" onClick={() => setOpen(!open)} aria-expanded={open}>{open ? 'Mostrar menos' : 'Mostrar mais'}</button>}
+    </>
+  );
+}
+
 /** Card de um post. `ops` vem de listOps(); `reply` esconde o mini-card do livro. */
 export function PostCard({ item, ops, onDeleted, reply, full }) {
   const [shown, setShown] = useState(false);
@@ -218,7 +241,7 @@ export function PostCard({ item, ops, onDeleted, reply, full }) {
 
             <div class={'fd-body' + (hidden ? ' hidden' : '')}>
               <div class="fd-content" inert={hidden} aria-hidden={hidden}>
-                {post.content && <p class={'fd-text' + (post.type === 'quote' ? ' quote' : '')}>{post.content}</p>}
+                {post.content && <PostText key={post.id} text={post.content} quote={post.type === 'quote'} full={full} hidden={hidden} />}
                 {post.media_url && <img class="fd-photo" src={post.media_url} alt="Foto da publicação" loading="lazy" />}
                 {post.type === 'poll' && <Poll post={post} ops={ops} />}
               </div>

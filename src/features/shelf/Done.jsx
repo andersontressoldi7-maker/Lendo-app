@@ -77,7 +77,7 @@ function Editor({ ub }) {
         <h2>Você terminou {book.title}!</h2>
         <p class="muted">Conte para os outros leitores o que achou.</p>
         <Stars value={rating} onChange={setRating} />
-        <Label label="Sua resenha"><textarea data-f="resenha" rows={5} maxLength={390} value={review} onInput={(e) => setReview(e.target.value)} placeholder="O que você achou do livro?" /></Label>
+        <Label label="Sua resenha"><textarea data-f="resenha" rows={5} maxLength={1990} value={review} onInput={(e) => setReview(e.target.value)} placeholder="O que você achou do livro?" /></Label>
         <label class="row check"><input type="checkbox" checked={spoiler} onChange={(e) => setSpoiler(e.target.checked)} /><span class="grow">Contém spoiler</span></label>
         <button type="button" class="btn big" disabled={busy} onClick={post}><Icon name="edit" size={20} />Postar resenha</button>
         <button type="button" class="btn ghost" disabled={busy} onClick={skip}>Agora não</button>

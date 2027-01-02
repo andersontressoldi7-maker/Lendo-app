@@ -36,7 +36,7 @@ function ReplyForm({ parent, onSent }) {
   return (
     <form class="fd-reply fd-form" onSubmit={send}>
       <div class="row">
-        <input id="fd-reply" placeholder="Escreva uma resposta" maxLength={400} value={text} onInput={(e) => setText(e.target.value)} />
+        <input id="fd-reply" placeholder="Escreva uma resposta" maxLength={2000} value={text} onInput={(e) => setText(e.target.value)} />
         <button class="btn" disabled={busy} aria-label="Responder"><Icon name="send" size={18} /></button>
       </div>
       <div class="row">

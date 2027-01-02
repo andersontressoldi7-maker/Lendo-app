@@ -139,11 +139,11 @@ function Editor({ group: groupParam, book: bookParam, type: typeParam }) {
   return (
     <div class="fd-compose">
       <Header title="Novo Check-in" right={<button class="btn small" disabled={busy} onClick={publish}>{busy ? 'Enviando…' : 'Postar'}</button>} />
-      <textarea class="fd-write" autofocus placeholder={HINT[type].replace('NOME', me.display_name.split(' ')[0])} maxLength={400} value={text} onInput={(e) => setText(e.target.value)} aria-label="Texto" />
+      <textarea class="fd-write" autofocus placeholder={HINT[type].replace('NOME', me.display_name.split(' ')[0])} maxLength={2000} value={text} onInput={(e) => setText(e.target.value)} aria-label="Texto" />
       <div class="page">
         <div class="row">
           <span class="grow">{dirty && <button class="fd-link" onClick={clear}>Limpar rascunho</button>}</span>
-          <span class="muted">{text.length}/400</span>
+          <span class="muted">{text.length}/2000</span>
         </div>
 
         {type === 'poll' && (
