@@ -244,7 +244,7 @@ Object.assign(TOPICS, {
   bloquear: STEPS(['bloqueio', 'bloquear', 'desbloquear'], 'No perfil da pessoa, abra o menu e toque em <b>Bloquear</b>. Para desfazer, vá em Configurações.', to('Abrir configurações', '/settings')),
   spoiler: STEPS(['spoiler'], 'Ao publicar, ligue <b>Contém spoiler</b> e diga até que página. Quem não chegou lá vê o texto coberto.'),
   salvos: STEPS(['salvos', 'favoritar post', 'post salvo', 'posts salvos', 'guardei', 'salvei'], 'Os salvos ficam no seu <b>Perfil</b>, na aba <b>Salvos</b>.', to('Meu perfil', '/me')),
-  senha: STEPS(['senha', 'esqueci a senha', 'trocar senha', 'mudar senha'], 'Ainda não dá para trocar a senha por aqui. Peça ajuda ao suporte.', to('Falar com o suporte', '/support')),
+  senha: STEPS(['senha', 'esqueci a senha', 'trocar senha', 'mudar senha'], 'Saia da conta (em <b>Configurações</b>) e, na tela de entrar, toque em <b>Esqueci minha senha</b>. O código chega no seu e-mail.', to('Abrir configurações', '/settings')),
   enquete: STEPS(['enquete', 'votacao'], 'Toque em <b>Postar</b> e no ícone de enquete, escreva as opções e publique.', to('Publicar', '/compose')),
   pro: STEPS(['anuncio', 'anuncios', 'propaganda', 'assinatura', 'lendo pro', 'premium', 'custa o pro'], 'O <b>Lendo Pro</b> tira os anúncios. O valor aparece na tela dele.', to('Ver o Lendo Pro', '/pro')),
   familia: STEPS(['meus pais', 'responsavel', 'monitoramento', 'meu filho', 'controle dos pais', 'modo leitura'], 'Em <b>Família e monitoramento</b> o menor gera um código e o responsável vincula. O responsável vê conexões, nunca as mensagens.', to('Abrir', '/family')),

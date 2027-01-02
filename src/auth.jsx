@@ -1,6 +1,6 @@
 import { useState } from 'preact/hooks';
-import { sb, friendly, SITE } from './lib/sb.js';
-import { Icon, logo, ThemeButton, confirmar } from './ui/index.jsx';
+import { sb, friendly, SITE, CONTATO } from './lib/sb.js';
+import { Icon, logo, ThemeButton, confirmar, toast } from './ui/index.jsx';
 import { fail, clearError } from './ui/validate.js';
 import { ageFrom, markUnderage, markedUnderage } from './lib/age.js';
 
@@ -11,6 +11,7 @@ export function Auth() {
   const [error, setError] = useState('');
   const [show, setShow] = useState(false);
   const signup = mode === 'signup';
+  const [email, setEmail] = useState('');
 
   const change = (m) => {
     document.querySelectorAll('.auth [aria-invalid]').forEach(clearError);
@@ -61,7 +62,7 @@ export function Auth() {
         <div class="logo-disc"><img src={logo} alt="" /></div>
         <h1>Lendo</h1><p class="tagline">A rede social de quem lê</p>
       </div>
-      <form class="auth-card" onSubmit={submit}>
+      {mode === 'forgot' ? <Forgot initial={email} onBack={() => change('login')} /> : <form class="auth-card" onSubmit={submit}>
         <div class="segment">
           <button type="button" class={signup ? '' : 'on'} onClick={() => change('login')}>Entrar</button>
           <button type="button" class={signup ? 'on' : ''} onClick={() => change('signup')}>Criar conta</button>
@@ -84,7 +85,66 @@ export function Auth() {
         {signup && <label class="check muted" key="terms"><input type="checkbox" required data-required="Para criar a conta, aceite os termos marcando esta caixa." />
           <span>Tenho 13 anos ou mais e aceito os <a href={SITE + '/termos'} target="_blank" rel="noopener">Termos de uso</a> e a <a href={SITE + '/privacidade'} target="_blank" rel="noopener">Política de privacidade</a>.</span></label>}
         <button class="btn big" disabled={busy}>{busy ? <span class="spinner light" /> : signup ? 'Criar minha conta' : 'Entrar'}</button>
-      </form>
+        {!signup && <button type="button" class="btn link" key="forgot" onClick={(e) => { setEmail(e.target.form.email.value.trim()); change('forgot'); }}>Esqueci minha senha</button>}
+      </form>}
     </div>
+  );
+}
+
+/** Senha nova com o código que chega por e-mail (funciona no app e no navegador, sem link). */
+function Forgot({ initial, onBack }) {
+  const [email, setEmail] = useState(initial);
+  const [sent, setSent] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  const [show, setShow] = useState(false);
+
+  function problem(m) {
+    if (/not authorized|error sending|smtp/i.test(m)) return setError(`Não conseguimos enviar o e-mail agora. Escreva para ${CONTATO}.`);
+    if (/rate limit|security purposes/i.test(m)) return setError('Você pediu há pouco. Espere um minuto e tente de novo.');
+    if (/expired|invalid|token/i.test(m)) return fail('.auth [name=code]', 'Código errado ou vencido. Confira o e-mail ou peça outro.');
+    setError(friendly(m));
+  }
+  async function submit(e) {
+    e.preventDefault(); setError('');
+    const f = Object.fromEntries(new FormData(e.target));
+    setBusy(true);
+    try {
+      if (!sent) {
+        const { error } = await sb.auth.resetPasswordForEmail(email.trim());
+        if (error) return problem(error.message);
+        return setSent(true);
+      }
+      // Conferir o código já entra na conta, e a tela de login sai: o aviso final é um toast.
+      const { error } = await sb.auth.verifyOtp({ email: email.trim(), token: f.code.replace(/\D/g, ''), type: 'recovery' });
+      if (error) return problem(error.message);
+      const { error: failed } = await sb.auth.updateUser({ password: f.password });
+      if (failed && !/different from the old/i.test(failed.message)) return toast('Você entrou, mas a senha não mudou. Saia e peça um novo código.', 'error');
+      toast('Senha nova salva');
+    } catch (err) {
+      setError(friendly(err.message));
+    } finally {
+      setBusy(false);
+    }
+  }
+  return (
+    <form class="auth-card" onSubmit={submit}>
+      <h2>Criar uma senha nova</h2>
+      <p class="notice">{sent ? `Se ${email.trim()} tiver conta, o código chega em alguns minutos. Olhe também no spam.` : 'Digite o e-mail da sua conta. Vamos mandar um código.'}</p>
+      {error && <p class="alert" role="alert">{error}</p>}
+      {!sent ? (
+        <div class="input" key="email"><Icon name="mail" size={19} /><input name="email" type="email" value={email} onInput={(e) => setEmail(e.target.value)} data-required="Digite seu e-mail." placeholder="E-mail" required autocomplete="email" /></div>
+      ) : <>
+        <div class="input" key="code"><Icon name="mail" size={19} /><input name="code" inputMode="numeric" autocomplete="one-time-code" data-required="Digite o código do e-mail." placeholder="Código do e-mail" required maxLength={10} /></div>
+        <div class="input" key="password">
+          <Icon name="lock" size={19} />
+          <input name="password" type={show ? 'text' : 'password'} data-required="Digite a senha nova." placeholder="Senha nova (8 ou mais)" required minLength={8} autocomplete="new-password" />
+          <button type="button" class="peek" onClick={() => setShow(!show)}>{show ? 'Ocultar' : 'Mostrar'}</button>
+        </div>
+      </>}
+      <button class="btn big" disabled={busy}>{busy ? <span class="spinner light" /> : sent ? 'Salvar senha e entrar' : 'Mandar código'}</button>
+      {sent && <button type="button" class="btn link" onClick={() => { setSent(false); setError(''); }}>Pedir outro código</button>}
+      <button type="button" class="btn link" onClick={onBack}>Voltar</button>
+    </form>
   );
 }
