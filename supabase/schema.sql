@@ -2117,3 +2117,92 @@ grant execute on function public.app_moderators() to authenticated;
 create function app.admin_sees_report(pid bigint) returns boolean language sql stable security definer set search_path='' as
 $$ select public.is_admin() and exists(select 1 from public.reports r where r.post_id=pid) $$;
 create policy r_admin_reported on public.posts for select to authenticated using (app.admin_sees_report(id));
+
+-- ===== Resposta para quem denunciou e aba de contestações =====
+alter table public.support_tickets add column ref text;
+create or replace function public.admin_moderate(kind text, target text, remove boolean) returns void language plpgsql security definer set search_path='' as $$
+declare what text; author uuid; reporters uuid[]; who uuid;
+begin
+  perform app.require_admin();
+  select left(string_agg(app.category_name(category), ', '),300), array_agg(distinct reporter_id) into what, reporters from public.reports r
+   where (kind='post' and r.post_id::text=target) or (kind='message' and r.message_id::text=target)
+      or (kind='dm' and r.dm_id::text=target) or (kind='user' and r.reported_user_id::text=target)
+      or (kind='publication' and r.publication_id::text=target) or (kind='review' and r.review_id::text=target);
+  perform app.log(case when remove then 'removeu' else 'manteve' end, kind||' '||target, coalesce(what,''));
+  if kind='post' then
+    if remove then delete from public.posts where id=target::bigint returning user_id into author;
+    else delete from public.reports where post_id=target::bigint; update public.posts set is_hidden=false where id=target::bigint; end if;
+  elsif kind='message' then
+    if remove then delete from public.messages where id=target::bigint returning user_id into author;
+    else delete from public.reports where message_id=target::bigint; update public.messages set is_hidden=false where id=target::bigint; end if;
+  elsif kind='dm' then
+    if remove then delete from public.direct_messages d where d.id=target::bigint and exists(select 1 from public.reports r where r.dm_id=d.id) returning sender_id into author;
+    else delete from public.reports where dm_id=target::bigint; update public.direct_messages set is_hidden=false where id=target::bigint; end if;
+  elsif kind='publication' then
+    if remove then delete from public.publications where id=target::bigint returning user_id into author;
+    else delete from public.reports where publication_id=target::bigint; update public.publications set is_hidden=false where id=target::bigint; end if;
+  elsif kind='review' then
+    if remove then delete from public.publication_reviews where id=target::bigint returning user_id into author;
+    else delete from public.reports where review_id=target::bigint; update public.publication_reviews set is_hidden=false where id=target::bigint; end if;
+  elsif kind='user' then
+    if remove then
+      if exists(select 1 from app.admins where user_id=target::uuid) then raise exception 'Essa conta é de administração'; end if;
+      delete from auth.users where id=target::uuid;
+    else delete from public.reports where reported_user_id=target::uuid; end if;
+  end if;
+  if author is not null then
+    perform app.tell(author, 'Conteúdo removido pela moderação',
+      'Uma pessoa da administração analisou e removeu um conteúdo seu. Motivo denunciado: '||coalesce(what,'regras de uso')||'. Para recorrer, responda aqui em até 10 dias.');
+    update public.support_tickets t set ref=admin_moderate.kind||' '||admin_moderate.target
+     where t.id=(select max(x.id) from public.support_tickets x where x.user_id=author and x.subject='Conteúdo removido pela moderação');
+  end if;
+  -- quem denunciou recebe a resposta e pode contestar (a lista é lida antes, porque apagar o conteúdo apaga as denúncias)
+  foreach who in array coalesce(reporters, '{}') loop
+    if who is distinct from author and exists(select 1 from public.profiles where id=who) then
+      perform app.tell(who, 'Sua denúncia foi analisada',
+        case when remove then 'Analisamos a sua denúncia e removemos o que foi denunciado. Obrigado por ajudar a cuidar do Lendo.'
+             else 'Analisamos a sua denúncia e o que foi denunciado continua no ar, porque não encontramos violação das regras.' end
+        ||' Motivo informado: '||coalesce(what,'regras de uso')||'. Se não concordar, responda aqui em até 10 dias que analisamos de novo.');
+      update public.support_tickets t set ref=admin_moderate.kind||' '||admin_moderate.target
+       where t.id=(select max(x.id) from public.support_tickets x where x.user_id=who and x.subject='Sua denúncia foi analisada');
+    end if;
+  end loop;
+end $$;
+
+create function public.admin_appeals() returns table (id bigint, subject text, status text, updated_at timestamptz, username text, ref text)
+language plpgsql stable security definer set search_path='' as $$
+begin
+  perform app.require_admin();
+  return query select t.id, t.subject, t.status, t.updated_at, p.username, t.ref
+  from public.support_tickets t join public.profiles p on p.id=t.user_id
+  where t.subject in ('Sua denúncia foi analisada','Conteúdo removido pela moderação')
+    and exists(select 1 from public.support_messages m where m.ticket_id=t.id and not m.from_admin)
+  order by (t.status='open') desc, t.updated_at desc limit 200;
+end $$;
+revoke execute on function public.admin_appeals() from public, anon;
+grant execute on function public.admin_appeals() to authenticated;
+-- Os avisos de moderação chegam no celular em nome de "Lendo · Moderadores".
+create or replace function app.push(target uuid, actor uuid, kind text, body text, route text) returns void language plpgsql security definer set search_path='' as $$
+declare who text;
+begin
+  if not exists(select 1 from public.push_tokens where user_id=target)
+    or exists(select 1 from public.blocks where (blocker_id=target and blocked_id=actor) or (blocker_id=actor and blocked_id=target)) then return; end if;
+  select display_name into who from public.profiles where id=actor;
+  perform net.http_post(
+    url := 'https://asxqattaemdmponblgxn.supabase.co/functions/v1/push',
+    headers := jsonb_build_object('Content-Type','application/json',
+      'x-hook',(select decrypted_secret from vault.decrypted_secrets where name='push_hook')),
+    body := jsonb_build_object('user', target, 'title', coalesce(who, case when actor is null then 'Lendo · Moderadores' else 'Lendo' end), 'body', left(body,160), 'kind', kind, 'route', route));
+exception when others then raise warning 'notificacao falhou: %', sqlerrm;
+end $$;
+
+create function app.push_moderation() returns trigger language plpgsql security definer set search_path='' as $$
+declare owner uuid;
+begin
+  select user_id into owner from public.support_tickets where id=new.ticket_id
+    and subject in ('Sua denúncia foi analisada','Conteúdo removido pela moderação');
+  if new.from_admin and owner is not null then perform app.push(owner, null, 'message', new.content, '/support/' || new.ticket_id); end if;
+  return null;
+end $$;
+revoke execute on function app.push_moderation() from public, anon, authenticated;
+create trigger zz_push_moderation after insert on public.support_messages for each row execute function app.push_moderation();

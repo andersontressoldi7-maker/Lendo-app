@@ -211,11 +211,24 @@ function Groups() {
   );
 }
 
+const CONTESTAVEIS = ['Sua denúncia foi analisada', 'Conteúdo removido pela moderação'];
+
+// Quem não concordou com uma decisão da moderação (denunciante ou autor) e respondeu ao aviso.
+const Appeals = () => (
+  <Load fn={() => rpc('admin_appeals')} empty="Nenhuma contestação">{(list) => list.map((t) => (
+    <button key={t.id} class="card sp-item" onClick={() => go('/admin/ticket/' + t.id)}>
+      <b>{t.subject === CONTESTAVEIS[0] ? 'Denunciante não concordou' : 'Autor não concordou'}</b>
+      <span class="muted">@{t.username}</span><span class="muted">{STATUS[t.status]} · {stamp(t.updated_at)}</span>
+    </button>
+  ))}</Load>
+);
+
 function Tickets() {
   const [view, setView] = useState('open');
   const load = async () => {
     const list = await rpc('admin_tickets', { only_open: view === 'open' });
-    return view === 'done' ? list.filter((t) => t.status !== 'open') : list;
+    const geral = list.filter((t) => !CONTESTAVEIS.includes(t.subject));
+    return view === 'done' ? geral.filter((t) => t.status !== 'open') : geral;
   };
   return (
     <>
@@ -250,7 +263,16 @@ function AdminTicket({ id }) {
       <Header title={data?.ticket?.subject || 'Pedido'} />
       <div class="page">
         {!data ? <Loading error={error} onRetry={reload} /> : <>
-          <Thread messages={data.messages} mine />
+          {data.ticket?.ref?.startsWith('post ') && (
+            <div class="actions">
+              <button class="btn ghost small" onClick={() => go('/post/' + data.ticket.ref.slice(5))}>Ver publicação</button>
+              {data.ticket.subject === CONTESTAVEIS[0] && data.ticket.status === 'open' && <button class="btn danger small" onClick={async () => {
+                if (!(await confirmar('Apagar esta publicação?', 'Apagar'))) return;
+                await run(async () => { await rpc('admin_moderate', { kind: 'post', target: data.ticket.ref.slice(5), remove: true }); toast('Apagado'); reload(); });
+              }}>Apagar publicação</button>}
+            </div>
+          )}
+          <Thread messages={data.messages} mine team={CONTESTAVEIS.includes(data.ticket?.subject) ? 'Lendo · Moderadores' : undefined} />
           <textarea data-f="resposta" maxLength={1000} value={text} onInput={(e) => setText(e.target.value)} placeholder="Resposta" aria-label="Resposta" />
           <button class="btn" disabled={busy} onClick={() => reply(false)}>Responder</button>
           <button class="btn ghost" disabled={busy} onClick={() => reply(true)}>Encerrar pedido</button>
@@ -326,13 +348,13 @@ const History = () => (
   ))}</Load>
 );
 
-const TABS = [['painel', 'Painel'], ['denuncias', 'Denúncias'], ['usuarios', 'Usuários'], ['grupos', 'Grupos'], ['suporte', 'Suporte'], ['avisos', 'Avisos'], ['equipe', 'Equipe'], ['registro', 'Registro']];
+const TABS = [['painel', 'Painel'], ['denuncias', 'Denúncias'], ['contestacoes', 'Contestações'], ['usuarios', 'Usuários'], ['grupos', 'Grupos'], ['suporte', 'Suporte'], ['avisos', 'Avisos'], ['equipe', 'Equipe'], ['registro', 'Registro']];
 
 function Admin() {
   const [tab, setTab] = useState(lastTab);
   const open = (t) => { lastTab = t; setTab(t); };
   if (!status.admin) return <><Header title="Administração" /><Empty title="Acesso restrito" /></>;
-  const Body = { painel: Dashboard, denuncias: Reports, usuarios: Users, grupos: Groups, suporte: Tickets, avisos: Notices, equipe: Team, registro: History }[tab];
+  const Body = { painel: Dashboard, denuncias: Reports, contestacoes: Appeals, usuarios: Users, grupos: Groups, suporte: Tickets, avisos: Notices, equipe: Team, registro: History }[tab];
   return (
     <>
       <Header title="Administração" />

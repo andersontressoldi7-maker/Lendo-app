@@ -5,6 +5,8 @@ import { go } from '../../lib/router.js';
 import { Header, Icon, Avatar, Sheet, Loading, Empty, Filters, useAsync } from '../../ui/index.jsx';
 import { useLive } from './live.js';
 import { shortWhen } from './time.js';
+import { MODERACAO, MODERADORES } from '../support/index.jsx';
+import { logo } from '../../ui/index.jsx';
 
 const PAGE = 30;
 // Avatar sem id: o toque abre a conversa, não o perfil.
@@ -39,6 +41,7 @@ export function Messages() {
         {term ? <Results term={term} only={only} setOnly={setOnly} /> : !rows ? <Loading error={error} onRetry={retry} /> : (
           <>
             {error && <Loading error={error} onRetry={retry} />}
+            <ModeratorsEntry />
             {!rows.length && (
               <>
                 <Empty title="Nenhuma conversa ainda">Para conversar em particular, vocês dois precisam se seguir.</Empty>
@@ -63,6 +66,22 @@ export function Messages() {
       </div>
       {picking && <NewChat onClose={() => setPicking(false)} />}
     </>
+  );
+}
+
+// Perfil dos moderadores: fica fixo no topo para quem já recebeu algum aviso.
+function ModeratorsEntry() {
+  const [data] = useAsync(() => q(sb.from('support_tickets').select('id,updated_at,subject').eq('user_id', me.id).in('subject', MODERACAO).order('updated_at', { ascending: false }).limit(1)), []);
+  const t = data?.[0];
+  if (!t) return null;
+  return (
+    <button class="card row dm-item" onClick={() => go('/moderadores')}>
+      <img src={logo} alt="" width="46" height="46" style={{ borderRadius: '50%' }} />
+      <span class="grow">
+        <span class="row"><b class="grow dm-clip">{MODERADORES}</b><time class="muted">{shortWhen(t.updated_at)}</time></span>
+        <span class="dm-clip dm-preview">{t.subject}</span>
+      </span>
+    </button>
   );
 }
 
