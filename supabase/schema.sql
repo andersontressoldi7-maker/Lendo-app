@@ -2112,3 +2112,8 @@ create function public.app_moderators() returns setof uuid language sql stable s
 $$ select user_id from app.admins $$;
 revoke execute on function public.app_moderators() from public, anon;
 grant execute on function public.app_moderators() to authenticated;
+
+-- A administração precisa abrir uma publicação denunciada mesmo quando ela já foi escondida.
+create function app.admin_sees_report(pid bigint) returns boolean language sql stable security definer set search_path='' as
+$$ select public.is_admin() and exists(select 1 from public.reports r where r.post_id=pid) $$;
+create policy r_admin_reported on public.posts for select to authenticated using (app.admin_sees_report(id));

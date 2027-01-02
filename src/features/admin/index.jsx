@@ -142,6 +142,7 @@ function OpenReports() {
               <button class="btn ghost small" onClick={() => moderate(false)}>Manter</button>
               <button class="btn ghost small" onClick={() => setTarget({ id: r.author_id, username: r.author, suspended: r.suspended, reload })}>Suspender autor</button>
               <button class="btn ghost small" onClick={() => go('/user/' + r.author_id)}>Ver perfil</button>
+              {r.kind === 'post' && <button class="btn ghost small" onClick={() => go('/post/' + r.target)}>Ver publicação</button>}
               {r.kind === 'publication' && <button class="btn ghost small" onClick={() => go('/obra/' + r.target)}>Ler o livro</button>}
             </div>
           </article>
