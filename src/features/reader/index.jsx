@@ -10,6 +10,7 @@ import { changeStatus, syncPage } from '../shelf/data.js';
 import { BOOKS } from './books.js';
 import { Scene } from './art.jsx';
 import { Reading, ReadingLoading, useResume, clean } from './reading.jsx';
+import { sendToKindle } from '../../lib/epub.js';
 import './reader.css';
 
 const load = (key, fallback) => { try { return JSON.parse(localStorage.getItem(key)) ?? fallback; } catch { return fallback; } };
@@ -120,6 +121,7 @@ export function Reader({ id }) {
   return (
     <Reading book={meta.title} titles={book.chapters.map((ch) => ch.title)} index={book.chapters[c] ? c : 0} paras={chapter.paras}
       onGo={open} onNext={() => { setPicked(null); next(); }} picked={picked} onPick={me ? (i) => setPicked(picked === i ? null : i) : null}
+      onKindle={() => run(() => sendToKindle({ title: meta.title, author: meta.author, chapters: book.chapters }))}
       end={<p class="notice">Fim. Parabéns, você terminou o livro!</p>}
       bar={picked !== null && (
         <div class="rd-bar">

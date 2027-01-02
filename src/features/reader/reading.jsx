@@ -94,7 +94,7 @@ export function ReadingLoading({ title, error, onRetry }) {
  * onGo(i): abre o capítulo i. onNext: avanço em sequência (padrão: onGo(index + 1)).
  * end: o que vem no fim do último capítulo. bar: substitui a barra de baixo. children: extras no fim do texto.
  */
-export function Reading({ book, titles, index, paras, onGo, onNext, end, bar, children, picked, onPick }) {
+export function Reading({ book, titles, index, paras, onGo, onNext, end, bar, children, picked, onPick, onKindle }) {
   const total = Math.max(titles.length, index + 1);
   const [theme, choose] = useReadingTheme();
   const [size, setSize] = useState(() => Math.min(28, Math.max(15, Number(load(SIZE, 19)) || 19)));
@@ -171,6 +171,7 @@ export function Reading({ book, titles, index, paras, onGo, onNext, end, bar, ch
               <li key={i}><button type="button" ref={i === index ? current : null} class={i === index ? 'on' : ''} aria-current={i === index ? 'true' : undefined} onClick={() => { setSheet(null); if (i !== index) onGo(i); }}><span>{i + 1}</span>{name(i)}</button></li>
             ))}
           </ol>
+          {onKindle && <button type="button" class="btn ghost" onClick={() => { setSheet(null); onKindle(); }}>Enviar para o Kindle</button>}
         </Sheet>
       )}
       {sheet === 'look' && (
