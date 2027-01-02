@@ -35,3 +35,7 @@
 .wr-imp textarea{min-height:45vh;font:16px/1.6 Georgia,serif}
 .wr-imp-warn{display:flex;gap:6px;margin:0;font-size:13px;color:var(--danger)}
 .wr-imp-actions{display:flex;flex-wrap:wrap;gap:8px}
+
+.wr-status,.wr-paste{display:flex;flex-direction:column;gap:10px}.wr-status p{margin:0}
+.wr-paste textarea{min-height:35vh;font:16px/1.6 Georgia,serif}
+.wr-imp-doubt{margin:0;font-size:13px;color:var(--muted);overflow-wrap:anywhere}

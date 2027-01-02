@@ -145,7 +145,7 @@ export async function refreshPosts(items) {
 export const onlyPublic = (query) => query.or('group_id.is.null,share_globally.eq.true');
 
 /** Uma página de posts (sem respostas) para o filtro pedido. */
-export async function fetchPosts({ groupId, userId, bookId, following, top, type }, cursor) {
+export async function fetchPosts({ groupId, userId, bookId, following, top, type, official }, cursor) {
   // "Seguindo": junta autor -> follows no próprio banco, sem mandar a lista de seguidos na URL.
   const select = following
     ? POST.replace(`author:profiles!posts_user_id_fkey(${PERSON})`, `author:profiles!posts_user_id_fkey!inner(${PERSON}, f:follows!follows_following_id_fkey!inner(follower_id))`)
@@ -156,8 +156,16 @@ export async function fetchPosts({ groupId, userId, bookId, following, top, type
   if (userId) query = query.eq('user_id', userId);
   if (bookId) query = query.eq('book_id', bookId);
   if (type) query = query.eq('type', type);
+  if (official) query = query.eq('official', true);
   if (!groupId && !userId) query = onlyPublic(query);
-  return hydrate(await q(top ? byHot(query, cursor) : page(query, cursor)));
+  if (!following) return hydrate(await q(top ? byHot(query, cursor) : page(query, cursor)));
+  // Os posts oficiais entram no "Seguindo" de todos, na ordem da data. Bloqueios: o banco já filtra.
+  let extra = sb.from('posts').select(POST).eq('official', true).is('parent_post_id', null);
+  if (type) extra = extra.eq('type', type);
+  const [mine, app] = await Promise.all([q(page(query, cursor)), q(page(extra, cursor))]);
+  const rows = [...new Map([...mine, ...app].map((p) => [p.id, p])).values()]
+    .sort((a, b) => Date.parse(b.created_at) - Date.parse(a.created_at) || b.id - a.id);
+  return hydrate(rows.slice(0, SIZE));
 }
 
 // Explorar: relevância (coluna `hot` do banco), que soma novidade e engajamento.

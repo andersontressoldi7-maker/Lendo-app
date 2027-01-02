@@ -112,6 +112,7 @@ export function Profile({ id }) {
           <button class="fd-plain" onClick={() => setSheet('followers')}><b>{data.followers}</b> <span class="muted">seguidores</span></button>
           <button class="fd-plain" onClick={() => setSheet('following')}><b>{data.following}</b> <span class="muted">seguindo</span></button>
         </div>
+        {own && <button type="button" class="pro-cta" onClick={() => go('/pro')}><b>⭐ Lendo Pro</b><span>Leia sem anúncios</span></button>}
         {own ? <button class="btn ghost" onClick={() => go('/settings')}>{user.avatar_url ? 'Editar perfil' : 'Escolher avatar'}</button>
           : data.blocked ? <button class="btn ghost" disabled={busy} onClick={unblock}>Desbloquear</button>
             : <div class="row">

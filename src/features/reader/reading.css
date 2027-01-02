@@ -1,0 +1,59 @@
+/* Cores da página de leitura: valem para a tela toda enquanto o livro está aberto. */
+:root[data-leitura=claro]{color-scheme:light;--cream:#FCFCFA;--card:#FFFFFF;--card2:#EFF0EC;--ink:#222622;--muted:#636964;--line:#E4E5E0;--forest:#154328;--fill:#154328;--fill2:#1E5636;--sage:#3F7355}
+:root[data-leitura=sepia]{color-scheme:light;--cream:#F2E7D0;--card:#F7EEDB;--card2:#E8DABD;--ink:#43352A;--muted:#715F4B;--line:#DDCCAA;--forest:#6B3F1D;--fill:#6B3F1D;--fill2:#7E4D27;--sage:#8A6236}
+:root[data-leitura=escuro]{color-scheme:dark;--cream:#101210;--card:#181B19;--card2:#242825;--ink:#CDD2CC;--muted:#8F968F;--line:#2A2F2B;--forest:#9ED3B1;--fill:#2E7A4F;--fill2:#368A5B;--sage:#7DBB95}
+
+/* As barras são fixas: o texto não pula quando elas somem. */
+main:has(>.rs){padding-bottom:0}
+.rs-progress{position:fixed;top:var(--sat);left:0;right:0;z-index:7;max-width:640px;height:3px;margin:0 auto;background:var(--line)}
+.rs-progress i{display:block;height:100%;background:var(--sage)}
+.rs-top,.rs-bottom{position:fixed;left:0;right:0;z-index:6;display:flex;align-items:center;max-width:640px;margin:0 auto;background:var(--card);transition:transform .22s ease}
+.rs-top{top:0;padding:calc(var(--sat) + 3px) 4px 2px 8px;border-bottom:1px solid var(--line)}
+.rs-top h1{flex:1;min-width:0;padding:0 4px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;text-align:center;font-size:14px;font-weight:600;letter-spacing:0;color:var(--muted)}
+.rs-aa{font-family:Georgia,"Noto Serif",serif;font-size:19px}
+.rs-bottom{bottom:0;gap:4px;padding:4px 8px calc(4px + var(--sab));border-top:1px solid var(--line)}
+.rs-top.hidden:not(:focus-within){transform:translateY(calc(var(--sat) - 100%))}
+.rs-bottom.hidden:not(:focus-within){transform:translateY(100%)}
+/* Com as barras escondidas, o texto não passa por baixo do relógio do celular. */
+.rs::before{content:"";position:fixed;top:0;left:0;right:0;height:var(--sat);z-index:7;background:var(--cream)}
+.rs-arrow{display:grid;place-items:center;width:56px;height:52px;border-radius:12px;flex:none}
+.rs-arrow.next svg{transform:scaleX(-1)}
+.rs-arrow:disabled{opacity:.25;cursor:default}
+.rs-where{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;min-width:0;height:52px;border-radius:12px;line-height:1.35;font-variant-numeric:tabular-nums}
+.rs-where b{font-size:14px}.rs-where span{font-size:12px;color:var(--muted)}
+
+/* A página */
+.rs-page{max-width:35em;min-height:100dvh;margin:0 auto;padding:calc(var(--sat) + 72px) 24px calc(88px + var(--sab));font-family:Georgia,"Noto Serif",serif;line-height:1.68;overflow-wrap:break-word}
+.rs-open{margin:1.2em 0 2em;text-align:center}
+.rs-open h2{font-size:1.5em;font-weight:400;line-height:1.25;letter-spacing:0;text-wrap:balance}
+.rs-open p{margin-top:.8em;font:13px/1.4 Figtree,system-ui,sans-serif;color:var(--muted)}
+.rs-text p{text-indent:1.4em;margin-top:.35em;white-space:pre-line;border-radius:4px;hyphens:auto;text-wrap:pretty}
+.rs-text p.first{text-indent:0;margin-top:0}
+.rs-text p.verse{text-indent:0;margin:1em 0;white-space:pre-wrap;hyphens:manual}
+.rs-text p.cap::first-letter{float:left;font-size:3.1em;line-height:.9;padding:.04em .09em 0 0;color:var(--forest)}
+.rs-text p.on{background:color-mix(in srgb,#E0A93E 34%,transparent)}
+.rs-break{margin:1.4em 0;text-align:center;color:var(--muted)}
+.rs-end{display:flex;flex-direction:column;gap:10px;font:15px/1.5 Figtree,system-ui,sans-serif;text-align:center}
+.rs-end .rs-break{margin:18px 0 10px}
+.btn.rs-next{flex-direction:column;gap:0;padding:10px 20px;min-height:64px;line-height:1.35}
+.rs-next small{font-size:12px;font-weight:500;opacity:.85}
+.rs-next span{max-width:100%;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+
+/* Sumário e aparência */
+.rs-index{list-style:none}
+.rs-index button{display:flex;gap:12px;align-items:baseline;width:100%;min-height:52px;padding:12px 4px;text-align:left;border-bottom:1px solid var(--line);font:16px/1.4 Georgia,"Noto Serif",serif;overflow-wrap:anywhere}
+.rs-index span{flex:none;min-width:2em;font:13px Figtree,system-ui,sans-serif;color:var(--muted)}
+.rs-index button.on{font-weight:700;color:var(--forest)}
+/* véu leve para ver a página mudando enquanto escolhe */
+.veil:has(.rs-size){background:#0003}
+.rs-size{display:flex;align-items:center;gap:10px}
+.rs-size .btn{width:72px;flex:none;font:18px Georgia,"Noto Serif",serif}
+.rs-size .btn.big-a{font-size:24px}
+.rs-size span{flex:1;min-height:44px;display:grid;place-items:center;text-align:center;line-height:1.2;font-family:Georgia,"Noto Serif",serif}
+.rs-themes{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+.rs-themes button{display:flex;flex-direction:column;align-items:center;gap:2px;min-height:76px;justify-content:center;border:1px solid #8886;border-radius:12px;font-size:13px}
+.rs-themes b{font:22px Georgia,"Noto Serif",serif}
+.rs-themes .claro{background:#FCFCFA;color:#222622}
+.rs-themes .sepia{background:#F2E7D0;color:#43352A}
+.rs-themes .escuro{background:#101210;color:#CDD2CC}
+.rs-themes button[aria-checked=true]{border:2px solid var(--forest);box-shadow:0 0 0 2px var(--sage);font-weight:700}

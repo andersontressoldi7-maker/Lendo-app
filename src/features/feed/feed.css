@@ -141,5 +141,16 @@ select.fd-select{min-height:48px}
 .fd-goal-btn{flex:none;min-height:40px;padding:0 16px;border:0;border-radius:999px;background:#F2C36B;color:#17301F;font:inherit;font-weight:700}
 /* Perfil */
 .pf-head{gap:10px}
-.pf-head .owner-tag,.pf-head .age-tag,.pf-head .guard-tag{margin:4px 6px 0 0}
+.pf-head .owner-tag,.pf-head .age-tag,.pf-head .guard-tag,.pf-head .mod-tag{margin:4px 6px 0 0}
 .pf-counts{gap:18px}
+.pro-promo{margin:12px 16px;border-color:var(--sage)}
+.pro-promo p{margin:0 0 10px}
+.pro-cta{display:flex;align-items:center;justify-content:space-between;gap:8px;width:100%;min-height:48px;margin-bottom:8px;padding:10px 14px;font:inherit;color:inherit;border:1px solid var(--sage);border-radius:12px;background:color-mix(in srgb,var(--sage) 14%,var(--card));cursor:pointer}
+.pro-cta span{font-size:13px;color:var(--muted)}
+
+/* Publicação oficial: dois autores e perfil do app. */
+.fd-duo{position:relative;flex:none;align-self:flex-start}
+.fd-duo>img{position:absolute;right:-5px;bottom:-5px;border-radius:50%;border:2px solid var(--cream);background:var(--card)}
+.fd-official{display:flex;flex-wrap:wrap;align-items:center;gap:2px 5px;min-height:28px;font-size:14px}
+.fd-official img,.fd-official-top img{border-radius:50%}
+.fd-official-top{display:flex;flex-direction:column;align-items:center;gap:6px;padding:20px 16px;text-align:center;border-bottom:1px solid var(--line)}

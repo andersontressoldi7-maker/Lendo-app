@@ -8,7 +8,7 @@ import { fail, clearError } from '../../ui/validate.js';
 import { useLive } from './live.js';
 import { BookPicker } from '../shelf/index.jsx';
 import { BookMsg, BOOK_FIELDS, bookText } from '../../ui/bookmsg.jsx';
-import { useQuoted, Quote, ReplyBar } from '../../ui/reply.jsx';
+import { useQuoted, Quote, ReplyBar, Links } from '../../ui/reply.jsx';
 import { hour, dayLabel } from './time.js';
 import { useReactions, ReactionBar, ReactionPicker } from '../groups/reactions.jsx';
 import { useGestures } from '../../ui/gestures.js';
@@ -202,7 +202,7 @@ function Chat({ other, from }) {
                     <div class="dm-bubble" {...gestures({ onHold: () => setSelected(m), onReply: allowed ? () => answer(m) : null })}>
                       {m.reply_to && <Quote of={quoted(m.reply_to)} who={who} />}
                       {m.from_message && <Quote of={fromGroup(m.from_message)} who={inRoom} onClick={() => go('/channel/' + fromGroup(m.from_message).channel_id)} />}
-                      {m.book ? <BookMsg book={m.book} /> : <p class="dm-text">{m.content}</p>}
+                      {m.book ? <BookMsg book={m.book} /> : <p class="dm-text"><Links text={m.content} /></p>}
                       <div class="dm-meta">
                         <time class="muted">{hour(m.created_at)}</time>
                         {mine && <span class={'dm-tick' + (m.read_at ? ' read' : '')} role="img" aria-label={m.read_at ? 'Visualizada' : 'Enviada'}><Icon name={m.read_at ? 'checks' : 'check'} size={16} /></span>}

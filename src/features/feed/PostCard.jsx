@@ -5,8 +5,9 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import { sb, q, me } from '../../lib/sb.js';
 import { go } from '../../lib/router.js';
 import { shareText } from '../../lib/share.js';
-import { Icon, Avatar, Cover, Sheet, confirmar, toast, run } from '../../ui/index.jsx';
+import { Icon, Avatar, Cover, Sheet, confirmar, toast, run, logo } from '../../ui/index.jsx';
 import { removeMedia, friendly, forget } from './data.js';
+import { OfficialByline, OFFICIAL } from './official.jsx';
 import { AiTag } from '../write/Ai.jsx';
 import '../write/write.css';
 
@@ -212,9 +213,10 @@ export function PostCard({ item, ops, onDeleted, reply, full }) {
     if (!on) ops.remove((p) => p.repost_of === post.id && p.user_id === me.id);
     toast(on ? 'Repostado' : 'Repost desfeito');
   });
+  const by2 = post.official ? ` e ${OFFICIAL}` : '';
   const share = () => shareText(post.has_spoiler
-    ? `⚠️ @${post.author?.username} publicou um spoiler${post.book ? ` de '${post.book.title}'` : ''} no Lendo.`
-    : `@${post.author?.username} no Lendo${post.book ? `, sobre '${post.book.title}'` : ''}: ${post.content}`);
+    ? `⚠️ @${post.author?.username}${by2} publicou um spoiler${post.book ? ` de '${post.book.title}'` : ''} no Lendo.`
+    : `@${post.author?.username}${by2} no Lendo${post.book ? `, sobre '${post.book.title}'` : ''}: ${post.content}`);
   const open = (e) => { if (!full && !e.target.closest('button,a,input,.fd-body.hidden')) go('/post/' + post.id); };
   const context = post.book
     ? <><b>{LABEL[post.type]}</b>{post.page_number != null ? ` • Pág. ${post.page_number} de ` : ' • '}'{post.book.title}'</>
@@ -225,13 +227,14 @@ export function PostCard({ item, ops, onDeleted, reply, full }) {
       <article class="fd-post" onClick={open}>
         {by}
         <div class="fd-cols">
-          <Avatar user={post.author} />
+          {post.official ? <div class="fd-duo"><Avatar user={post.author} /><img src={logo} alt="" width="22" height="22" /></div> : <Avatar user={post.author} />}
           <div class="fd-main">
             <div class="fd-head">
               <div class="grow">
                 <button class="fd-plain fd-who" onClick={() => go('/user/' + post.user_id)}>
                   <b>{post.author?.display_name}</b><OwnerTag id={post.author?.id} />{post.ai && <AiTag />}<span class="muted fd-handle">@{post.author?.username}</span><span class="muted fd-time">· {ago(post.created_at)}{post.edited_at ? ' · editado' : ''}</span>
                 </button>
+                {post.official && <OfficialByline />}
                 {hidden ? <p class="fd-context">{spoilerText(post)}</p> : context && <p class="fd-context">{context}</p>}
               </div>
               {post.user_id !== me.id && <button class="icon fd-flag-btn" onClick={() => setReporting(true)} aria-label="Denunciar publicação"><Icon name="flag" size={17} /></button>}

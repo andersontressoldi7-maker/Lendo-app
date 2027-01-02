@@ -2079,3 +2079,36 @@ revoke execute on function app.dm_reaction_guard() from public, anon, authentica
 create trigger dm_reaction_guard before insert or update on public.dm_reactions for each row execute function app.dm_reaction_guard();
 create trigger suspended before insert or update on public.dm_reactions for each row execute function app.block_suspended();
 alter publication supabase_realtime add table public.dm_reactions;
+
+-- ===== Publicações oficiais (Lendo · Moderadores) =====
+-- migração: official_posts_moderators
+alter table public.posts add column official boolean not null default false;
+create index posts_official on public.posts (created_at desc, id desc) where official;
+
+create function app.official_guard() returns trigger language plpgsql security definer set search_path='' as $$
+begin
+  if tg_op = 'INSERT' then
+    if new.official and (not public.is_admin() or new.user_id is distinct from auth.uid())
+      then raise exception 'Só a administração publica como Lendo · Moderadores'; end if;
+  elsif new.official is distinct from old.official then
+    if not public.is_admin() or new.user_id is distinct from auth.uid()
+      then raise exception 'Só a administração publica como Lendo · Moderadores'; end if;
+  elsif new.official and not public.is_admin()
+      and (new.content is distinct from old.content or new.media_url is distinct from old.media_url) then
+    -- Quem deixou a administração pode editar o próprio post, mas ele deixa de ser oficial.
+    new.official := false;
+  end if;
+  if new.official and (new.parent_post_id is not null or new.repost_of is not null or new.group_id is not null)
+    then raise exception 'Publicação oficial é só no Feed Global'; end if;
+  return new;
+end $$;
+revoke execute on function app.official_guard() from public, anon, authenticated;
+-- "zz": roda depois das outras travas, já com grupo e resposta definidos.
+create trigger zz_official_guard before insert or update of official, content, media_url, group_id on public.posts
+  for each row execute function app.official_guard();
+grant update (official) on public.posts to authenticated;
+
+create function public.app_moderators() returns setof uuid language sql stable security definer set search_path='' as
+$$ select user_id from app.admins $$;
+revoke execute on function public.app_moderators() from public, anon;
+grant execute on function public.app_moderators() to authenticated;

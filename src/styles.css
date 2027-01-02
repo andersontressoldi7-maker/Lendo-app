@@ -231,6 +231,7 @@ main.has-fab.two{padding-bottom:calc(var(--nav) + 156px + var(--ad,0px))}
 .book-msg span{display:flex;flex-direction:column;min-width:0;font-size:14px;line-height:1.3}
 .dm-bar form .icon,.g-bar form .icon{flex:none;width:48px;height:48px}
 .owner-tag{display:inline-block;flex:none;margin-left:6px;padding:1px 8px;border-radius:99px;background:var(--fill);color:#fff;font-size:11px;font-weight:700;line-height:1.6;white-space:nowrap;vertical-align:middle}
+.mod-tag{display:inline-block;flex:none;margin-left:6px;padding:1px 8px;border-radius:99px;border:1px solid var(--sage);color:var(--sage);font-size:11px;font-weight:700;line-height:1.5;white-space:nowrap;vertical-align:middle}
 .fd-flag-btn{color:inherit;opacity:.55}
 .report-tip{text-align:center;font-size:12px;opacity:.65;margin:6px 0}
 .age-tag,.guard-tag{display:inline-block;margin-left:6px;font-size:11px;font-weight:600;line-height:1.6;padding:0 6px;border-radius:6px;vertical-align:middle;white-space:nowrap}
@@ -241,7 +242,7 @@ main.has-fab.two{padding-bottom:calc(var(--nav) + 156px + var(--ad,0px))}
 .link-code span{display:block;font-size:13px;font-weight:400;letter-spacing:0}
 /* Com selos, o nome não pode sumir: quebra a linha em vez de cortar. */
 .fd-who{flex-wrap:wrap;row-gap:2px}
-.fd-who>.age-tag,.fd-who>.guard-tag,.fd-who>.owner-tag{margin-left:0}
+.fd-who>.age-tag,.fd-who>.guard-tag,.fd-who>.owner-tag,.fd-who>.mod-tag{margin-left:0}
 .g-msg .g-clip{white-space:normal;overflow:visible}
 .page form>.btn{margin-top:10px}
 /* bandeirinha na mesma altura do menu ··· */

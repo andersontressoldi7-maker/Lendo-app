@@ -40,8 +40,23 @@ export const ReplyBar = ({ of, who, onCancel }) => (
   </div>
 );
 
-/** Texto da mensagem com as menções de quem é do grupo destacadas. */
+const LINK = /((?:https?:\/\/|www\.)[^\s<>"]+)/gi;
+
+/** Transforma os endereços do texto em links; o resto passa por `other`. Pontuação no fim fica fora do link. */
+export function Links({ text, other = (t) => t }) {
+  return text.split(LINK).map((part, i) => {
+    if (i % 2 === 0) return other(part);
+    const url = part.replace(/[.,;:!?'’”)\]]+$/, '');
+    return <><a class="msg-link" href={/^www\./i.test(url) ? 'https://' + url : url} target="_blank" rel="noopener noreferrer">{url}</a>{other(part.slice(url.length))}</>;
+  });
+}
+
+/** Texto da mensagem com links e com as menções de quem é do grupo destacadas. */
 export function Mentions({ text, people }) {
+  return <Links text={text} other={(t) => mentions(t, people)} />;
+}
+
+function mentions(text, people) {
   return text.split(/(@[a-z0-9_.]{3,30})/gi).map((part, i) => {
     if (i % 2 === 0) return part;
     const name = part.slice(1).toLowerCase();

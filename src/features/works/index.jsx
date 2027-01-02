@@ -11,6 +11,7 @@ import { AiTag } from '../write/Ai.jsx';
 import { READ_ONLY } from '../family/index.jsx';
 import { WorkCover } from './List.jsx';
 import { FIELDS, average } from './data.js';
+import { Reading, ReadingLoading, useResume, paragraphs } from '../reader/reading.jsx';
 
 const markKey = (id) => `lendo-obra-${me.id}-${id}`;
 const readMark = (id) => { try { return Number(localStorage.getItem(markKey(id))) || 0; } catch { return 0; } };
@@ -109,32 +110,24 @@ function ReviewForm({ work, review, onDone }) {
 export function ReadWork({ id, n }) {
   const number = Number(n);
   const [data, reload, error] = useAsync(async () => {
-    const [chapter, work] = await Promise.all([
+    const [chapter, work, list] = await Promise.all([
       q(sb.from('publication_chapters').select('title,content').eq('publication_id', id).eq('n', number).maybeSingle()),
       q(sb.from('publications').select('title,chapters').eq('id', id).maybeSingle()),
+      q(sb.from('publication_chapters').select('n,title').eq('publication_id', id).order('n')),
     ]);
-    return { chapter, work, number };
+    return { chapter, work, list, number };
   }, [id, n]);
   const current = data?.number === number ? data : null;
   useEffect(() => { if (current?.chapter) { try { localStorage.setItem(markKey(id), number); } catch { /* sem armazenamento */ } } }, [current]);
-  if (!current) return <><Header title="Lendo" /><div class="page"><Loading error={error} onRetry={reload} /></div></>;
-  const { chapter, work } = current;
+  useResume(`lendo-obra-pos-${me.id}-${id}`, number, !!current?.chapter);
+  if (!current) return <ReadingLoading title="Lendo" error={error} onRetry={reload} />;
+  const { chapter, work, list } = current;
   if (!chapter || !work) return gone;
-  const turn = (to) => location.replace(`#/obra/${id}/${to}`);
+  const turn = (i) => location.replace(`#/obra/${id}/${i + 1}`);
   return (
-    <>
-      <Header title={work.title} />
-      <div class="wk-read">
-        <h2>{chapter.title || `Capítulo ${number}`}</h2>
-        <div class="wk-text">{chapter.content}</div>
-        <div class="row">
-          {number > 1 && <button type="button" class="btn ghost grow" onClick={() => turn(number - 1)}>Anterior</button>}
-          {number < work.chapters
-            ? <button type="button" class="btn grow" onClick={() => turn(number + 1)}>Próximo capítulo</button>
-            : <button type="button" class="btn grow" onClick={() => history.back()}>Terminei, quero avaliar</button>}
-        </div>
-      </div>
-    </>
+    <Reading book={work.title} titles={Array.from({ length: work.chapters }, (_, i) => list.find((c) => c.n === i + 1)?.title || '')}
+      index={number - 1} paras={paragraphs(chapter.content)} onGo={turn}
+      end={<button type="button" class="btn big" onClick={() => history.back()}>Terminei, quero avaliar</button>} />
   );
 }
 

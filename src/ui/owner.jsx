@@ -1,4 +1,4 @@
-// Selos ao lado do nome: criador do app, idade (só de adulto) e conta monitorada pelos pais.
+// Selos ao lado do nome: criador do app, moderador, idade (só de adulto) e conta monitorada pelos pais.
 // Tudo vem do banco, então ninguém consegue copiar mudando o próprio nome. De menor sem
 // monitoramento não aparece nada.
 import { useEffect, useState } from 'preact/hooks';
@@ -37,6 +37,7 @@ export function OwnerTag({ id, full }) {
   return (
     <>
       {id && id === status.ownerId && <span class="owner-tag" title="Criador do app">★ {full ? 'Criador do app' : 'Criador'}</span>}
+      {id && id !== status.ownerId && status.moderators?.includes(id) && <span class="mod-tag" title="Administração do Lendo">Moderador</span>}
       {badge?.age != null && <span class="age-tag">{badge.age} anos</span>}
       {badge?.monitored && <span class="guard-tag"><span aria-hidden="true">🛡 </span>{full ? 'Conta monitorada pelos pais' : 'Monitorada pelos pais'}</span>}
     </>

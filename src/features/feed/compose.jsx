@@ -3,7 +3,7 @@ import { READ_ONLY } from '../family/index.jsx';
 import { fail } from '../../ui/validate.js';
 import { useEffect, useState } from 'preact/hooks';
 import { sb, q, me, uploadImage } from '../../lib/sb.js';
-import { back } from '../../lib/router.js';
+import { go, back } from '../../lib/router.js';
 import { Header, Icon, Cover, Loading, Empty, Sheet, toast, run, useAsync } from '../../ui/index.jsx';
 import { BookPicker } from '../shelf/index.jsx';
 import { removeMedia, friendly, forget } from './data.js';
@@ -39,6 +39,7 @@ function Editor({ group: groupParam, book: bookParam, type: typeParam }) {
   const [file, setFile] = useState(draft?.file || null);
   const [preview, setPreview] = useState('');
   const [dest, setDest] = useState(draft?.dest || startDest);
+  const [official, setOfficial] = useState(!!draft?.official);
   const [options, setOptions] = useState(draft?.options || [{ label: '' }, { label: '' }]);
   const [picker, setPicker] = useState(null); // 'post' ou índice da opção
   const [editing, setEditing] = useState(false);
@@ -48,8 +49,8 @@ function Editor({ group: groupParam, book: bookParam, type: typeParam }) {
     .map((m) => m.group).filter(Boolean).sort((a, b) => a.name.localeCompare(b.name)), []);
   const dirty = !!(text || file || spoiler || options.some((o) => o.label));
 
-  useEffect(() => { saveDraft(key, dirty ? { type, text, book, pageNo, spoiler, file, dest, options, ai, aiLock: fromAi } : null); },
-    [type, text, book, pageNo, spoiler, file, dest, options, ai]);
+  useEffect(() => { saveDraft(key, dirty ? { type, text, book, pageNo, spoiler, file, dest, options, ai, aiLock: fromAi, official } : null); },
+    [type, text, book, pageNo, spoiler, file, dest, options, ai, official]);
   useEffect(() => {
     if (draftBook) return;
     run(async () => {
@@ -91,7 +92,7 @@ function Editor({ group: groupParam, book: bookParam, type: typeParam }) {
   const [kind, targetId] = target.split(':');
   const toGroup = kind === 'feed' ? null : Number(targetId);
   const clear = () => {
-    setText(''); setSpoiler(false); setFile(null); setDest(startDest); setOptions([{ label: '' }, { label: '' }]);
+    setText(''); setSpoiler(false); setFile(null); setDest(startDest); setOfficial(false); setOptions([{ label: '' }, { label: '' }]);
   };
   const filled = options.filter((o) => o.label.trim());
   const ready = !busy && (text.trim() || (file && type !== 'poll')) && (type !== 'poll' || filled.length >= 2);
@@ -118,6 +119,8 @@ function Editor({ group: groupParam, book: bookParam, type: typeParam }) {
           type, content: text.trim(), media_url: media, book_id: book?.id || null,
           page_number: book && pageNo !== '' ? +pageNo : null, has_spoiler: spoiler, ai: fromAi || (type === 'author' && ai),
           group_id: toGroup, share_globally: kind === 'b',
+          // Só a administração envia a coluna, e só no Feed Global (o banco também confere).
+          ...(status.admin && official && !toGroup && { official: true }),
         }).select('id').single());
         if (type === 'poll') await q(sb.from('poll_options').insert(filled.map((o) => ({ post_id: post.id, label: o.label.trim(), book_id: o.book_id || null }))));
         saveDraft(key, null);
@@ -198,6 +201,9 @@ function Editor({ group: groupParam, book: bookParam, type: typeParam }) {
             {places.map(([v, label]) => <option key={v} value={v}>{label}</option>)}
           </select>
         </label>
+        {status.admin && !toGroup && (
+          <label class="card check fd-item"><input type="checkbox" checked={official} onChange={(e) => setOfficial(e.target.checked)} />Publicar com Lendo · Moderadores</label>
+        )}
         {groupsError && !groups && <Loading error={groupsError} onRetry={reloadGroups} />}
       </div>
 

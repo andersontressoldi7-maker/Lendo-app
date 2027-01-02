@@ -7,6 +7,7 @@ import '@fontsource/figtree/600.css';
 import '@fontsource/figtree/700.css';
 import './styles.css';
 import './ui/theme.js';
+import { DarkTip } from './ui/darktip.jsx';
 import { pullToRefresh } from './ui/pull.js';
 import { forget } from './features/feed/data.js';
 import { sb, q, setMe, friendly, OFFLINE } from './lib/sb.js';
@@ -119,6 +120,7 @@ function App() {
   const path = url.split('?')[0];
   return (
     <>
+      {!/^\/(ler|obra)\//.test(path) && <DarkTip />}
       <main class={(path === '/' ? status.social : FAB.includes(path)) ? 'has-fab' : ''}><Page key={url + ':' + rev} {...params} /></main>
       {path === '/' && status.social && <button type="button" class="fab" onClick={() => go('/compose')}><Icon name="edit" />Postar</button>}
       {FAB.includes(path) && path !== '/goals' && path !== '/' && <ReadFab />} {/* na aba Leitura o "Li hoje" fica no próprio livro */}

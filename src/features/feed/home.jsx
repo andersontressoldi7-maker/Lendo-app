@@ -8,6 +8,7 @@ import { Trending } from './Trending.jsx';
 import { forget } from './data.js';
 import { ReadingNow, Suggestions } from './readers.jsx';
 import { GoalCard } from './GoalCard.jsx';
+import { ProPromo } from '../pro/Promo.jsx';
 
 let lastTab = 'explore';
 let lastType = '';
@@ -95,8 +96,8 @@ export function Home() {
       </div>
       {tab === 'following' ? <>
         {!type && <><ReadingNow /><Suggestions /></>}
-        <Posts key={'f' + type} filter={{ following: true, type }} empty={none || 'Seu feed está quieto'} hint={none ? 'De quem você segue, por enquanto.' : 'Siga outros leitores ou veja a aba Explorar.'} />
-      </> : <Posts key={'e' + type} filter={{ top: true, type }} empty={none} hint="Seja a primeira pessoa a publicar." insert={!type && <Trending />} />}
+        <Posts key={'f' + type} filter={{ following: true, type }} empty={none || 'Seu feed está quieto'} hint={none ? 'De quem você segue, por enquanto.' : 'Siga outros leitores ou veja a aba Explorar.'} promo={<ProPromo />} />
+      </> : <Posts key={'e' + type} filter={{ top: true, type }} empty={none} hint="Seja a primeira pessoa a publicar." insert={!type && <Trending />} promo={<ProPromo />} />}
     </>
   );
 }
