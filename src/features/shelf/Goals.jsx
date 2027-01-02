@@ -162,7 +162,7 @@ export function Goals() {
     <>
       {header}
       <div class="page">
-        <Buddy goals={goals} log={log} now={now} finished={finished} xp={stats.xp} onLog={() => setRegistering(true)} onGoals={() => setEditing(true)} />
+        <Buddy onLog={() => setRegistering(true)} onGoals={() => setEditing(true)} />
         <Hero today={today} goals={goals} streak={run_} log={log} onEdit={() => setEditing(true)} />
         <QuickLog books={now} log={log} />
         <Starter days={log.size} />

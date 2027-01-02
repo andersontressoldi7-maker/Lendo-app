@@ -1,3 +1,4 @@
+import { BuddyButton } from './Buddy.jsx';
 import { useState } from 'preact/hooks';
 import { sb, me, q, friendly } from '../../lib/sb.js';
 import { go } from '../../lib/router.js';
@@ -71,6 +72,7 @@ export function Shelf() {
   const [drawing, setDrawing] = useState(false);
   const header = (
     <Header title="Minha Estante" noBack right={<>
+      <BuddyButton />
       <button type="button" class="icon st-top" onClick={() => go('/discover')} aria-label="Descobrir livros" title="Descobrir livros"><Icon name="search" size={24} /></button>
       <button type="button" class="icon st-top" onClick={() => go('/add-book')} aria-label="Adicionar livro" title="Adicionar livro"><Icon name="plus" size={24} /></button>
     </>} />

@@ -3,6 +3,7 @@ import { day, percent } from './data.js';
 import { streaks } from './goals-data.js';
 import { pace, duration, summarize } from './insights.js';
 import { words, score } from '../../lib/fuzzy.js';
+import { GENRES } from './genres.js';
 
 const WEEK = ['domingo', 'segunda', 'terça', 'quarta', 'quinta', 'sexta', 'sábado'];
 const n = (v, one, many) => `${v} ${v === 1 ? one : many}`;
@@ -15,7 +16,7 @@ const sum = (list, f) => list.reduce((s, x) => s + (f(x) || 0), 0);
 const span = (c, from, to) => Array.from({ length: to - from + 1 }, (_, i) => c.log.get(day(noon(from + i)))).filter(Boolean);
 
 /** Tudo que as respostas usam, calculado uma vez. `ub` = linhas de user_books com o livro. */
-export function context({ goals, log, ub, quotes = [], xp = null, lv = null }) {
+export function context({ goals, log, ub, quotes = [], xp = null, lv = null, chosen = [], social = null, you = '' }) {
   const rows = [...log.values()];
   const run = streaks([...log.keys()]);
   const today = log.get(day());
@@ -25,8 +26,40 @@ export function context({ goals, log, ub, quotes = [], xp = null, lv = null }) {
   const by = (s) => ub.filter((u) => u.status === s && u.book);
   const read = by('read');
   const readYear = read.filter((u) => u.finished_at?.startsWith(y));
-  return { goals, log, rows, run, today, idle, reading: by('reading'), want: by('want_to_read'), read, readYear, quotes, xp, lv };
+  return { goals, log, rows, run, today, idle, reading: by('reading'), want: by('want_to_read'), read, readYear, quotes, xp, lv, social, you, genres: tastes(chosen, by('read').concat(by('reading'), by('want_to_read'))) };
 }
+
+/** Gêneros da pessoa: os que ela marcou e os que aparecem nos livros da estante. */
+function tastes(chosen, mine) {
+  const titles = new Set(mine.map((u) => words(u.book.title).join(' ')));
+  const count = new Map(chosen.map((id) => [id, 1]));
+  for (const g of GENRES) for (const b of g.books) if (titles.has(words(b.title).join(' '))) count.set(g.id, (count.get(g.id) || 0) + 1);
+  return [...count].sort((a, b) => b[1] - a[1]).map(([id]) => GENRES.find((g) => g.id === id)).filter(Boolean);
+}
+
+const TIPS = {
+  romance: 'Em romance, vale anotar as frases que mexeram com você. Rendem ótimas publicações.',
+  fantasia: 'Em fantasia, uma listinha de personagens e lugares ajuda muito no começo.',
+  suspense: 'Em suspense, escreva seu palpite de culpado antes de chegar ao fim e depois confira.',
+  terror: 'Terror rende mais em sessões curtas, num lugar calmo. Só cuidado com o horário.',
+  ficcao: 'Em ficção científica, não precisa entender tudo de cara: o mundo vai se explicando.',
+  brasil: 'Nos clássicos brasileiros, leia um trecho em voz alta quando a linguagem travar.',
+  mundo: 'Nos clássicos, um capítulo por dia funciona melhor do que tentar maratonar.',
+  jovem: 'Esses pedem maratona! Um grupo de leitura deixa ainda mais divertido.',
+  pessoal: 'Depois de cada capítulo, escolha uma ideia só para testar na semana.',
+  historia: 'Em história e biografia, procurar fotos da época deixa tudo mais vivo.',
+};
+
+/** Livros do gênero que a pessoa ainda não tem na estante. */
+function fresh(c, g, seed) {
+  const have = new Set([...c.reading, ...c.want, ...c.read].map((u) => words(u.book.title).join(' ')));
+  const list = g.books.filter((b) => !have.has(words(b.title).join(' ')));
+  const start = list.length ? Math.abs(doy() + seed) % list.length : 0;
+  return list.length ? [...list.slice(start), ...list.slice(0, start)].slice(0, 2) : [];
+}
+
+const hour = () => { const h = new Date().getHours(); return h < 5 ? 'Boa noite' : h < 12 ? 'Bom dia' : h < 18 ? 'Boa tarde' : 'Boa noite'; };
+export const hello = (c) => `${hour()}${c.you ? ', ' + esc(c.you) : ''}!`;
 
 /** 0 triste, 1 tranquila, 2 muito feliz. */
 export const mood = (c) => (!c.today && c.idle !== null && !c.run.current ? 0 : c.today || c.run.current >= 5 ? 2 : 1);
@@ -118,6 +151,27 @@ export const TOPICS = {
     const s = summarize(c.read.filter((u) => u.finished_at), [], 0);
     return { text: `Suas melhores notas: ${rated.slice(0, 3).map((u) => `<b>${esc(u.book.title)}</b> (${String(Number(u.rating)).replace('.', ',')})`).join(', ')}.${s.author ? ` Quem você mais leu: ${esc(s.author.name)}.` : ''}`, actions: [to('Minha estante', '/shelf')] };
   } },
+  combina: { q: 'O que combina comigo?', group: 'Meus livros', keys: ['combina', 'genero', 'generos', 'gosto', 'parecido', 'meu estilo'], a: (c, seed) => {
+    const g = c.genres[Math.abs(seed) % Math.min(2, c.genres.length || 1)];
+    if (!g) return { text: 'Ainda não sei do que você gosta. Marque seus gêneros que eu passo a indicar.', actions: [to('Escolher gêneros', '/discover')] };
+    const list = fresh(c, g, seed);
+    return { text: list.length ? `Como você curte <b>${g.name.toLowerCase()}</b>, olha estes: ${list.map((b) => `<b>${b.title}</b> (${b.author})`).join(' e ')}.` : `Você já conhece os meus títulos de <b>${g.name.toLowerCase()}</b>. Veja o que a turma está lendo.`, actions: [to('Ver sugestões', '/discover'), { label: 'Outras', ask: 'combina' }] };
+  } },
+  dica: { q: 'Uma dica para o que eu leio', group: 'Meus livros', keys: ['dica', 'dicas', 'orientacao', 'orienta', 'conselho'], a: (c, seed) => {
+    const g = c.genres[Math.abs(seed) % Math.min(3, c.genres.length || 1)];
+    return g ? { text: TIPS[g.id] } : { text: 'Dica que serve para qualquer livro: deixe ele à vista e leia sempre no mesmo momento do dia.', actions: [to('Escolher gêneros', '/discover')] };
+  } },
+  comunidade: { q: 'Como estou no Lendo?', group: 'Comunidade', keys: ['comunidade', 'curtida', 'curtidas', 'seguidor', 'seguidores', 'publicacao', 'publicacoes', 'interacao', 'no lendo'], a: (c) => {
+    const s = c.social;
+    if (!s) return { text: 'Não consegui ver sua participação agora. Tente de novo daqui a pouco.' };
+    const next = !s.posts ? 'Que tal contar o que está achando da sua leitura?' : !s.groups ? 'Um grupo de leitura ajuda a não parar.' : !s.following ? 'Siga alguns leitores para ver o que eles andam lendo.' : 'Você está participando bem!';
+    return { text: `Você fez ${n(s.posts, 'publicação', 'publicações')}, recebeu ${n(s.likes, 'curtida', 'curtidas')} e ${n(s.comments, 'comentário', 'comentários')}. Segue ${s.following} e tem ${n(s.followers, 'seguidor', 'seguidores')}. ${next}`, actions: [to('Ver o início', '/'), to('Grupos', '/groups')] };
+  } },
+  grupo: { q: 'Um grupo para mim', group: 'Comunidade', keys: ['grupo', 'grupos', 'clube', 'maratona'], a: (c) => ({ text: `${c.social?.groups ? `Você está em ${n(c.social.groups, 'grupo', 'grupos')}. ` : ''}${c.genres[0] ? `Procure um de <b>${c.genres[0].name.toLowerCase()}</b>: é o que mais aparece na sua estante.` : 'Ler junto ajuda muito a não parar.'}`, actions: [to('Ver grupos', '/groups')] }) },
+  publicar: { q: 'O que eu posso publicar?', group: 'Comunidade', keys: ['publicar', 'publico', 'postar', 'posto'], a: (c, seed) => {
+    const t = c.reading[0] ? `<b>${esc(c.reading[0].book.title)}</b>` : 'o último livro que você leu';
+    return { text: pick([`Conte o que está achando de ${t}, sem spoiler.`, `Escolha uma frase de ${t} e diga por que ela ficou com você.`, `Pergunte: quem já leu ${t}? O que achou?`, 'Faça uma enquete com três livros para decidir o próximo.'], doy() + seed), actions: [to('Ir para o início', '/'), { label: 'Outra ideia', ask: 'publicar' }] };
+  } },
   tempo: { q: 'Tenho 10 minutos', group: 'Um empurrão', keys: ['minutos', 'pouco tempo', 'tempo'], a: (c, seed, m = 10) => {
     const speed = pace(c.rows) || 30;
     return { text: `Em ${m} minutos você lê mais ou menos ${pages(Math.max(1, Math.round((speed * m) / 60)))}. Vale a pena.`, actions: [TIMER] };
@@ -145,7 +199,16 @@ export const TOPICS = {
   kindle: { q: 'Como mando pro Kindle?', group: 'Como faz', keys: ['kindle', 'amazon'], a: () => ({ text: 'Nos livros que dá para ler aqui no app, toque em enviar para o Kindle. Dá para ir pelo app Kindle ou por e-mail. A Amazon pode demorar alguns minutos.', actions: [to('Livros de graça', '/ler')] }) },
   escrever: { q: 'Quero escrever um livro', group: 'Como faz', keys: ['escrever', 'escrevo', 'publicar meu', 'meu livro proprio', 'autor de'], a: () => ({ text: 'Dá para planejar, escrever por capítulos e publicar para outras pessoas lerem.', actions: [to('Abrir a área de escrita', '/escrever')] }) },
   lembrete: { q: 'Quero um lembrete', group: 'Como faz', keys: ['lembrete', 'lembra de ler', 'avisa', 'notificacao', 'alarme'], a: () => ({ text: 'Em <b>Editar metas</b> você escolhe o horário do lembrete.', actions: [GOALS] }) },
-  oi: { keys: ['oi', 'ola', 'bom dia', 'boa tarde', 'boa noite', 'e ai'], a: () => ({ text: 'Oi! Quer saber como está sua leitura ou precisa de um empurrão?' }) },
+  oi: { q: 'Oi!', group: 'Conversar', keys: ['oi', 'oie', 'ola', 'bom dia', 'boa tarde', 'boa noite', 'e ai', 'opa'], a: (c) => ({ text: `${hello(c)} Que bom te ver. Tudo bem com você?`, actions: [{ label: 'Tudo bem', ask: 'bem' }, { label: 'Mais ou menos', ask: 'mal' }] }) },
+  tudobem: { q: 'Tudo bem com você?', group: 'Conversar', keys: ['tudo bem', 'tudo bom', 'como vai', 'como voce esta', 'voce ta bem', 'como ta'], a: (c) => ({ text: mood(c) ? 'Tudo ótimo! Fico feliz quando você aparece. E você, como está?' : 'Agora melhor, com você aqui. E você, como está?', actions: [{ label: 'Tudo bem', ask: 'bem' }, { label: 'Mais ou menos', ask: 'mal' }] }) },
+  bem: { keys: ['estou bem', 'to bem', 'tudo otimo', 'estou otimo', 'estou otima', 'estou feliz', 'animado', 'animada'], a: () => ({ text: 'Que bom! Aproveite o embalo: algumas páginas hoje?', actions: [TIMER, LOG] }) },
+  mal: { keys: ['triste', 'mais ou menos', 'estou mal', 'to mal', 'ansioso', 'ansiosa', 'sozinho', 'sozinha', 'dia ruim', 'chateado', 'chateada', 'cansado', 'cansada', 'estressado', 'estressada'], a: () => ({ text: 'Sinto muito. Vale conversar com alguém de confiança. Se quiser uma pausa, um livro leve pode fazer companhia, sem meta nenhuma. E se ficar pesado demais, o CVV atende pelo 188, de graça, a qualquer hora.' }) },
+  cuidado: { keys: [], a: () => ({ text: 'Sinto muito que esteja tão difícil. Você não precisa passar por isso sem ajuda. Ligue agora para o <b>CVV no 188</b>, de graça, a qualquer hora. Se houver perigo imediato, ligue <b>192</b> (SAMU) ou vá ao pronto-socorro. Chame também alguém de confiança para ficar com você.' }) },
+  piada: { q: 'Conta uma piada', group: 'Conversar', keys: ['piada', 'me faz rir', 'engracado'], a: (c, seed) => ({ text: pick(['Por que o livro de matemática ficou preocupado? Porque tinha problemas demais.', 'Emprestei um livro e ele não voltou. Virou ficção: a história de que iam devolver.', 'Eu não durmo em cima do livro. Eu descanso os olhos no marcador.'], doy() + seed), actions: [{ label: 'Outra', ask: 'piada' }] }) },
+  curiosidade: { q: 'Me conta uma curiosidade', group: 'Conversar', keys: ['curiosidade', 'voce sabia', 'algo interessante'], a: (c, seed) => ({ text: pick(['Machado de Assis foi o primeiro presidente da Academia Brasileira de Letras.', 'Mary Shelley publicou Frankenstein em 1818, quando tinha 20 anos.', 'A primeira parte de Dom Quixote saiu em 1605.', 'Carolina Maria de Jesus escreveu Quarto de Despejo a partir dos diários dela.', 'A capivara é o maior roedor do mundo. Modéstia à parte.'], doy() + seed), actions: [{ label: 'Outra', ask: 'curiosidade' }] }) },
+  gosta: { q: 'Você gosta de ler?', group: 'Conversar', keys: ['gosta de ler', 'seu livro', 'voce le', 'livro favorito seu'], a: (c) => ({ text: c.reading[0] ? `Gosto! Agora estou curiosa com <b>${esc(c.reading[0].book.title)}</b>. O que está achando?` : 'Adoro. Principalmente quando você me conta o que está lendo.' }) },
+  carinho: { keys: ['te amo', 'gosto de voce', 'fofa', 'linda', 'legal voce'], a: () => ({ text: 'Que carinho! Também gosto de ler com você.' }) },
+  tchau: { keys: ['tchau', 'ate mais', 'ate logo', 'falou'], a: (c) => ({ text: `Até mais${c.you ? ', ' + esc(c.you) : ''}. Boa leitura!` }) },
   obrigado: { keys: ['obrigado', 'obrigada', 'valeu', 'brigado', 'vlw'], a: () => ({ text: 'Por nada. Estou aqui quando quiser.' }) },
   quem: { keys: ['quem e voce', 'seu nome', 'voce e', 'inteligencia', 'robo'], a: () => ({ text: 'Sou sua companheira de leitura. Não sou uma inteligência artificial: sei fazer contas com o que você anota e ajudar no app.' }) },
 };
@@ -161,6 +224,8 @@ const has = (typed, key) => {
 export function answer(text, c, seed = 0) {
   const typed = words(text);
   if (!typed.length) return null;
+  // Sinal de risco vem antes de qualquer outra resposta.
+  if (/\b(me matar|suicid\w*|quero morrer|vontade de morrer|nao quero (mais )?viver|tirar minha vida|me cortar|me cortando|me machucar|sumir do mundo|acabar com tudo)\b/.test(typed.join(' '))) return reply('cuidado', c, seed);
   // Perguntou de um livro da estante pelo nome.
   const mine = [...c.reading, ...c.want, ...c.read].find((u) => {
     const title = words(u.book.title).filter((w) => w.length > 3);
@@ -199,6 +264,10 @@ export function phrases(c, name) {
   const rest = c.goals.yearly_books - c.readYear.length;
   if (c.readYear.length) out.push(rest > 0 ? `${books(c.readYear.length)} este ano. Faltam ${rest} para a sua meta.` : 'Meta do ano batida! Você é demais.');
   if (c.run.best > c.run.current && c.run.current > 2) out.push(`Seu recorde é de ${days(c.run.best)}. Está chegando.`);
-  out.push('Quer perguntar alguma coisa? Toque em “Conversar”.');
+  const g = c.genres[0];
+  if (g) { const b = fresh(c, g, 0)[0]; if (b) out.push(`Você curte ${g.name.toLowerCase()}. Já pensou em <b>${b.title}</b>?`); }
+  if (c.social && !c.social.posts) out.push('Conte o que está achando da sua leitura. A comunidade responde.');
+  else if (c.social && !c.social.groups) out.push('Um grupo de leitura ajuda a não parar. Quer ver?');
+  out.push('Quer conversar? É só tocar em “Conversar”.');
   return out;
 }

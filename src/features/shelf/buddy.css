@@ -11,6 +11,18 @@
 .bd-foot{display:flex;justify-content:space-between;align-items:center;gap:8px}
 .bd-foot b{color:var(--muted);font-size:13px}
 .bd-talk{background:none;border:0;padding:8px 2px;color:var(--forest);font:inherit;font-weight:700;cursor:pointer}
+/* Vida: pisca os olhos, mexe as orelhas e, no topo, acena quando tem novidade. */
+.bd-art .olhos{transform-box:fill-box;transform-origin:center;animation:bd-blink 4.2s infinite}
+@keyframes bd-blink{0%,92%,100%{transform:scaleY(1)}95%{transform:scaleY(.08)}}
+.bd-art .orelha{transform-box:fill-box;transform-origin:50% 100%;animation:bd-ear 6s infinite}
+@keyframes bd-ear{0%,80%,90%,100%{transform:rotate(0)}83%{transform:rotate(-14deg)}87%{transform:rotate(10deg)}}
+.bd-head{display:inline-flex;position:relative}
+.bd-mini{display:flex;align-items:center;justify-content:center;width:44px;height:44px;padding:0;border:0;border-radius:50%;background:var(--card2);cursor:pointer;animation:bd-wave 7s 1s infinite;transform-origin:50% 90%}
+.bd-mini.news::after{content:"";position:absolute;top:2px;right:2px;width:10px;height:10px;border-radius:50%;background:var(--terra);border:2px solid var(--card)}
+@keyframes bd-wave{0%,86%,100%{transform:rotate(0)}89%{transform:rotate(-13deg)}92%{transform:rotate(11deg)}95%{transform:rotate(-6deg)}}
+.bd-peek{position:fixed;right:12px;top:calc(var(--sat) + 62px);z-index:30;max-width:min(290px,calc(100vw - 24px));text-align:left;background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:16px 4px 16px 16px;padding:10px 13px;font:inherit;font-size:14px;line-height:1.4;box-shadow:0 10px 28px #0000002e;cursor:pointer;animation:bd-pop .3s ease-out}
+@keyframes bd-pop{from{opacity:0;transform:translateY(-6px) scale(.96)}}
+@media (prefers-reduced-motion:reduce){.bd-art .olhos,.bd-art .orelha,.bd-mini,.bd-peek{animation:none}}
 .bd-back{align-self:flex-start}
 .bd-talklog{display:flex;flex-direction:column;gap:10px;flex:1 1 auto;min-height:130px;overflow-y:auto;overscroll-behavior:contain}
 .bd-talklog>*{flex:none}

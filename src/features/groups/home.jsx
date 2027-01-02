@@ -1,3 +1,4 @@
+import { BuddyButton } from '../shelf/Buddy.jsx';
 import { fail } from '../../ui/validate.js';
 import { useEffect, useState } from 'preact/hooks';
 import { sb, me, q } from '../../lib/sb.js';
@@ -104,11 +105,12 @@ export function GroupsHome() {
   const pick = (f) => { lastFilter = f; setFilter(f); };
   return (
     <>
-      <Header title="Grupos" noBack right={
+      <Header title="Grupos" noBack right={<>
+        <BuddyButton />
         <button type="button" class="btn small" onClick={() => go('/group-new?kind=' + (tab === 'marathon' ? 'marathon' : 'club'))}>
           <Icon name="plus" size={18} />{tab === 'marathon' ? 'Criar maratona' : 'Criar grupo'}
         </button>
-      } />
+      </>} />
       <div class="page g-find">
         <input type="search" placeholder="Buscar grupo pelo nome" aria-label="Buscar grupo pelo nome" value={text} onInput={(e) => setText(e.target.value)} />
         {term && (

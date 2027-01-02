@@ -1,3 +1,4 @@
+import { BuddyButton } from '../shelf/Buddy.jsx';
 import { useUnreadDMs } from '../chat/index.jsx';
 import { useEffect, useState } from 'preact/hooks';
 import { sb, me } from '../../lib/sb.js';
@@ -76,6 +77,7 @@ export function Home() {
       <header class="top">
         <img src={logo} alt="" width="30" /><h1 class="fd-brand">Lendo</h1>
         <span class="grow" />
+        <BuddyButton peek />
         <button class="icon" onClick={() => go('/search')} aria-label="Buscar"><Icon name="search" /></button>
         <ThemeButton />
         <button class="icon" onClick={() => go('/messages')} aria-label={dms ? `Mensagens, ${dms} não lidas` : 'Mensagens'}>
