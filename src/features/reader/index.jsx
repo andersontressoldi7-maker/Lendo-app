@@ -4,7 +4,8 @@ import { sb, me, q } from '../../lib/sb.js';
 import { go } from '../../lib/router.js';
 import { ensureBook } from '../../lib/books.js';
 import { relevant } from '../../lib/fuzzy.js';
-import { Header, Icon, Progress, Filters, useAsync, run, toast } from '../../ui/index.jsx';
+import { Header, Icon, Progress, Filters, useAsync, run, toast, Tabs } from '../../ui/index.jsx';
+import { Works } from '../works/List.jsx';
 import { changeStatus, syncPage } from '../shelf/data.js';
 import { BOOKS } from './books.js';
 import { Scene } from './art.jsx';
@@ -18,7 +19,11 @@ const Art = ({ b }) => <span class="rd-cover"><Scene id={b.id} /><span><b>{b.tit
 
 const KINDS = ['Tudo', 'Romance', 'Contos e narrativas', 'Poesia', 'Teatro'];
 
+let lastShelf = 'classics';
+
 export function Library() {
+  const [shelf, setShelf] = useState(lastShelf);
+  const novos = me && shelf === 'new'; // os livros dos autores ficam na internet
   const [kind, setKind] = useState('Tudo');
   const [term, setTerm] = useState('');
   const [mine, setMine] = useState(false);
@@ -30,7 +35,8 @@ export function Library() {
   return (
     <>
       <Header title="Ler no Lendo" />
-      <div class="page">
+      {me && <Tabs items={[['classics', 'Clássicos'], ['new', 'Autores novos']]} value={shelf} onChange={(t) => { lastShelf = t; setShelf(t); }} />}
+      {novos ? <div class="page"><p class="muted">Livros escritos por leitores do Lendo. Leia de graça e dê sua nota.</p><Works /></div> : <div class="page">
         <p class="muted">{BOOKS.length} clássicos grátis para ler aqui mesmo, inclusive sem internet.</p>
         <input type="search" value={term} onInput={(e) => setTerm(e.target.value)} placeholder="Buscar por título ou autor" aria-label="Buscar livro" />
         <Filters items={[...(any ? [['mine', 'Comecei', mine]] : []), ...KINDS.map((k) => [k, k, k === kind])]} onChange={(k) => (k === 'mine' ? setMine(!mine) : setKind(k))} />
@@ -52,7 +58,7 @@ export function Library() {
           );
         })}
         <p class="muted">Textos em domínio público, com a grafia da época.</p>
-      </div>
+      </div>}
     </>
   );
 }
